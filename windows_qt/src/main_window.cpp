@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QKeySequence>
+#include <QMenu>
 #include <QProgressBar>
 #include <QSettings>
 #include <QStandardPaths>
@@ -240,10 +241,27 @@ void MainWindow::buildNotifications()
     m_notifier = new Notifier(m_tray, this);
     connect(m_notifier, &Notifier::openUrl, this, [this](const QString &url) {
         navigateTo(m_homeUrl.resolved(QUrl(url)));
-        showNormal();
-        raise();
-        activateWindow();
+        showFromTray();
     });
+
+    auto *menu = new QMenu(this);
+    QAction *showAction = menu->addAction(QStringLiteral("显示主窗口"));
+    connect(showAction, &QAction::triggered, this, [this]() { showFromTray(); });
+    menu->addSeparator();
+    QAction *quitAction = menu->addAction(QStringLiteral("退出"));
+    connect(quitAction, &QAction::triggered, this, [this]() {
+        m_forceQuit = true;
+        qApp->quit();
+    });
+    m_tray->setContextMenu(menu);
+
+    connect(m_tray, &QSystemTrayIcon::activated, this,
+            [this](QSystemTrayIcon::ActivationReason reason) {
+                if (reason == QSystemTrayIcon::Trigger
+                    || reason == QSystemTrayIcon::DoubleClick) {
+                    showFromTray();
+                }
+            });
 
     m_channel = new QWebChannel(this);
     m_channel->registerObject(QStringLiteral("jsSpace"), m_notifier);
@@ -367,9 +385,27 @@ void MainWindow::setFullScreenMode(bool on)
     }
 }
 
+void MainWindow::showFromTray()
+{
+    showNormal();
+    raise();
+    activateWindow();
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+
+    // 点击关闭时隐藏到托盘，保持后台运行以接收网页通知。
+    if (!m_forceQuit && m_tray && m_tray->isVisible()) {
+        event->ignore();
+        hide();
+        m_tray->showMessage(QStringLiteral("静水空间"),
+                            QStringLiteral("已最小化到托盘，仍会在后台接收通知"),
+                            QSystemTrayIcon::Information, 2500);
+        return;
+    }
+
     QMainWindow::closeEvent(event);
 }

@@ -30,6 +30,7 @@ private:
     void buildWebView();
     void buildNotifications();
     void injectNotificationBridge();
+    void showFromTray();
     void navigateTo(const QUrl &url);
     void updateNavigationState();
     void updateTabHighlight(const QUrl &url);
@@ -50,4 +51,5 @@ private:
     QUrl m_homeUrl;
     QRect m_windowedGeometry;
     bool m_showingError = false;
+    bool m_forceQuit = false;
 };

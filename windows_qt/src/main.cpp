@@ -13,6 +13,8 @@ int main(int argc, char *argv[])
 
     QApplication app(argc, argv);
     QApplication::setApplicationDisplayName(QStringLiteral("静水空间"));
+    // 关闭窗口时隐藏到托盘，程序继续在后台接收通知。
+    QApplication::setQuitOnLastWindowClosed(false);
 
     MainWindow window;
     window.show();
