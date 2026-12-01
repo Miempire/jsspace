@@ -29,7 +29,7 @@ private:
     void updateNavigationState();
     void handleDownload(QWebEngineDownloadRequest *download);
     void showLoadError();
-    void showFullScreen(bool on);
+    void setFullScreenMode(bool on);
 
     QWebEngineProfile *m_profile = nullptr;
     QWebEngineView *m_view = nullptr;

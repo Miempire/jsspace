@@ -106,7 +106,7 @@ void MainWindow::buildWebView()
     connect(page, &QWebEnginePage::fullScreenRequested, this,
             [this](QWebEngineFullScreenRequest request) {
                 request.accept();
-                showFullScreen(request.toggleOn());
+                setFullScreenMode(request.toggleOn());
             });
 
     connect(m_profile, &QWebEngineProfile::downloadRequested, this,
@@ -240,15 +240,15 @@ void MainWindow::showLoadError()
     m_view->setHtml(html, QUrl(QStringLiteral("about:blank")));
 }
 
-void MainWindow::showFullScreen(bool on)
+void MainWindow::setFullScreenMode(bool on)
 {
     if (on) {
         m_windowedGeometry = geometry();
         setWindowFlags(windowFlags() | Qt::Window);
-        showFullScreen();
+        QWidget::showFullScreen();
     } else {
         setWindowFlags(windowFlags() & ~Qt::Window);
-        showNormal();
+        QWidget::showNormal();
         if (m_windowedGeometry.isValid()) {
             setGeometry(m_windowedGeometry);
         }
