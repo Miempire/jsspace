@@ -237,7 +237,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
-          modules: 'qtwebengine'
+          modules: 'qtwebengine qtwebchannel'
           cache: true
 
       - uses: ilammy/msvc-dev-cmd@v1
@@ -305,7 +305,7 @@ jobs:
           version: ${{ env.QT_VERSION }}
           host: windows_arm64
           arch: win64_msvc2022_arm64
-          modules: 'qtwebengine'
+          modules: 'qtwebengine qtwebchannel'
           cache: true
 
       - uses: ilammy/msvc-dev-cmd@v1
