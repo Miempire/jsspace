@@ -1,0 +1,15 @@
+2026-12-01 05:48:37,164 - aqt.main - INFO - installer 7720 aqtinstall(aqt) v3.3.0 on Python 3.13.17 [CPython MSC v.1944 64 bit (ARM64)]
+2026-12-01 05:48:37,164 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/desktop/qt6_683/qt6_683/Updates.xml.sha256
+2026-12-01 05:49:09,051 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtwebengine/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:09,727 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtwebengine/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:10,415 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtwebengine/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:11,134 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtwebengine/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:11,838 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtwebengine/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:12,550 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtpdf/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:13,228 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtpdf/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:13,914 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtpdf/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:14,592 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtpdf/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:15,250 - aqt.helper - DEBUG - helper 7720 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_arm64/extensions/qtpdf/683/win64_msvc2022_arm64/Updates.xml.sha256
+2026-12-01 05:49:15,911 - aqt.main - ERROR - installer 7720 The packages ['qtwebengine'] were not found while parsing XML of package information!
+==============================Suggested follow-up:==============================
+* Please use 'aqt list-qt windows_arm64 desktop --modules 6.8.3 <arch>' to show modules available.
