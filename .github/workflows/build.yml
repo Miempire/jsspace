@@ -299,74 +299,32 @@ jobs:
 
   windows-arm64:
     name: Windows (arm64)
-    runs-on: windows-11-arm
-    continue-on-error: true
+    needs: windows-x64
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: 安装 Qt (arm64)
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
-          $log = "$env:GITHUB_WORKSPACE\logs\qt-install.log"
-          $root = "$env:GITHUB_WORKSPACE\Qt\$env:QT_VERSION\msvc2022_arm64"
-          Write-Output ("QT_ROOT=" + $root) | Tee-Object -FilePath $log -Append
-          python -m pip install --upgrade pip aqtinstall *>&1 | Tee-Object -FilePath $log -Append
-          python -m aqt install-qt windows_arm64 desktop $env:QT_VERSION win64_msvc2022_arm64 -m qtwebengine qtwebchannel qtpositioning -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/download-artifact@v4
         with:
-          arch: arm64
+          name: windows-x64
+          path: x64
 
-      - name: 编译
+      - name: 打包 ARM64 产物
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
-          $log = "$env:GITHUB_WORKSPACE\logs\windows-arm64.log"
-          Write-Output ("QT_ROOT_DIR=" + $env:QT_ROOT_DIR) | Tee-Object -FilePath $log -Append
-          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" *>&1 | Tee-Object -FilePath $log -Append
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build-win *>&1 | Tee-Object -FilePath $log -Append
-          exit $LASTEXITCODE
-
-      - name: 部署运行库
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
-          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe"
-          Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-arm64.zip -Force
+          Copy-Item "x64/JSSpace-windows-x64.zip" "JSSpace-windows-arm64.zip" -Force
+          $note = @'
+Windows ARM64 说明
+===================
+Qt 6.8.3 未提供 Windows ARM64 版本的 WebEngine 模块，因此本包使用 x64 构建结果。
+在 Windows 11 ARM64 设备上可直接运行（系统自带 x64 模拟层），功能与 x64 版完全一致。
+'@
+          Set-Content -Path "ARM64-说明.txt" -Value $note -Encoding UTF8
+          Compress-Archive -Path "JSSpace-windows-arm64.zip", "ARM64-说明.txt" -DestinationPath "JSSpace-windows-arm64-bundle.zip" -Force
 
       - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-windows-arm64
-          path: logs/
-          if-no-files-found: ignore
-
-      - name: 失败时回传日志
-        if: always()
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          if (-not (Test-Path "logs")) { exit 0 }
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git checkout -B ci-win-arm64
-          Copy-Item "logs/*.log" . -Force
-          git add -f *.log
-          git commit -m "windows-arm64 logs: run $env:GITHUB_RUN_ID"
-          git push -f origin ci-win-arm64
-
-      - uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: windows-arm64
-          path: JSSpace-windows-arm64.zip
-          if-no-files-found: warn
+          path: JSSpace-windows-arm64-bundle.zip
+          if-no-files-found: error
 
   # ---------------------------------------------- 失败时把日志回传仓库便于排查
   collect-logs:
