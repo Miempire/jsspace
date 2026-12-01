@@ -11,6 +11,41 @@ const String kServerUrl = String.fromEnvironment(
   defaultValue: 'https://jsspace.xyz:8443',
 );
 
+class _ShellTab {
+  const _ShellTab(this.label, this.icon, this.path);
+
+  final String label;
+  final IconData icon;
+  final String path;
+}
+
+/// 底部导航，覆盖站点的主要入口。
+const List<_ShellTab> _tabs = <_ShellTab>[
+  _ShellTab('首页', Icons.home_outlined, '/'),
+  _ShellTab('文章', Icons.article_outlined, '/Posts'),
+  _ShellTab('UML', Icons.account_tree_outlined, '/uml'),
+  _ShellTab('资源', Icons.folder_outlined, '/Resources'),
+  _ShellTab('我的', Icons.person_outline, '/mine'),
+];
+
+/// 隐藏站点自带的顶部导航与页脚，让界面保持原生客户端观感。
+const String _hideChromeScript = r'''
+(function () {
+  var id = 'jsspace-app-shell';
+  if (document.getElementById(id)) return;
+  var style = document.createElement('style');
+  style.id = id;
+  style.textContent = [
+    'header.topbar{display:none!important}',
+    '.nav-backdrop,.nav-toggle{display:none!important}',
+    'footer.footer{display:none!important}',
+    'body{padding-top:0!important}',
+    '.page,.main,.container{max-width:100%!important}'
+  ].join('');
+  document.documentElement.appendChild(style);
+})();
+''';
+
 class WebShell extends StatefulWidget {
   const WebShell({super.key});
 
@@ -23,9 +58,9 @@ class _WebShellState extends State<WebShell> {
   double _progress = 0;
   bool _loading = true;
   String? _error;
-  bool _canGoBack = false;
+  int _tabIndex = 0;
 
-  late final Uri _home = Uri.parse(kServerUrl);
+  late final Uri _base = Uri.parse(kServerUrl);
 
   static final InAppWebViewSettings _settings = InAppWebViewSettings(
     javaScriptEnabled: true,
@@ -40,15 +75,59 @@ class _WebShellState extends State<WebShell> {
     allowContentAccess: true,
     javaScriptCanOpenWindowsAutomatically: true,
     supportMultipleWindows: false,
+    userScripts: <UserScript>[
+      UserScript(
+        source: _hideChromeScript,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        forMainFrameOnly: false,
+      ),
+    ],
   );
 
-  Future<void> _syncHistory() async {
-    final controller = _controller;
-    if (controller == null) return;
-    final canBack = await controller.canGoBack();
-    if (mounted && canBack != _canGoBack) {
-      setState(() => _canGoBack = canBack);
+  String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
+
+  Future<void> _selectTab(int index) async {
+    if (index == _tabIndex) {
+      await _controller?.reload();
+      return;
     }
+    setState(() {
+      _tabIndex = index;
+      _error = null;
+    });
+    await _controller?.loadUrl(
+      urlRequest: URLRequest(url: WebUri(_urlFor(index))),
+    );
+  }
+
+  void _syncTabFromUrl(WebUri? url) {
+    if (url == null) return;
+    final path = url.path.isEmpty ? '/' : url.path.toLowerCase();
+    var next = 0;
+    for (var i = 0; i < _tabs.length; i++) {
+      final target = _tabs[i].path.toLowerCase();
+      final matched = target == '/' ? path == '/' : path.startsWith(target);
+      if (matched) {
+        next = i;
+        break;
+      }
+    }
+    if (next != _tabIndex && mounted) {
+      setState(() => _tabIndex = next);
+    }
+  }
+
+  Future<void> _handleSystemBack() async {
+    final controller = _controller;
+    if (controller != null && await controller.canGoBack()) {
+      await controller.goBack();
+      return;
+    }
+    if (_tabIndex != 0) {
+      await _selectTab(0);
+      return;
+    }
+    await SystemNavigator.pop();
   }
 
   Future<void> _reload() async {
@@ -56,157 +135,103 @@ class _WebShellState extends State<WebShell> {
     await _controller?.reload();
   }
 
-  Future<void> _goHome() async {
-    setState(() => _error = null);
-    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(kServerUrl)));
-  }
-
-  Future<bool> _handleBack() async {
-    final controller = _controller;
-    if (controller != null && await controller.canGoBack()) {
-      await controller.goBack();
-      return true;
-    }
-    return false;
-  }
-
-  Future<void> _openInBrowser() async {
-    final current = await _controller?.getUrl();
-    final target = current ?? WebUri(kServerUrl);
-    await launchUrl(Uri.parse(target.toString()), mode: LaunchMode.externalApplication);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final progressValue =
-        _progress > 0 && _progress < 1 ? _progress : null;
+    final progressValue = _progress > 0 && _progress < 1 ? _progress : null;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        final handled = await _handleBack();
-        if (!handled) {
-          await SystemNavigator.pop();
-        }
+        await _handleSystemBack();
       },
       child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 12,
-          title: Row(
+        body: SafeArea(
+          top: true,
+          bottom: false,
+          child: Stack(
             children: [
-              Icon(Icons.water_drop_outlined, size: 20, color: colors.primary),
-              const SizedBox(width: 8),
-              const Text('静水空间'),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: '后退',
-              onPressed: _canGoBack ? () => _controller?.goBack() : null,
-              icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-            ),
-            IconButton(
-              tooltip: '刷新',
-              onPressed: _reload,
-              icon: const Icon(Icons.refresh),
-            ),
-            IconButton(
-              tooltip: '主页',
-              onPressed: _goHome,
-              icon: const Icon(Icons.home_outlined),
-            ),
-            PopupMenuButton<String>(
-              tooltip: '更多',
-              onSelected: (value) {
-                if (value == 'browser') {
-                  _openInBrowser();
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem<String>(
-                  value: 'browser',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.open_in_browser),
-                    title: Text('在浏览器中打开'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(2),
-            child: _loading
-                ? LinearProgressIndicator(value: progressValue, minHeight: 2)
-                : const SizedBox(height: 2),
-          ),
-        ),
-        body: Stack(
-          children: [
-            InAppWebView(
-              initialSettings: _settings,
-              initialUrlRequest: URLRequest(url: WebUri(kServerUrl)),
-              onWebViewCreated: (controller) {
-                _controller = controller;
-              },
-              onLoadStart: (controller, url) {
-                if (!mounted) return;
-                setState(() {
-                  _loading = true;
-                  _progress = 0;
-                });
-              },
-              onProgressChanged: (controller, progress) {
-                if (!mounted) return;
-                setState(() => _progress = progress / 100);
-              },
-              onLoadStop: (controller, url) async {
-                if (mounted) {
+              InAppWebView(
+                initialSettings: _settings,
+                initialUrlRequest: URLRequest(url: WebUri(_urlFor(0))),
+                onWebViewCreated: (controller) {
+                  _controller = controller;
+                },
+                onLoadStart: (controller, url) {
+                  if (!mounted) return;
+                  setState(() {
+                    _loading = true;
+                    _progress = 0;
+                  });
+                },
+                onProgressChanged: (controller, progress) {
+                  if (!mounted) return;
+                  setState(() => _progress = progress / 100);
+                },
+                onLoadStop: (controller, url) async {
+                  if (mounted) {
+                    setState(() {
+                      _loading = false;
+                      _progress = 1;
+                      _error = null;
+                    });
+                  }
+                  await controller.evaluateJavascript(source: _hideChromeScript);
+                  _syncTabFromUrl(url);
+                },
+                onReceivedError: (controller, request, error) {
+                  if (request.isForMainFrame != true || !mounted) return;
                   setState(() {
                     _loading = false;
-                    _progress = 1;
-                    _error = null;
+                    _error = '${error.description}';
                   });
-                }
-                await _syncHistory();
-              },
-              onReceivedError: (controller, request, error) {
-                if (request.isForMainFrame != true || !mounted) return;
-                setState(() {
-                  _loading = false;
-                  _error = '${error.description}';
-                });
-              },
-              onUpdateVisitedHistory: (controller, url, isReload) {
-                _syncHistory();
-              },
-              onDownloadStartRequest: (controller, request) {
-                JsDownload.start(
-                  request.url.toString(),
-                  request.suggestedFilename,
-                );
-              },
-              shouldOverrideUrlLoading: (controller, action) async {
-                final uri = action.request.url;
-                if (uri == null) return NavigationActionPolicy.ALLOW;
-                final scheme = uri.scheme.toLowerCase();
-                if (scheme == 'http' || scheme == 'https') {
-                  // 站点内部（含服务器后台动态添加的页面）继续在壳内打开。
-                  if (uri.host == _home.host) {
+                },
+                onUpdateVisitedHistory: (controller, url, isReload) {
+                  _syncTabFromUrl(url);
+                },
+                onDownloadStartRequest: (controller, request) {
+                  JsDownload.start(
+                    request.url.toString(),
+                    request.suggestedFilename,
+                  );
+                },
+                shouldOverrideUrlLoading: (controller, action) async {
+                  final uri = action.request.url;
+                  if (uri == null) return NavigationActionPolicy.ALLOW;
+                  final scheme = uri.scheme.toLowerCase();
+                  // 站点内外链接一律在应用内打开，不做浏览器跳转。
+                  if (scheme == 'http' || scheme == 'https') {
                     return NavigationActionPolicy.ALLOW;
                   }
+                  // tel: / mailto: 等系统协议交给系统处理。
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                   return NavigationActionPolicy.CANCEL;
-                }
-                // tel: / mailto: / 自定义协议交给系统处理。
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-                return NavigationActionPolicy.CANCEL;
-              },
-            ),
-            if (_error != null) _buildError(context),
+                },
+              ),
+              if (_loading)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(
+                    value: progressValue,
+                    minHeight: 2,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                ),
+              if (_error != null) _buildError(context),
+            ],
+          ),
+        ),
+        bottomNavigationBar: NavigationBar(
+          height: 62,
+          selectedIndex: _tabIndex,
+          onDestinationSelected: _selectTab,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: [
+            for (final tab in _tabs)
+              NavigationDestination(icon: Icon(tab.icon), label: tab.label),
           ],
         ),
       ),
@@ -240,7 +265,7 @@ class _WebShellState extends State<WebShell> {
                 label: const Text('重试'),
               ),
               TextButton(
-                onPressed: _goHome,
+                onPressed: () => _selectTab(0),
                 child: const Text('返回首页'),
               ),
             ],

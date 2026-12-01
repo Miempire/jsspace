@@ -15,10 +15,24 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets)
 
 qt_standard_project_setup()
 
-qt_add_executable(JSSpaceClient WIN32
+set(APP_SOURCES
     src/main.cpp
     src/main_window.h
     src/main_window.cpp
+)
+
+if(WIN32)
+    # 图标由 CI 生成，存在时嵌入可执行文件。
+    set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/resources/app.ico")
+    if(EXISTS "${APP_ICON}")
+        set(APP_RC "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+        file(WRITE "${APP_RC}" "IDI_ICON1 ICON \"${APP_ICON}\"\n")
+        list(APPEND APP_SOURCES "${APP_RC}")
+    endif()
+endif()
+
+qt_add_executable(JSSpaceClient WIN32
+    ${APP_SOURCES}
 )
 
 target_link_libraries(JSSpaceClient PRIVATE

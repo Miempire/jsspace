@@ -1,11 +1,11 @@
 #pragma once
 
+#include <QList>
 #include <QMainWindow>
 #include <QRect>
 #include <QUrl>
 
 class QAction;
-class QLineEdit;
 class QProgressBar;
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
@@ -23,22 +23,22 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
-    void buildToolBar();
+    void buildBottomBar();
     void buildWebView();
     void navigateTo(const QUrl &url);
     void updateNavigationState();
+    void updateTabHighlight(const QUrl &url);
     void handleDownload(QWebEngineDownloadRequest *download);
     void showLoadError();
     void setFullScreenMode(bool on);
 
     QWebEngineProfile *m_profile = nullptr;
     QWebEngineView *m_view = nullptr;
-    QLineEdit *m_addressBar = nullptr;
     QProgressBar *m_progress = nullptr;
     QAction *m_backAction = nullptr;
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;
-    QAction *m_homeAction = nullptr;
+    QList<QAction *> m_tabActions;
     QUrl m_homeUrl;
     QRect m_windowedGeometry;
     bool m_showingError = false;

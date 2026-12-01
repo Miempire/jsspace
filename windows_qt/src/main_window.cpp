@@ -4,7 +4,6 @@
 #include <QCloseEvent>
 #include <QDir>
 #include <QKeySequence>
-#include <QLineEdit>
 #include <QProgressBar>
 #include <QSettings>
 #include <QStandardPaths>
@@ -22,6 +21,21 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
+
+/// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
+const char *kHideChromeScript = R"JS(
+(function () {
+  var id = 'jsspace-app-shell';
+  if (document.getElementById(id)) return;
+  var style = document.createElement('style');
+  style.id = id;
+  style.textContent = 'header.topbar{display:none!important}'
+    + '.nav-backdrop,.nav-toggle{display:none!important}'
+    + 'footer.footer{display:none!important}'
+    + 'body{padding-top:0!important}';
+  document.documentElement.appendChild(style);
+})();
+)JS";
 
 QString homeUrlString()
 {
@@ -60,7 +74,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_profile->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
 
     buildWebView();
-    buildToolBar();
+    buildBottomBar();
 
     m_progress = new QProgressBar(this);
     m_progress->setMaximumWidth(220);
@@ -126,6 +140,7 @@ void MainWindow::buildWebView()
         m_progress->hide();
         if (ok) {
             m_showingError = false;
+            m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
         } else if (!m_showingError) {
             m_showingError = true;
             showLoadError();
@@ -134,7 +149,7 @@ void MainWindow::buildWebView()
     });
 
     connect(m_view, &QWebEngineView::urlChanged, this, [this](const QUrl &url) {
-        m_addressBar->setText(url.toString());
+        updateTabHighlight(url);
         updateNavigationState();
     });
 
@@ -144,8 +159,9 @@ void MainWindow::buildWebView()
     });
 }
 
-void MainWindow::buildToolBar()
+void MainWindow::buildBottomBar()
 {
+    // 快捷键保留，但不放置浏览器式的可见按钮。
     m_backAction = new QAction(QStringLiteral("后退"), this);
     m_backAction->setShortcut(QKeySequence::Back);
     connect(m_backAction, &QAction::triggered, m_view, &QWebEngineView::back);
@@ -164,20 +180,45 @@ void MainWindow::buildToolBar()
         }
     });
 
-    m_homeAction = new QAction(QStringLiteral("主页"), this);
-    connect(m_homeAction, &QAction::triggered, this, [this]() { navigateTo(m_homeUrl); });
-
-    m_addressBar = new QLineEdit(this);
-    m_addressBar->setReadOnly(true);
-    m_addressBar->setPlaceholderText(QStringLiteral("地址"));
-
     QToolBar *bar = addToolBar(QStringLiteral("导航"));
     bar->setMovable(false);
-    bar->addAction(m_backAction);
-    bar->addAction(m_forwardAction);
-    bar->addAction(m_reloadAction);
-    bar->addAction(m_homeAction);
-    bar->addWidget(m_addressBar);
+    bar->setFloatable(false);
+    bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    addToolBar(Qt::BottomToolBarArea, bar);
+
+    struct Tab
+    {
+        const char *label;
+        const char *path;
+    };
+    static const Tab tabs[] = {
+        {"首页", "/"},
+        {"文章", "/Posts"},
+        {"UML", "/uml"},
+        {"资源", "/Resources"},
+        {"我的", "/mine"},
+    };
+
+    for (const Tab &tab : tabs) {
+        QAction *action = bar->addAction(QString::fromUtf8(tab.label));
+        action->setCheckable(true);
+        action->setData(QString::fromUtf8(tab.path));
+        const QString path = QString::fromUtf8(tab.path);
+        connect(action, &QAction::triggered, this,
+                [this, path]() { navigateTo(m_homeUrl.resolved(QUrl(path))); });
+        m_tabActions.append(action);
+    }
+}
+
+void MainWindow::updateTabHighlight(const QUrl &url)
+{
+    const QString path = url.path().isEmpty() ? QStringLiteral("/") : url.path().toLower();
+    for (QAction *action : m_tabActions) {
+        const QString target = action->data().toString().toLower();
+        const bool matched = target == QStringLiteral("/") ? path == QStringLiteral("/")
+                                                           : path.startsWith(target);
+        action->setChecked(matched);
+    }
 }
 
 void MainWindow::navigateTo(const QUrl &url)
