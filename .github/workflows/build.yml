@@ -248,24 +248,36 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
-          Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-x64.log" -Force
-          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
-          if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
-          cmake --build build-win
-          $code = $LASTEXITCODE
-          Stop-Transcript
-          exit $code
+          $log = "$env:GITHUB_WORKSPACE\logs\windows-x64.log"
+          Write-Output ("QT_ROOT_DIR=" + $env:QT_ROOT_DIR) | Tee-Object -FilePath $log -Append
+          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-win *>&1 | Tee-Object -FilePath $log -Append
+          exit $LASTEXITCODE
 
       - name: 部署运行库
         shell: pwsh
         run: |
-          Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-x64.log" -Append
+          $log = "$env:GITHUB_WORKSPACE\logs\windows-x64.log"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
-          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe"
-          if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe" *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-x64.zip -Force
-          Stop-Transcript
+
+      - name: 失败时回传日志
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          if (-not (Test-Path "logs/windows-x64.log")) { exit 0 }
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout -B ci-win-x64
+          Copy-Item "logs/windows-x64.log" "windows-x64.log" -Force
+          git add -f windows-x64.log
+          git commit -m "windows-x64 log: run $env:GITHUB_RUN_ID"
+          git push -f origin ci-win-x64
 
       - uses: actions/upload-artifact@v4
         with:
@@ -304,13 +316,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
-          Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-arm64.log" -Force
-          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
-          if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
-          cmake --build build-win
-          $code = $LASTEXITCODE
-          Stop-Transcript
-          exit $code
+          $log = "$env:GITHUB_WORKSPACE\logs\windows-arm64.log"
+          Write-Output ("QT_ROOT_DIR=" + $env:QT_ROOT_DIR) | Tee-Object -FilePath $log -Append
+          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-win *>&1 | Tee-Object -FilePath $log -Append
+          exit $LASTEXITCODE
 
       - name: 部署运行库
         shell: pwsh
@@ -327,6 +338,20 @@ jobs:
           name: logs-windows-arm64
           path: logs/
           if-no-files-found: ignore
+
+      - name: 失败时回传日志
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          if (-not (Test-Path "logs/windows-arm64.log")) { exit 0 }
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout -B ci-win-arm64
+          Copy-Item "logs/windows-arm64.log" "windows-arm64.log" -Force
+          git add -f windows-arm64.log
+          git commit -m "windows-arm64 log: run $env:GITHUB_RUN_ID"
+          git push -f origin ci-win-arm64
 
       - uses: actions/upload-artifact@v4
         if: success()
