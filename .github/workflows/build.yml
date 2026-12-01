@@ -144,7 +144,8 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/macos-arm64.log") 2>&1
           flutter pub get
-          dart run flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  image_path: "assets/icon.png"\n  macos:\n    image_path: "assets/icon.png"\n' > icons_macos.yaml
+          dart run flutter_launcher_icons -f icons_macos.yaml
           flutter build macos --release \
             --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"
 
@@ -207,7 +208,8 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/macos-x64.log") 2>&1
           flutter pub get
-          dart run flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  image_path: "assets/icon.png"\n  macos:\n    image_path: "assets/icon.png"\n' > icons_macos.yaml
+          dart run flutter_launcher_icons -f icons_macos.yaml
           flutter build macos --release \
             --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"
 

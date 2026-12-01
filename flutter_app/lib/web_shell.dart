@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -75,14 +77,15 @@ class _WebShellState extends State<WebShell> {
     allowContentAccess: true,
     javaScriptCanOpenWindowsAutomatically: true,
     supportMultipleWindows: false,
-    userScripts: <UserScript>[
-      UserScript(
-        source: _hideChromeScript,
-        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-        forMainFrameOnly: false,
-      ),
-    ],
   );
+
+  static final List<UserScript> _userScripts = <UserScript>[
+    UserScript(
+      source: _hideChromeScript,
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+      forMainFrameOnly: false,
+    ),
+  ];
 
   String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
 
@@ -154,6 +157,7 @@ class _WebShellState extends State<WebShell> {
             children: [
               InAppWebView(
                 initialSettings: _settings,
+                initialUserScripts: UnmodifiableListView(_userScripts),
                 initialUrlRequest: URLRequest(url: WebUri(_urlFor(0))),
                 onWebViewCreated: (controller) {
                   _controller = controller;
