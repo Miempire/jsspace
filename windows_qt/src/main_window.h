@@ -7,9 +7,12 @@
 
 class QAction;
 class QProgressBar;
+class QSystemTrayIcon;
+class QWebChannel;
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
 class QWebEngineView;
+class Notifier;
 
 class MainWindow : public QMainWindow
 {
@@ -25,6 +28,8 @@ protected:
 private:
     void buildBottomBar();
     void buildWebView();
+    void buildNotifications();
+    void injectNotificationBridge();
     void navigateTo(const QUrl &url);
     void updateNavigationState();
     void updateTabHighlight(const QUrl &url);
@@ -35,6 +40,9 @@ private:
     QWebEngineProfile *m_profile = nullptr;
     QWebEngineView *m_view = nullptr;
     QProgressBar *m_progress = nullptr;
+    QSystemTrayIcon *m_tray = nullptr;
+    QWebChannel *m_channel = nullptr;
+    Notifier *m_notifier = nullptr;
     QAction *m_backAction = nullptr;
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;

@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
+  flutter_local_notifications: ^23.0.4
   path_provider: ^2.1.4
   dio: ^5.7.0
   open_filex: ^4.5.0

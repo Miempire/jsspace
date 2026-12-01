@@ -1,14 +1,21 @@
 #include "main_window.h"
 
+#include "notifier.h"
+
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QDir>
+#include <QFile>
 #include <QKeySequence>
 #include <QProgressBar>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
+#include <QSystemTrayIcon>
 #include <QToolBar>
+#include <QWebChannel>
 #include <QWebEngineDownloadRequest>
 #include <QWebEngineFullScreenRequest>
 #include <QWebEngineHistory>
@@ -75,6 +82,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     buildWebView();
     buildBottomBar();
+    buildNotifications();
 
     m_progress = new QProgressBar(this);
     m_progress->setMaximumWidth(220);
@@ -141,6 +149,7 @@ void MainWindow::buildWebView()
         if (ok) {
             m_showingError = false;
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
+            injectNotificationBridge();
         } else if (!m_showingError) {
             m_showingError = true;
             showLoadError();
@@ -219,6 +228,68 @@ void MainWindow::updateTabHighlight(const QUrl &url)
                                                            : path.startsWith(target);
         action->setChecked(matched);
     }
+}
+
+void MainWindow::buildNotifications()
+{
+    m_tray = new QSystemTrayIcon(this);
+    m_tray->setIcon(QApplication::style()->standardIcon(QStyle::SP_MessageBoxInformation));
+    m_tray->setToolTip(QStringLiteral("静水空间"));
+    m_tray->show();
+
+    m_notifier = new Notifier(m_tray, this);
+    connect(m_notifier, &Notifier::openUrl, this, [this](const QString &url) {
+        navigateTo(m_homeUrl.resolved(QUrl(url)));
+        showNormal();
+        raise();
+        activateWindow();
+    });
+
+    m_channel = new QWebChannel(this);
+    m_channel->registerObject(QStringLiteral("jsSpace"), m_notifier);
+    m_view->page()->setWebChannel(m_channel);
+}
+
+void MainWindow::injectNotificationBridge()
+{
+    QFile file(QStringLiteral(":/qtwebchannel/qwebchannel.js"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QString channelJs = QString::fromUtf8(file.readAll());
+
+    const QString bridge = channelJs + QStringLiteral(R"(
+(function () {
+  if (window.jsSpaceNotify) return;
+  if (typeof QWebChannel !== 'function' || !window.qt || !qt.webChannelTransport) return;
+  new QWebChannel(qt.webChannelTransport, function (channel) {
+    window.jsSpaceNotify = function (o) {
+      try { channel.objects.jsSpace.notify(o || {}); return true; } catch (e) { return false; }
+    };
+    try {
+      function BridgeNotification(title, options) {
+        options = options || {};
+        window.jsSpaceNotify({
+          title: title,
+          body: options.body || '',
+          tag: options.tag || '',
+          url: options.url || '',
+          type: 'web'
+        });
+        this.close = function () {};
+      }
+      BridgeNotification.permission = 'granted';
+      BridgeNotification.requestPermission = function (cb) {
+        if (cb) cb('granted');
+        return Promise.resolve('granted');
+      };
+      window.Notification = BridgeNotification;
+    } catch (e) {}
+  });
+})();
+)");
+
+    m_view->page()->runJavaScript(bridge);
 }
 
 void MainWindow::navigateTo(const QUrl &url)

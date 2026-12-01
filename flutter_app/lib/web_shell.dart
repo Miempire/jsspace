@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
+import 'notifications.dart';
 
 /// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
 const String kServerUrl = String.fromEnvironment(
@@ -48,6 +49,43 @@ const String _hideChromeScript = r'''
 })();
 ''';
 
+/// 注入通知桥接：网页可调用 window.jsSpaceNotify({...})，
+/// 也兼容标准 Notification API。
+const String _notifyBridgeScript = r'''
+(function () {
+  if (window.jsSpaceNotify) return;
+  window.jsSpaceNotify = function (options) {
+    try {
+      var payload = (typeof options === 'string') ? options : JSON.stringify(options || {});
+      if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+        window.flutter_inappwebview.callHandler('jsSpaceNotify', payload);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  };
+  try {
+    function BridgeNotification(title, options) {
+      options = options || {};
+      window.jsSpaceNotify({
+        title: title,
+        body: options.body || '',
+        tag: options.tag || '',
+        url: options.url || '',
+        type: 'web'
+      });
+      this.close = function () {};
+    }
+    BridgeNotification.permission = 'granted';
+    BridgeNotification.requestPermission = function (cb) {
+      if (cb) cb('granted');
+      return Promise.resolve('granted');
+    };
+    window.Notification = BridgeNotification;
+  } catch (e) {}
+})();
+''';
+
 class WebShell extends StatefulWidget {
   const WebShell({super.key});
 
@@ -81,11 +119,25 @@ class _WebShellState extends State<WebShell> {
 
   static final List<UserScript> _userScripts = <UserScript>[
     UserScript(
+      source: _notifyBridgeScript,
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+      forMainFrameOnly: false,
+    ),
+    UserScript(
       source: _hideChromeScript,
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
       forMainFrameOnly: false,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    AppNotifications.init(onOpenUrl: (url) {
+      final target = _base.resolve(url).toString();
+      _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
+    });
+  }
 
   String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
 
@@ -161,6 +213,15 @@ class _WebShellState extends State<WebShell> {
                 initialUrlRequest: URLRequest(url: WebUri(_urlFor(0))),
                 onWebViewCreated: (controller) {
                   _controller = controller;
+                  controller.addJavaScriptHandler(
+                    handlerName: 'jsSpaceNotify',
+                    callback: (args) async {
+                      if (args.isNotEmpty) {
+                        await AppNotifications.handle(args.first);
+                      }
+                      return null;
+                    },
+                  );
                 },
                 onLoadStart: (controller, url) {
                   if (!mounted) return;

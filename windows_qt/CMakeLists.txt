@@ -19,6 +19,8 @@ set(APP_SOURCES
     src/main.cpp
     src/main_window.h
     src/main_window.cpp
+    src/notifier.h
+    src/notifier.cpp
 )
 
 if(WIN32)
