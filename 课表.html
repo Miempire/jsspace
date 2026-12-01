@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1f4e8c">
+<title>计算机科学技术学院2026-2027-1班级课表-新生</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231f4e8c'/%3E%3Ctext x='50' y='71' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif'%3E课%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme: light;
+  --ink:#182430; --ink-soft:#2c3b4a; --sub:#5b6b7b; --line:#dde5ee; --line-soft:#eef2f7;
+  --brand:#1f4e8c; --brand-2:#3b82f6; --brand-soft:#eaf1f9;
+  --bg:#eef3f9; --card:#ffffff; --card-2:#fafcff; --sunken:#f5f8fc;
+  --shadow-s:0 1px 2px rgba(20,40,70,.04), 0 2px 8px -4px rgba(20,40,70,.10);
+  --shadow-m:0 2px 6px -2px rgba(20,40,70,.08), 0 12px 32px -14px rgba(20,40,70,.22);
+  --shadow-l:0 8px 24px -10px rgba(20,40,70,.18), 0 30px 60px -30px rgba(20,40,70,.30);
+  --radius:16px; --radius-s:10px;
+  --ring:0 0 0 3px rgba(59,130,246,.28);
+}
+[data-theme="dark"]{
+  color-scheme: dark;
+  --ink:#e8eef6; --ink-soft:#cfdae7; --sub:#8fa2b7; --line:#28323f; --line-soft:#1f2833;
+  --brand:#79b0ff; --brand-2:#60a5fa; --brand-soft:#1a2836;
+  --bg:#0c1118; --card:#141c26; --card-2:#18222e; --sunken:#111923;
+  --shadow-s:0 1px 2px rgba(0,0,0,.4);
+  --shadow-m:0 2px 6px -2px rgba(0,0,0,.45), 0 14px 34px -16px rgba(0,0,0,.7);
+  --shadow-l:0 10px 30px -10px rgba(0,0,0,.6), 0 34px 70px -34px rgba(0,0,0,.9);
+  --ring:0 0 0 3px rgba(96,165,250,.35);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; color:var(--ink); background:var(--bg);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+  font-size:var(--base-font,15px);
+  transition:background .3s ease,color .3s ease;
+  background-image:
+    radial-gradient(1100px 500px at 12% -8%, rgba(59,130,246,.16), transparent 60%),
+    radial-gradient(900px 460px at 92% 0%, rgba(139,92,246,.13), transparent 62%);
+  background-attachment:fixed;
+}
+[data-theme="dark"] body{
+  background-image:
+    radial-gradient(1100px 500px at 12% -8%, rgba(59,130,246,.14), transparent 60%),
+    radial-gradient(900px 460px at 92% 0%, rgba(139,92,246,.11), transparent 62%);
+}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 16px 56px;padding-bottom:max(56px,env(safe-area-inset-bottom))}
+
+/* ============ 头部 ============ */
+header{text-align:center;padding:6px 0 20px}
+header .kicker{
+  display:inline-block;font-size:12px;letter-spacing:2.5px;font-weight:700;
+  color:var(--brand);background:var(--brand-soft);
+  padding:5px 14px;border-radius:999px;border:1px solid rgba(59,130,246,.22);
+}
+header h1{
+  font-size:clamp(19px,3.2vw,27px);margin:14px 0 6px;font-weight:800;letter-spacing:-.3px;
+  background:linear-gradient(135deg,var(--ink) 10%,var(--brand) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+[data-theme="dark"] header h1{background:linear-gradient(135deg,#fff 10%,#8ab8ff 90%);-webkit-background-clip:text;background-clip:text}
+header .sub{color:var(--sub);font-size:13px;margin-top:4px}
+header .sub b{color:var(--brand);font-weight:600}
+.br-m{display:none}
+
+/* ============ 工具栏 ============ */
+.toolbar{
+  position:sticky;top:0;z-index:50;margin:0 -16px 16px;padding:10px 16px;
+  background:color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(14px);
+  backdrop-filter:saturate(180%) blur(14px);
+  border-bottom:1px solid var(--line-soft);
+}
+@supports not (background:color-mix(in srgb,#fff 50%,transparent)){
+  .toolbar{background:var(--bg)}
+}
+.toolbar-inner{max-width:1148px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{height:5px}
+.chips::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.cls-chip{
+  flex:0 0 auto;cursor:pointer;padding:7px 15px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);color:var(--sub);
+  font-size:13.5px;font-weight:600;font-family:inherit;white-space:nowrap;
+  transition:transform .16s, background .18s, color .18s, border-color .18s, box-shadow .18s;
+  box-shadow:var(--shadow-s);
+}
+.cls-chip:hover{border-color:var(--brand-2);color:var(--brand);transform:translateY(-1px)}
+.cls-chip:active{transform:translateY(0) scale(.98)}
+.cls-chip[aria-pressed="true"]{
+  background:linear-gradient(135deg,var(--brand) 0%,var(--brand-2) 100%);
+  border-color:transparent;color:#fff;box-shadow:0 6px 18px -8px rgba(31,78,140,.9);
+}
+.cls-chip .cnt{opacity:.72;font-weight:500;font-size:11.5px;margin-left:3px}
+.cls-chip:focus-visible{outline:none;box-shadow:var(--ring)}
+
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search{
+  flex:1 1 200px;min-width:150px;display:flex;align-items:center;gap:7px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:0 10px;height:36px;transition:border-color .18s,box-shadow .18s;
+}
+.search:focus-within{border-color:var(--brand-2);box-shadow:var(--ring)}
+.search svg{flex:none;width:15px;height:15px;stroke:var(--sub);fill:none;stroke-width:2}
+.search input{
+  flex:1;min-width:0;border:none;background:transparent;outline:none;
+  color:var(--ink);font-size:13.5px;font-family:inherit;height:100%;
+}
+.search input::placeholder{color:var(--sub);opacity:.8}
+
+.weekbox{
+  display:flex;align-items:center;gap:0;height:36px;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:border-color .18s;
+}
+.weekbox:focus-within{border-color:var(--brand-2)}
+.weekbox button{
+  border:none;background:transparent;color:var(--sub);cursor:pointer;
+  width:28px;height:100%;font-size:15px;line-height:1;font-family:inherit;
+  transition:background .15s,color .15s;
+}
+.weekbox button:hover{background:var(--brand-soft);color:var(--brand)}
+.weekbox input{
+  width:46px;border:none;background:transparent;outline:none;text-align:center;
+  color:var(--ink);font-size:13.5px;font-weight:600;font-family:inherit;
+  -moz-appearance:textfield;appearance:textfield;
+}
+.weekbox input::-webkit-outer-spin-button,.weekbox input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.weekbox .lbl{font-size:11px;color:var(--sub);padding:0 2px 0 4px;white-space:nowrap}
+
+.icon-btn{
+  flex:none;height:36px;min-width:36px;padding:0 11px;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  color:var(--sub);cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;
+  transition:background .16s,color .16s,border-color .16s,transform .12s;
+}
+.icon-btn:hover{color:var(--brand);border-color:var(--brand-2);transform:translateY(-1px)}
+.icon-btn.on{color:var(--brand);border-color:var(--brand);background:rgba(96,165,250,.12)}
+[data-theme="dark"] .icon-btn.on{background:rgba(96,165,250,.22);border-color:#60a5fa;color:#93c5fd}
+.icon-btn:active{transform:translateY(0) scale(.97)}
+.icon-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+.icon-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 状态行 */
+.meta{
+  display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;
+  font-size:12.5px;color:var(--sub);margin:0 2px 12px;min-height:18px;
+}
+.meta .pill{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--card);border:1px solid var(--line-soft);border-radius:999px;
+  padding:2px 10px;font-weight:600;color:var(--ink-soft);
+}
+.meta .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--brand-2)}
+
+/* ============ 今日面板 ============ */
+.today-panel{
+  margin:0 0 14px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow-s);overflow:hidden;
+}
+.today-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;flex-wrap:wrap;
+  background:linear-gradient(135deg,var(--brand-soft),transparent 70%);
+  border-bottom:1px solid var(--line-soft);
+}
+.today-date{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--ink);flex-wrap:wrap}
+.today-date .weekday{
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  padding:2px 11px;border-radius:999px;font-size:12.5px;letter-spacing:.5px;
+}
+.today-date .weekend-hint{color:var(--dsw-ok,#10b981);font-size:12px;font-weight:600;opacity:.9}
+.today-date .wnum{
+  font-size:12px;font-weight:700;color:var(--brand);background:var(--brand-soft);
+  padding:2px 9px;border-radius:999px;border:1px solid rgba(59,130,246,.22);
+}
+.today-date .wnum.unset{
+  cursor:pointer;color:var(--sub);background:transparent;
+  border-style:dashed;border-color:var(--line);font-weight:600;
+}
+.today-date .wnum.unset:hover{color:var(--brand);border-color:var(--brand-2)}
+.today-actions{display:flex;gap:6px;align-items:center}
+.tiny-btn{
+  border:1px solid var(--line);background:var(--card);color:var(--sub);
+  border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;
+  font-family:inherit;cursor:pointer;white-space:nowrap;
+  transition:color .15s,border-color .15s,background .15s;
+}
+.tiny-btn:hover{color:var(--brand);border-color:var(--brand-2);background:var(--brand-soft)}
+.tiny-btn[aria-pressed="true"]{background:linear-gradient(135deg,var(--brand),var(--brand-2));border-color:transparent;color:#fff}
+
+.today-list{display:flex;gap:8px;padding:11px 14px;overflow-x:auto;scrollbar-width:thin}
+.today-list::-webkit-scrollbar{height:5px}
+.today-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.today-item{
+  flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:158px;
+  padding:9px 12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--card-2);text-align:left;font-family:inherit;cursor:pointer;
+  transition:transform .16s,box-shadow .18s,border-color .18s,opacity .2s;
+  border-left:3px solid var(--brand-2);position:relative;
+}
+.today-item:hover{transform:translateY(-1.5px);box-shadow:var(--shadow-m)}
+.today-item:active{transform:translateY(0) scale(.985)}
+.today-item:focus-visible{outline:none;box-shadow:var(--ring)}
+.today-item .ti-top{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub);font-weight:700}
+.today-item .ti-sec{
+  background:var(--brand-soft);color:var(--brand);padding:1px 7px;border-radius:5px;font-size:10.5px;
+}
+.today-item .ti-name{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.3;word-break:break-word}
+.today-item .ti-meta{font-size:11px;color:var(--sub);display:flex;gap:7px;flex-wrap:wrap}
+.today-item .ti-meta .ti-room{color:var(--brand);font-weight:600}
+.today-item .ti-state{font-size:10.5px;font-weight:700;letter-spacing:.3px}
+.today-item.past{opacity:.5}
+.today-item.past .ti-state{color:var(--sub)}
+.today-item.live{
+  border-color:var(--brand-2);
+  box-shadow:0 0 0 2px rgba(59,130,246,.2), var(--shadow-m);
+  background:linear-gradient(135deg,var(--brand-soft),var(--card-2));
+}
+.today-item.live .ti-state{color:#ef4444}
+.today-item.live .ti-state::before{content:"● ";}
+.today-item.next .ti-state{color:#f59e0b}
+.today-item.off .ti-state{color:var(--sub)}
+.today-empty{
+  display:flex;align-items:center;gap:8px;padding:16px 14px;
+  font-size:13px;color:var(--sub);flex-wrap:wrap;
+}
+.today-empty .big{font-size:20px}
+.today-empty .note-week{color:var(--brand);font-weight:600}
+
+@keyframes flashRing{
+  0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,0)}
+  25%,65%{box-shadow:0 0 0 4px rgba(59,130,246,.55)}
+}
+.course.flash{animation:flashRing 1.5s ease}
+
+/* ============ 表格容器 ============ */
+.tables{position:relative}
+.table-wrap{display:none}
+.table-wrap.is-active{display:block;animation:fadeUp .32s cubic-bezier(.22,.7,.3,1)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .table-wrap.is-active{animation:none}
+  *{transition-duration:.01ms !important}
+}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;box-shadow:var(--shadow-m);
+}
+.table-scroll{
+  overflow:auto;max-height:76vh;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+}
+.table-scroll::-webkit-scrollbar{width:9px;height:9px}
+.table-scroll::-webkit-scrollbar-track{background:transparent}
+.table-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.table-scroll::-webkit-scrollbar-thumb:hover{background:var(--sub);background-clip:content-box}
+
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:960px}
+thead th{
+  position:sticky;top:0;z-index:3;
+  background:linear-gradient(180deg,var(--brand-soft),color-mix(in srgb,var(--brand-soft) 60%, var(--card)));
+  color:var(--brand);font-size:13.5px;font-weight:700;
+  padding:11px 8px;border-bottom:1px solid var(--line);
+  letter-spacing:.3px;
+}
+@supports not (background:color-mix(in srgb,#fff 50%,transparent)){
+  thead th{background:var(--brand-soft)}
+}
+thead th.sec-col{background:var(--sunken);border-right:1px solid var(--line)}
+th.today,td.today{position:relative}
+thead th.today{color:#fff;background:linear-gradient(180deg,var(--brand),var(--brand-2))}
+thead th.today::after{content:"今天";display:block;font-size:9.5px;font-weight:600;opacity:.85;letter-spacing:0}
+tbody td.today{background:color-mix(in srgb,var(--brand-soft) 55%, var(--card))}
+[data-theme="dark"] tbody td.today{background:rgba(96,165,250,.07)}
+
+tbody td{
+  border-bottom:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
+  padding:7px;vertical-align:top;transition:background .18s;
+}
+tbody tr:last-child td{border-bottom:none}
+tbody td:last-child{border-right:none}
+tbody td.sec-col{
+  position:sticky;left:0;z-index:2;
+  text-align:center;background:var(--sunken);color:var(--sub);
+  font-size:12px;font-weight:700;border-right:1px solid var(--line);
+  vertical-align:middle;
+}
+tbody td.sec-col .sec-n{display:block;font-size:12.5px;letter-spacing:.2px}
+tbody td.sec-col .sec-t{display:block;font-size:10px;font-weight:500;opacity:.65;margin-top:1px}
+
+/* ============ 课程块 ============ */
+.course{
+  position:relative;border-radius:9px;padding:6px 8px 6px 10px;font-size:12px;
+  margin:0 0 5px;cursor:pointer;
+  border-left:3px solid transparent;
+  transition:transform .16s cubic-bezier(.22,.7,.3,1), box-shadow .18s, filter .18s, opacity .2s;
+  will-change:transform;
+}
+.course:last-child{margin-bottom:0}
+.course:hover{transform:translateY(-1.5px);box-shadow:var(--shadow-m);z-index:1}
+.course:active{transform:translateY(0) scale(.985)}
+.course:focus-visible{outline:none;box-shadow:var(--ring)}
+.course .cname{font-weight:700;font-size:12.5px;line-height:1.35;margin-bottom:2px;color:var(--ink);word-break:break-word}
+.course .cmeta{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;color:var(--sub);line-height:1.35}
+.course .teacher{color:var(--ink-soft);font-weight:600}
+.course .section{color:var(--sub);opacity:.85;font-variant-numeric:tabular-nums}
+.course .room{color:var(--brand);font-weight:600}
+.course .room::before{content:"📍";font-size:9px;margin-right:2px;opacity:.75}
+
+.c-math{background:#e3effc;border-left-color:#3b82f6}
+.c-eng{background:#f0ebfc;border-left-color:#8b5cf6}
+.c-pol{background:#fdeaea;border-left-color:#ef4444}
+.c-sport{background:#e3f7ed;border-left-color:#10b981}
+.c-nav{background:#fdf3dd;border-left-color:#f59e0b}
+.c-tech{background:#e2f6fb;border-left-color:#06b6d4}
+.c-other{background:#f1f3f5;border-left-color:#8a97a5}
+
+[data-theme="dark"] .c-math{background:rgba(59,130,246,.15);border-left-color:#60a5fa}
+[data-theme="dark"] .c-eng{background:rgba(139,92,246,.15);border-left-color:#a78bfa}
+[data-theme="dark"] .c-pol{background:rgba(239,68,68,.14);border-left-color:#f87171}
+[data-theme="dark"] .c-sport{background:rgba(16,185,129,.14);border-left-color:#34d399}
+[data-theme="dark"] .c-nav{background:rgba(245,158,11,.15);border-left-color:#fbbf24}
+[data-theme="dark"] .c-tech{background:rgba(6,182,212,.14);border-left-color:#22d3ee}
+[data-theme="dark"] .c-other{background:rgba(138,151,165,.14);border-left-color:#94a3b8}
+
+/* 筛选态 */
+.course.is-dim{opacity:.22;filter:grayscale(.9)}
+td.cell-dim{background:var(--sunken) !important}
+.course.is-hit{box-shadow:0 0 0 2px var(--brand-2), var(--shadow-m);z-index:1}
+.course mark{background:rgba(59,130,246,.28);color:inherit;border-radius:3px;padding:0 1px}
+[data-theme="dark"] .course mark{background:rgba(96,165,250,.32)}
+
+/* 正在上的课：右上角脉动红点 */
+.course.today-live::after{
+  content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;
+  background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.65);
+  animation:livePulse 1.9s ease-out infinite;
+}
+@keyframes livePulse{
+  0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}
+  70%{box-shadow:0 0 0 8px rgba(239,68,68,0)}
+  100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}
+}
+@media (prefers-reduced-motion:reduce){
+  .course.today-live::after{animation:none}
+}
+
+/* ============ 备注 ============ */
+.note{
+  margin:0;padding:12px 16px;border-top:1px dashed var(--line);
+  font-size:12.5px;display:flex;gap:9px;align-items:flex-start;
+  color:var(--sub);background:var(--card-2);
+}
+.note-tag{
+  flex:none;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  font-size:10.5px;padding:2px 9px;border-radius:5px;font-weight:700;letter-spacing:.5px;
+}
+.note-text{line-height:1.65}
+
+/* ============ 详情弹层 ============ */
+.modal{
+  position:fixed;inset:0;z-index:100;display:none;
+  align-items:center;justify-content:center;padding:20px;
+  background:rgba(10,18,28,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+.modal.is-open{display:flex;animation:fadeIn .18s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-box{
+  width:min(420px,100%);background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow-l);overflow:hidden;
+  animation:pop .22s cubic-bezier(.22,.8,.3,1);
+}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+.modal-head{padding:14px 16px 10px;border-bottom:1px solid var(--line-soft)}
+.modal-head .t{font-size:16px;font-weight:800;color:var(--ink);line-height:1.3}
+.modal-head .s{font-size:12px;color:var(--sub);margin-top:3px}
+.modal-body{padding:12px 16px 4px;display:flex;flex-direction:column;gap:9px}
+.row{display:flex;gap:10px;font-size:13px;align-items:baseline}
+.row .k{flex:none;width:52px;color:var(--sub);font-size:12px}
+.row .v{color:var(--ink);font-weight:600;word-break:break-word}
+.row .v.mono{font-variant-numeric:tabular-nums;font-weight:500}
+.wk-bar{display:flex;gap:2px;flex-wrap:wrap;margin-top:2px}
+.wk{width:15px;height:15px;border-radius:4px;background:var(--sunken);border:1px solid var(--line-soft)}
+.wk.on{background:linear-gradient(135deg,var(--brand),var(--brand-2));border-color:transparent}
+.modal-foot{padding:12px 16px 16px;display:flex;gap:8px;justify-content:flex-end}
+.btn{
+  border:1px solid var(--line);background:var(--card);color:var(--ink-soft);
+  border-radius:9px;padding:7px 16px;font-size:13px;font-weight:600;font-family:inherit;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s;
+}
+.btn:hover{border-color:var(--brand-2);color:var(--brand)}
+.btn-primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));border-color:transparent;color:#fff}
+.btn-primary:hover{color:#fff;filter:brightness(1.06)}
+
+/* 空态 */
+.empty-hint{
+  text-align:center;padding:38px 16px;color:var(--sub);font-size:13px;
+}
+.empty-hint b{display:block;font-size:15px;color:var(--ink);margin-bottom:5px}
+
+/* ============ 响应式 ============ */
+@media(max-width:640px){
+  .wrap{padding:16px 11px 40px}
+  .br-m{display:inline}
+  header h1{font-size:18.5px}
+  header .sub{font-size:12px;padding:0 8px}
+  .toolbar{margin:0 -11px 12px;padding:8px 11px}
+  .chips{gap:6px}
+  .cls-chip{padding:6px 12px;font-size:12.5px}
+  .today-panel{margin:0 0 10px}
+  .today-head{padding:9px 12px}
+  .today-date{font-size:13px}
+  .today-date .weekday{font-size:12px;padding:2px 9px}
+  .today-list{padding:9px 12px;gap:7px}
+  .today-item{min-width:142px;padding:8px 10px}
+  .tools{gap:6px}
+  .search{flex:1 1 100%;order:-1;height:34px}
+  .icon-btn{height:34px;padding:0 9px;font-size:12px}
+  .icon-btn .txt-p{display:none}
+  #printBtn{padding:0;min-width:34px}
+  .weekbox{height:34px}
+  .table-scroll{max-height:none}
+  table{min-width:900px}
+  tbody td.sec-col{font-size:11px}
+  .course{padding:5px 6px 5px 8px}
+  .course .cname{font-size:12px}
+  /* 移动端隐藏次要信息，减少拥挤 */
+  .course .section{display:none}
+  .note{font-size:12px;padding:10px 12px}
+  .meta{font-size:12px}
+}
+@media(max-width:420px){
+  .cls-chip{padding:5px 10px;font-size:12px}
+  .cls-chip .cnt{display:none}
+}
+
+/* ============ 打印 ============ */
+@media print{
+  @page{margin:10mm}
+  html,body{background:#fff !important;color:#000 !important}
+  body{background-image:none !important;font-size:11px}
+  .wrap{max-width:none;padding:0}
+  header{padding:0 0 10px}
+  header h1{font-size:17px;background:none !important;color:#000 !important;-webkit-text-fill-color:#000}
+  header .kicker{background:none;border:none;color:#000;padding:0;letter-spacing:1px}
+  header .sub{display:none}
+  .toolbar,.tools,.chips,.meta,#modal,.empty-hint,.today-panel{display:none !important}
+  /* 打印时恢复全部列，输出完整课表 */
+  thead th[data-day],tbody td[data-day]{display:table-cell !important}
+  colgroup col{display:table-column !important}
+  .course.today-live::after{display:none !important}
+  .table-wrap{display:none !important}
+  .table-wrap.is-active{display:block !important}
+  .card{border:none;box-shadow:none;border-radius:0;background:#fff}
+  .table-scroll{max-height:none;overflow:visible}
+  table{min-width:0 !important}
+  thead th{position:static;background:#eef3fa !important;color:#000 !important;border:1px solid #c9d6e5 !important}
+  thead th.today{background:#eef3fa !important;color:#000 !important}
+  thead th.today::after{display:none}
+  tbody td{border:1px solid #dde5ee !important;background:#fff !important}
+  tbody td.sec-col{position:static;background:#f7fafd !important;border:1px solid #dde5ee !important}
+  .course{
+    break-inside:avoid;page-break-inside:avoid;transform:none !important;
+    box-shadow:none !important;border-left-width:3px;opacity:1 !important;filter:none !important;
+    padding:3px 5px;margin-bottom:3px;font-size:9.5px;
+  }
+  .course .cname{font-size:10px}
+  .course .cmeta{font-size:8.5px}
+  .course .section{display:inline}
+  .note{border-top:1px solid #dde5ee;page-break-before:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2026—2027 学年 · 第一学期</div>
+    <h1>计算机科学技术学院<br class="br-m">2026-2027-1 班级课表 · 新生</h1>
+    <div class="sub">点击班级切换 · <b>输入周次</b>筛出当周课程 · <b>点击课程</b>看详情 · 支持 <b>深色模式</b>与打印</div>
+  </header>
+
+  <div class="toolbar">
+    <div class="toolbar-inner">
+      <nav class="chips" id="chips" role="tablist" aria-label="选择班级"></nav>
+      <div class="tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="搜索课程 / 老师 / 教室…" autocomplete="off" enterkeyhint="search" aria-label="搜索课程">
+        </label>
+        <div class="weekbox" title="输入教学周（1-20），只看当周课程；0 表示全部">
+          <span class="lbl">第</span>
+          <input id="week" type="number" min="0" max="20" value="0" inputmode="numeric" aria-label="教学周">
+          <span class="lbl">周</span>
+          <button id="weekMinus" type="button" aria-label="上一周">−</button>
+          <button id="weekPlus" type="button" aria-label="下一周">+</button>
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" title="切换深色 / 浅色（D）" aria-label="切换主题">
+          <svg viewBox="0 0 24 24" aria-hidden="true" id="themeIcon"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+        <button class="icon-btn" id="fontBtn" type="button" title="切换字号（A）" aria-label="切换字号">A</button>
+        <button class="icon-btn" id="printBtn" type="button" title="打印当前班级（P）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+          <span class="txt-p">打印</span>
+        </button>
+        <button class="icon-btn" id="notifyBtn" type="button" title="上课提醒" aria-label="上课提醒" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 016 6v3l2 3H4l2-3V9a6 6 0 016-6z"/><path d="M10 20h4"/></svg>
+          <span class="txt-p">提醒</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="today-panel" id="todayPanel">
+    <div class="today-head">
+      <div class="today-date">
+        <span id="todayDate">—</span>
+        <span class="weekday" id="todayWeek">—</span>
+        <span class="wnum" id="todayWnum" title="点击设置开学日期，自动推算教学周">设置开学日</span>
+      </div>
+      <div class="today-actions">
+        <button class="tiny-btn" id="todayOnly" type="button" aria-pressed="false" title="只看今天（快捷键 W）">只看今天</button>
+        <button class="tiny-btn" id="todayJump" type="button" title="在课表中定位今天这一列">定位</button>
+      </div>
+    </div>
+    <div class="today-list" id="todayList"></div>
+  </div>
+
+  <div class="meta" id="meta"></div>
+
+  <div class="tables" id="tables">
+
+<div class="table-wrap t0">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10102 (8周)(01-02节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (16-17周)(01-02节)</span><span class="room">北3206</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (5-6,8-15周)(01-02节)</span><span class="room">北3206</span></div></div></td><td></td><td></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">20304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">50304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">105060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30506 (5-17周)(05-06节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">105060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (16-17周)(07-08节)</span><span class="room">北3306</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (5,7-15周)(07-08节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">10910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">50910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 王雪 1周;程序设计基础课程设计 庞娜 18周;</div></div></div></div>
+<div class="table-wrap t1">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10102 (8周)(01-02节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (16-17周)(01-02节)</span><span class="room">北3206</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (5-6,8-15周)(01-02节)</span><span class="room">北3206</span></div></div></td><td></td><td></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">20304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">50304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">105060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30506 (5-17周)(05-06节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">孙涛</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">105060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (16-17周)(07-08节)</span><span class="room">北3306</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (5,7-15周)(07-08节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">10910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">50910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 王雪 1周;程序设计基础课程设计 庞娜 18周;</div></div></div></div>
+<div class="table-wrap t2">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10102 (8周)(01-02节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (16-17周)(01-02节)</span><span class="room">北3206</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">20102 (5-6,8-15周)(01-02节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">401020304 (5,7-13周)(01-04节)</span><span class="room">北31302</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">10304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">20304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30304 (5-17周)(03-04节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">401020304 (5,7-13周)(01-04节)</span><span class="room">北31302</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">50304 (5-16周)(03-04节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">蔡淑云</span><span class="section">30506 (5-17周)(05-06节)</span><span class="room">北2229</span></div></div></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td></td><td></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (16-17周)(07-08节)</span><span class="room">北3306</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">40708 (5,7-15周)(07-08节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">张玲玲</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北31201</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">10910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">50910 (5-14周)(09-10节)</span><span class="room">北3301</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 王雪 1周;程序设计基础课程设计 庞娜 18周;</div></div></div></div>
+<div class="table-wrap t3">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">20102 (16-17周)(01-02节)</span><span class="room">北3302</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">20102 (5-6,8-15周)(01-02节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">雅思听说1</div><div class="cmeta"><span class="section">30102 (8-15周)(01-02节)</span><span class="room">北2204</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">40102 (16-17周)(01-02节)</span><span class="room">北3401</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">40102 (5,7-15周)(01-02节)</span><span class="room">北3401</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">Web前端基础</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">601020304 (8-15周)(01-04节)</span><span class="room">北1402</span></div></div>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-eng"><div class="cname">雅思读写1</div><div class="cmeta"><span class="section">10304 (8-15周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">20304 (5-16周)(03-04节)</span><span class="room">北3304</span></div></div></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">40304 (3-18周)(03-04节)</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">50304 (5-16周)(03-04节)</span><span class="room">北3304</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">Web前端基础</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">601020304 (8-15周)(01-04节)</span><span class="room">北1402</span></div></div>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-eng"><div class="cname">明辨性思维导论</div><div class="cmeta"><span class="teacher">王锴</span><span class="section">10506 (8-15周)(05-06节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">20506 (5-16周)(05-06节)</span><span class="room">北3201</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">30506 (9-16周)(05-06节)</span><span class="room">北3106</span></div></div>
+    <div class="course c-tech"><div class="cname">大学生国际化学业生存技能</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">30506 (5-8周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40506 (5,7-15周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50506 (5,7-15周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">10708 (5-16周)(07-08节)</span><span class="room">北3201</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">30708 (9-12周)(07-08节)</span><span class="room">北3106</span></div></div>
+    <div class="course c-tech"><div class="cname">大学生国际化学业生存技能</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">30708 (5-8周)(07-08节)</span><span class="room">北3301</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">50708 (5-8周)(07-08节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 孟为 1周;程序设计基础课程设计 魏颖 18周;</div></div></div></div>
+<div class="table-wrap t4">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">20102 (16-17周)(01-02节)</span><span class="room">北3302</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">20102 (5-6,8-15周)(01-02节)</span><span class="room">北3302</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">40102 (16-17周)(01-02节)</span><span class="room">北3401</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">魏颖</span><span class="section">40102 (5,7-15周)(01-02节)</span><span class="room">北3401</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">Web前端基础</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">601020304 (8-15周)(01-04节)</span><span class="room">北1402</span></div></div>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">10304 (3-18周)(03-04节)</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">20304 (5-16周)(03-04节)</span><span class="room">北3304</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">雅思听说1</div><div class="cmeta"><span class="section">30304 (8-15周)(03-04节)</span><span class="room">北2204</span></div></div></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">50304 (5-16周)(03-04节)</span><span class="room">北3304</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">Web前端基础</div><div class="cmeta"><span class="teacher">车进辉</span><span class="section">601020304 (8-15周)(01-04节)</span><span class="room">北1402</span></div></div>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-eng"><div class="cname">明辨性思维导论</div><div class="cmeta"><span class="teacher">王锴</span><span class="section">10506 (8-15周)(05-06节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">20506 (5-16周)(05-06节)</span><span class="room">北3201</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">30506 (9-16周)(05-06节)</span><span class="room">北3106</span></div></div>
+    <div class="course c-tech"><div class="cname">大学生国际化学业生存技能</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">30506 (5-8周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40506 (5,7-15周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50506 (5,7-15周)(05-06节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">10708 (5-16周)(07-08节)</span><span class="room">北3201</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">雅思读写1</div><div class="cmeta"><span class="section">20708 (8-15周)(07-08节)</span><span class="room">北3305</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">30708 (9-12周)(07-08节)</span><span class="room">北3106</span></div></div>
+    <div class="course c-tech"><div class="cname">大学生国际化学业生存技能</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">30708 (5-8周)(07-08节)</span><span class="room">北3301</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学（上）</div><div class="cmeta"><span class="teacher">靳曼莉</span><span class="section">50708 (5-8周)(07-08节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">曹健</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3401</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 孟为 1周;程序设计基础课程设计 魏颖 18周;</div></div></div></div>
+<div class="table-wrap t5">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">20102 (5-16周)(01-02节)</span><span class="room">北3305</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40102 (7-9,12-17周)(01-02节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">50102 (5-16周)(01-02节)</span><span class="room">北3305</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20304 (8-9,12-17周)(03-04节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">30304 (5-6,8-17周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40304 (5,7-15周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50304 (5,7-15周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">60304 (15-16周)(03-04节)</span><span class="room">北3301</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">60304 (7-14周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">20506 (15-16周)(05-06节)</span><span class="room">北3301</span></div></div>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">曹洪宇</span><span class="section">205060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10708 (12-14周)(07-08节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">曹洪宇</span><span class="section">205060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30708 (5-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50708 (7-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 王思飞 1周;程序设计基础课程设计 贺薪宇 18周;</div></div></div></div>
+<div class="table-wrap t6">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">20102 (5-16周)(01-02节)</span><span class="room">北3305</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40102 (7-9,12-17周)(01-02节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">于洋</span><span class="section">50102 (5-16周)(01-02节)</span><span class="room">北3305</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20304 (8-9,12-17周)(03-04节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">30304 (5-6,8-17周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40304 (5,7-15周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50304 (5,7-15周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">60304 (15-16周)(03-04节)</span><span class="room">北3301</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">60304 (7-14周)(03-04节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">10506 (3-18周)(05-06节)</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">20506 (15-16周)(05-06节)</span><span class="room">北3301</span></div></div>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">曹洪宇</span><span class="section">205060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td></td><td></td><td></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10708 (12-14周)(07-08节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">曹洪宇</span><span class="section">205060708 (5-6,8-13周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30708 (5-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50708 (7-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 王思飞 1周;程序设计基础课程设计 贺薪宇 18周;</div></div></div></div>
+<div class="table-wrap t7">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">20102 (5-16周)(01-02节)</span><span class="room">北3106</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40102 (7-9,12-17周)(01-02节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">50102 (5-16周)(01-02节)</span><span class="room">北3106</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">刘栋明</span><span class="section">10304 (5-14周)(03-04节)</span><span class="room">北3305</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20304 (8-9,12-17周)(03-04节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">30304 (16-17周)(03-04节)</span><span class="room">北3401</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">30304 (5-6,8-15,18周)(03-04节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">刘栋明</span><span class="section">40304 (5-14周)(03-04节)</span><span class="room">北3305</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">50304 (16-17周)(03-04节)</span><span class="room">北3605</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">50304 (7-15周)(03-04节)</span><span class="room">北3605</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td></td><td></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">韩镇燮</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">605060708 (7-14周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10708 (12-14周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30708 (5-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50708 (7-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">605060708 (7-14周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 曹洪宇 1周;程序设计基础课程设计 郑慧 18周;</div></div></div></div>
+<div class="table-wrap t8">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">20102 (5-16周)(01-02节)</span><span class="room">北3106</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40102 (7-9,12-17周)(01-02节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">方志慧</span><span class="section">50102 (5-16周)(01-02节)</span><span class="room">北3106</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">刘栋明</span><span class="section">10304 (5-14周)(03-04节)</span><span class="room">北3305</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20304 (8-9,12-17周)(03-04节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">30304 (16-17周)(03-04节)</span><span class="room">北3401</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">30304 (5-6,8-15,18周)(03-04节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">刘栋明</span><span class="section">40304 (5-14周)(03-04节)</span><span class="room">北3305</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">50304 (16-17周)(03-04节)</span><span class="room">北3605</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">郑慧</span><span class="section">50304 (7-15周)(03-04节)</span><span class="room">北3605</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td></td><td></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">40506 (3-18周)(05-06节)</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">605060708 (7-14周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10708 (12-14周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30708 (5-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50708 (7-9,12-17周)(07-08节)</span><span class="room">北3206</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">WEB前端基础</div><div class="cmeta"><span class="teacher">贺薪宇</span><span class="section">605060708 (7-14周)(05-08节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王思飞</span><span class="section">70102030405060708 (7周)(01-08节)</span><span class="room">北3106</span></div></div></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 曹洪宇 1周;程序设计基础课程设计 郑慧 18周;</div></div></div></div>
+<div class="table-wrap t9">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td>
+    <div class="course c-tech"><div class="cname">虚拟现实引擎开发基础</div><div class="cmeta"><span class="teacher">战大伟</span><span class="section">101020304 (5-6,8-13周)(01-04节)</span><span class="room">北31004</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">101020304 (14-16周)(01-04节)</span><span class="room">北31002</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20102 (8-9,12-17周)(01-02节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">刘爽</span><span class="section">301020304 (12-18周)(01-04节)</span><span class="room">北3402</span></div></div>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">刘爽</span><span class="section">301020304 (5-6,8-11周)(01-04节)</span><span class="room">北3402</span></div></div></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50102 (5,7-15周)(01-02节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-tech"><div class="cname">虚拟现实引擎开发基础</div><div class="cmeta"><span class="teacher">战大伟</span><span class="section">101020304 (5-6,8-13周)(01-04节)</span><span class="room">北31004</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">101020304 (14-16周)(01-04节)</span><span class="room">北31002</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">刘爽</span><span class="section">301020304 (12-18周)(01-04节)</span><span class="room">北3402</span></div></div>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">刘爽</span><span class="section">301020304 (5-6,8-11周)(01-04节)</span><span class="room">北3402</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40304 (7-9,12-17周)(03-04节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">50304 (3-18周)(03-04节)</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10506 (12-14周)(05-06节)</span><span class="room">北3306</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">105060708 (11,15-18周)(05-08节)</span><span class="room">北31002</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">105060708 (5-10周)(05-08节)</span><span class="room">北31002</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">20506 (5-16周)(05-06节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30506 (5-9,12-17周)(05-06节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贾海波</span><span class="section">40506 (7-16周)(05-06节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">50506 (5-16周)(05-06节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">105060708 (11,15-18周)(05-08节)</span><span class="room">北31002</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">105060708 (5-10周)(05-08节)</span><span class="room">北31002</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贾海波</span><span class="section">20708 (6,8-16周)(07-08节)</span><span class="room">北3304</span></div></div></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40708 (5,7-15周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">数字媒体技术导论</div><div class="cmeta"><span class="teacher">李春元</span><span class="section">50708 (7-14周)(07-08节)</span><span class="room">北3402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50910 (7-9,12-17周)(09-10节)</span><span class="room">北3106</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">认知实习 王立国 1周;创新创业实践   1-20周;创新创业思维训练 王立国 1周;</div></div></div></div>
+<div class="table-wrap t10">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">李岸龙</span><span class="section">101020304 (12-18周)(01-04节)</span><span class="room">北3704</span></div></div>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">李岸龙</span><span class="section">101020304 (5-6,8-11周)(01-04节)</span><span class="room">北3704</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20102 (8-9,12-17周)(01-02节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">301020304 (11-18周)(01-04节)</span><span class="room">北31004</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">301020304 (5-10周)(01-04节)</span><span class="room">北31004</span></div></div></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">50102 (5,7-15周)(01-02节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">李岸龙</span><span class="section">101020304 (12-18周)(01-04节)</span><span class="room">北3704</span></div></div>
+    <div class="course c-tech"><div class="cname">艺术设计基础</div><div class="cmeta"><span class="teacher">李岸龙</span><span class="section">101020304 (5-6,8-11周)(01-04节)</span><span class="room">北3704</span></div></div></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">20304 (3-18周)(03-04节)</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">301020304 (11-18周)(01-04节)</span><span class="room">北31004</span></div></div>
+    <div class="course c-tech"><div class="cname">平面图像设计基础</div><div class="cmeta"><span class="teacher">丛文</span><span class="section">301020304 (5-10周)(01-04节)</span><span class="room">北31004</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40304 (7-9,12-17周)(03-04节)</span><span class="room">北3106</span></div></div></td><td></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10506 (12-14周)(05-06节)</span><span class="room">北3306</span></div></div>
+    <div class="course c-tech"><div class="cname">虚拟现实引擎开发基础</div><div class="cmeta"><span class="teacher">战大伟</span><span class="section">105060708 (5-6,8-11,15-16周)(05-08节)</span><span class="room">北31004</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">20506 (5-16周)(05-06节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30506 (5-9,12-17周)(05-06节)</span><span class="room">北3306</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贾海波</span><span class="section">40506 (7-16周)(05-06节)</span><span class="room">北3401</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">50506 (5-16周)(05-06节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-tech"><div class="cname">虚拟现实引擎开发基础</div><div class="cmeta"><span class="teacher">战大伟</span><span class="section">105060708 (5-6,8-11,15-16周)(05-08节)</span><span class="room">北31004</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">贾海波</span><span class="section">20708 (6,8-16周)(07-08节)</span><span class="room">北3304</span></div></div></td><td></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">李奇尧</span><span class="section">40708 (5,7-15周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">数字媒体技术导论</div><div class="cmeta"><span class="teacher">李春元</span><span class="section">50708 (7-14周)(07-08节)</span><span class="room">北3402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">王立国</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3302</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50910 (7-9,12-17周)(09-10节)</span><span class="room">北3106</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">认知实习 王立国 1周;创新创业实践   1-20周;创新创业思维训练 王立国 1周;</div></div></div></div>
+<div class="table-wrap t11">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20102 (8-9,12-17周)(01-02节)</span><span class="room">北3306</span></div></div></td><td></td><td></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">陈微</span><span class="section">501020304 (7-14周)(01-04节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">10304 (16-17周)(03-04节)</span><span class="room">北3804</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">10304 (5-6,8-15周)(03-04节)</span><span class="room">北3804</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">30304 (16-17周)(03-04节)</span><span class="room">北3304</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">30304 (5-6,8-15周)(03-04节)</span><span class="room">北3304</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40304 (7-9,12-17周)(03-04节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">陈微</span><span class="section">501020304 (7-14周)(01-04节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10506 (12-14周)(05-06节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30506 (5-9,12-17周)(05-06节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">50506 (3-18周)(05-06节)</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">10708 (5-14周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">20708 (5-16周)(07-08节)</span><span class="room">北3302</span></div></div></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">40708 (5-16周)(07-08节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">50708 (5-14周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50910 (7-9,12-17周)(09-10节)</span><span class="room">北3106</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 郭永庆 1周;程序设计基础课程设计 毕馨文 18周;</div></div></div></div>
+<div class="table-wrap t12">
+  <div class="card">
+  <div class="table-scroll">
+<table>
+<colgroup><col style="width:72px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:132px"></colgroup><thead>
+
+<tr><th class="sec-col">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead>
+<tbody>
+
+<tr><td class="sec-col"><span class="sec-n">01-02</span><span class="sec-t">08:00</span></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">20102 (8-9,12-17周)(01-02节)</span><span class="room">北3306</span></div></div></td><td></td><td></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">陈微</span><span class="section">501020304 (7-14周)(01-04节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">03-04</span><span class="sec-t">10:00</span></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">10304 (16-17周)(03-04节)</span><span class="room">北3804</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">10304 (5-6,8-15周)(03-04节)</span><span class="room">北3804</span></div></div></td><td></td><td>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">30304 (16-17周)(03-04节)</span><span class="room">北3304</span></div></div>
+    <div class="course c-tech"><div class="cname">程序设计基础</div><div class="cmeta"><span class="teacher">毕馨文</span><span class="section">30304 (5-6,8-15周)(03-04节)</span><span class="room">北3304</span></div></div></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">40304 (7-9,12-17周)(03-04节)</span><span class="room">北3106</span></div></div></td><td>
+    <div class="course c-tech"><div class="cname">专业基础实训</div><div class="cmeta"><span class="teacher">陈微</span><span class="section">501020304 (7-14周)(01-04节)</span><span class="room">北1402</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">05-06</span><span class="sec-t">14:00</span></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">10506 (12-14周)(05-06节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">30506 (5-9,12-17周)(05-06节)</span><span class="room">北3306</span></div></div></td><td></td><td>
+    <div class="course c-sport"><div class="cname">体育1</div><div class="cmeta"><span class="teacher">周茜茜</span><span class="section">50506 (3-18周)(05-06节)</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">07-08</span><span class="sec-t">16:00</span></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">10708 (5-14周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">20708 (5-16周)(07-08节)</span><span class="room">北3302</span></div></div></td><td></td><td>
+    <div class="course c-eng"><div class="cname">大学英语1</div><div class="cmeta"><span class="teacher">陈志伟</span><span class="section">40708 (5-16周)(07-08节)</span><span class="room">北3302</span></div></div></td><td>
+    <div class="course c-pol"><div class="cname">中国近现代史纲要</div><div class="cmeta"><span class="teacher">吕佳诺</span><span class="section">50708 (5-14周)(07-08节)</span><span class="room">北3301</span></div></div></td><td>
+    <div class="course c-nav"><div class="cname">专业导航</div><div class="cmeta"><span class="teacher">庞娜</span><span class="section">60102030405060708 (7周)(01-08节)</span><span class="room">北3402</span></div></div></td><td></td></tr>
+<tr><td class="sec-col"><span class="sec-n">09-10</span><span class="sec-t">19:00</span></td><td></td><td></td><td></td><td></td><td>
+    <div class="course c-math"><div class="cname">高等数学一（上）</div><div class="cmeta"><span class="teacher">钟丽华</span><span class="section">50910 (7-9,12-17周)(09-10节)</span><span class="room">北3106</span></div></div></td><td></td><td></td></tr></tbody>
+</table>
+    </div>
+  <div class="note"><span class="note-tag">备注</span><div class="note-text">创新创业实践   1-20周;创新创业思维训练 郭永庆 1周;程序设计基础课程设计 毕馨文 18周;</div></div></div></div>
+
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="t" id="modalTitle">课程</div>
+      <div class="s" id="modalSub"></div>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="modalClose" type="button">关闭</button>
+      <button class="btn btn-primary" id="modalWeek" type="button">只看当周</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var CLASSES = [
+    { n: '计26.1', c: 36 }, { n: '计26.2', c: 35 }, { n: '计26.3', c: 32 },
+    { n: '计ICC26.1', c: 29 }, { n: '计ICC26.2', c: 29 },
+    { n: '软件26.1', c: 37 }, { n: '软件26.2', c: 39 }, { n: '软件26.3', c: 38 }, { n: '软件26.4', c: 38 },
+    { n: '数字26.1', c: 38 }, { n: '数字26.2', c: 39 },
+    { n: '智能26.1', c: 35 }, { n: '智能26.2', c: 35 }
+  ];
+  var DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  var LS_KEY = 'cst-timetable-v1';
+
+  /* 节次作息时间（分钟）。若学校作息不同，改这里的 start/end 即可 */
+  var PERIODS = {
+    '01-02': { start: 8 * 60,      end: 9 * 60 + 35,  label: '08:00–09:35' },
+    '03-04': { start: 10 * 60,     end: 11 * 60 + 35, label: '10:00–11:35' },
+    '05-06': { start: 14 * 60,     end: 15 * 60 + 35, label: '14:00–15:35' },
+    '07-08': { start: 16 * 60,     end: 17 * 60 + 35, label: '16:00–17:35' },
+    '09-10': { start: 19 * 60,     end: 20 * 60 + 35, label: '19:00–20:35' }
+  };
+  var PERIOD_ORDER = ['01-02', '03-04', '05-06', '07-08', '09-10'];
+  /* 开学日期，例：'2026-09-01'。留空则周次显示为“设置开学日”，可在页面点击设置 */
+  var TERM_START = '';
+
+  var FONTS = [14, 15, 16, 17];
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var els = {
+    chips: $('#chips'), tables: $('#tables'), q: $('#q'), week: $('#week'),
+    weekMinus: $('#weekMinus'), weekPlus: $('#weekPlus'), meta: $('#meta'),
+    themeBtn: $('#themeBtn'), fontBtn: $('#fontBtn'), printBtn: $('#printBtn'),
+    modal: $('#modal'), modalTitle: $('#modalTitle'), modalSub: $('#modalSub'),
+    modalBody: $('#modalBody'), modalClose: $('#modalClose'), modalWeek: $('#modalWeek'),
+    todayDate: $('#todayDate'), todayWeek: $('#todayWeek'), todayWnum: $('#todayWnum'),
+    todayOnly: $('#todayOnly'), todayJump: $('#todayJump'), todayList: $('#todayList')
+  };
+
+  var wraps = $$('.table-wrap', els.tables);
+  var state = { cls: 0, week: 0, query: '', theme: 'light', font: 1, activeCourse: null, todayOnly: false, termStart: '' };
+
+  /* ---------- 存储 ---------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      var s = JSON.parse(raw);
+      if (typeof s.cls === 'number' && wraps[s.cls]) state.cls = s.cls;
+      if (typeof s.theme === 'string') state.theme = s.theme;
+      if (typeof s.font === 'number' && s.font >= 0 && s.font < FONTS.length) state.font = s.font;
+    } catch (e) { /* 忽略 */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ cls: state.cls, theme: state.theme, font: state.font }));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /* ---------- 周次解析 ---------- */
+  function parseWeeks(text) {
+    var m = text.match(/\(([\d,\-\s]+)周\)/);
+    if (!m) return null;
+    var set = {}, any = false;
+    m[1].split(',').forEach(function (part) {
+      part = part.trim();
+      if (!part) return;
+      var range = part.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (range) {
+        var a = +range[1], b = +range[2];
+        if (a > b) { var t = a; a = b; b = t; }
+        for (var i = a; i <= b && i <= 30; i++) { set[i] = 1; any = true; }
+      } else if (/^\d+$/.test(part)) {
+        set[+part] = 1; any = true;
+      }
+    });
+    return any ? set : null;
+  }
+
+  /* ---------- 初始化表格：补 data 属性 ---------- */
+  function decorate() {
+    wraps.forEach(function (wrap, wi) {
+      wrap.dataset.cls = wi;
+      var table = $('table', wrap);
+
+      $$('thead th', table).forEach(function (th, i) {
+        if (i === 0) return;
+        th.dataset.day = i;      // 1=周一 … 7=周日
+        th.scope = 'col';
+      });
+
+      $$('tbody tr', table).forEach(function (tr) {
+        $$('td', tr).forEach(function (td, i) {
+          if (i === 0) { td.scope = 'row'; return; }
+          td.dataset.day = i;
+        });
+      });
+
+      $$('.course', wrap).forEach(function (c) {
+        var secEl = $('.section', c);
+        var secText = secEl ? secEl.textContent : '';
+        var weeks = parseWeeks(secText);
+        c.dataset.weeks = weeks ? Object.keys(weeks).join(',') : '';
+        c.dataset.name = ($('.cname', c) || {}).textContent || '';
+        c.dataset.teacher = ($('.teacher', c) || {}).textContent || '';
+        c.dataset.room = ($('.room', c) || {}).textContent || '';
+        c.dataset.section = secText;
+        c.tabIndex = 0;
+        c.setAttribute('role', 'button');
+        c.setAttribute('aria-label', (c.dataset.name || '课程') + '，点击查看详情');
+      });
+    });
+  }
+
+  /* ---------- 班级 chips ---------- */
+  function buildChips() {
+    els.chips.innerHTML = '';
+    CLASSES.forEach(function (item, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cls-chip';
+      b.dataset.cls = i;
+      b.setAttribute('role', 'tab');
+      b.innerHTML = item.n + '<span class="cnt">' + item.c + '人</span>';
+      b.addEventListener('click', function () { setCls(i, true); });
+      els.chips.appendChild(b);
+    });
+  }
+
+  function setCls(index, scroll) {
+    if (scroll === undefined) scroll = false;
+    if (!wraps[index]) return;
+    state.cls = index;
+    wraps.forEach(function (w, i) { w.classList.toggle('is-active', i === index); });
+    $$('.cls-chip', els.chips).forEach(function (b, i) {
+      b.setAttribute('aria-pressed', i === index ? 'true' : 'false');
+    });
+    var active = $('.cls-chip[aria-pressed="true"]', els.chips);
+    if (active && els.chips.scrollWidth > els.chips.clientWidth) {
+      var left = active.offsetLeft - els.chips.clientWidth / 2 + active.offsetWidth / 2;
+      els.chips.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    }
+    save();
+    try { history.replaceState(null, '', '#' + CLASSES[index].n); } catch (e) { /* 忽略 */ }
+    applyFilters();
+    updateMeta();
+    if (scroll) {
+      var card = $('.card', wraps[index]);
+      if (card) {
+        var top = card.getBoundingClientRect().top + window.pageYOffset - 118;
+        if (window.pageYOffset > top + 10 || window.pageYOffset < top - 200) {
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+      }
+    }
+  }
+
+  /* ---------- 筛选 ---------- */
+  function applyTodayColumns() {
+    var info = todayInfo();
+    var idx = info.dayIndex;
+    wraps.forEach(function (wrap) {
+      var table = $('table', wrap);
+      if (!table) return;
+      $$('colgroup col', table).forEach(function (col, i) {
+        if (i === 0) { col.style.display = ''; return; }
+        col.style.display = (state.todayOnly && i !== idx) ? 'none' : '';
+      });
+      $$('thead th[data-day]', table).forEach(function (th) {
+        th.style.display = (state.todayOnly && Number(th.dataset.day) !== idx) ? 'none' : '';
+      });
+      $$('tbody td[data-day]', table).forEach(function (td) {
+        td.style.display = (state.todayOnly && Number(td.dataset.day) !== idx) ? 'none' : '';
+      });
+    });
+  }
+
+  function applyFilters() {
+    var wrap = wraps[state.cls];
+    if (!wrap) return;
+    var q = state.query.trim().toLowerCase();
+    var week = state.week;
+    var info = todayInfo();
+    var todayIdx = info.dayIndex;
+
+    $$('.course', wrap).forEach(function (c) {
+      // 周次
+      var weekOk = true;
+      if (week > 0) {
+        var list = c.dataset.weeks ? c.dataset.weeks.split(',') : null;
+        weekOk = !list || list.indexOf(String(week)) !== -1;
+      }
+      // 搜索
+      var qOk = true;
+      if (q) {
+        var hay = (c.dataset.name + ' ' + c.dataset.teacher + ' ' + c.dataset.room + ' ' + c.dataset.section).toLowerCase();
+        qOk = hay.indexOf(q) !== -1;
+      }
+      // 只看今天
+      var dayOk = true;
+      if (state.todayOnly) {
+        var td = c.closest('td[data-day]');
+        dayOk = !td || Number(td.dataset.day) === todayIdx;
+      }
+      c.classList.toggle('is-dim', !(weekOk && qOk));
+      c.classList.toggle('is-hit', !!q && qOk && weekOk);
+      c.hidden = false;
+      if (state.todayOnly && !dayOk) c.classList.add('is-dim');
+    });
+
+    // 整格变灰：该格所有课程都不满足
+    $$('tbody tr', wrap).forEach(function (tr) {
+      $$('td', tr).forEach(function (td) {
+        if (!td.dataset.day) return;
+        var cs = $$('.course', td);
+        if (!cs.length) { td.classList.remove('cell-dim'); return; }
+        var anyVisible = cs.some(function (c) { return !c.classList.contains('is-dim'); });
+        td.classList.toggle('cell-dim', !anyVisible);
+      });
+    });
+
+    applyTodayColumns();
+    updateMeta();
+  }
+
+  /* ---------- 元信息 ---------- */
+  function updateMeta() {
+    var wrap = wraps[state.cls];
+    if (!wrap) return;
+    var names = {};
+    var total = 0;
+    $$('.course', wrap).forEach(function (c) {
+      if (c.classList.contains('is-dim')) return;
+      names[c.dataset.name] = 1;
+      total++;
+    });
+    var subjectCount = Object.keys(names).length;
+
+    var parts = [];
+    var info = todayInfo();
+    var curWeek = weekNumber(info.now, state.termStart);
+    var weekdayText = '星期' + '日一二三四五六'.charAt(info.dow);
+
+    parts.push('<span class="pill"><span class="dot"></span>' + CLASSES[state.cls].n + '（' + CLASSES[state.cls].c + ' 人）</span>');
+    parts.push('<span class="pill">' + subjectCount + ' 门课程</span>');
+    parts.push('<span class="pill">' + total + ' 个课时块</span>');
+    parts.push('<span class="pill">今天 ' + weekdayText + (curWeek > 0 ? ' · 第 ' + curWeek + ' 周' : '') + '</span>');
+    if (state.todayOnly) {
+      parts.push('<span class="pill">只看今天</span>');
+    }
+    if (state.week > 0) {
+      parts.push('<span class="pill">筛选第 ' + state.week + ' 周</span>');
+    }
+    if (state.query) {
+      parts.push('<span class="pill">搜索 “' + escapeHtml(state.query) + '”</span>');
+    }
+    els.meta.innerHTML = parts.join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* ================= 时间与今日 ================= */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /** 当前日期信息：dayIndex 1=周一 … 7=周日 */
+  function todayInfo(now) {
+    now = now || new Date();
+    var dow = now.getDay();                 // 0=周日
+    var dayIndex = dow === 0 ? 7 : dow;
+    return {
+      now: now,
+      dayIndex: dayIndex,
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      date: now.getDate(),
+      dow: dow,
+      isWeekend: dow === 0 || dow === 6,
+      minutes: now.getHours() * 60 + now.getMinutes()
+    };
+  }
+
+  /** 所在周的周一（本地时间，忽略时分秒） */
+  function mondayOf(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var day = x.getDay();
+    var offset = day === 0 ? -6 : 1 - day;
+    x.setDate(x.getDate() + offset);
+    return x;
+  }
+
+  /** 教学周：以开学日所在周的周一为第 1 周 */
+  function weekNumber(now, startStr) {
+    if (!startStr) return 0;
+    var start = new Date(startStr + 'T00:00:00');
+    if (isNaN(start.getTime())) return 0;
+    var a = mondayOf(start);
+    var b = mondayOf(now);
+    var w = Math.round((b - a) / 86400000 / 7) + 1;
+    return w < 1 ? 0 : w;
+  }
+
+  /** 从课程块的 section 文本取节次键，如 '01-02' */
+  function periodKeyOf(course) {
+    var m = (course.dataset.section || '').match(/\((\d{2})-(\d{2})节\)/);
+    return m ? m[1] + '-' + m[2] : '';
+  }
+
+  /** 该课程在指定周是否有课；无周次信息视为有课 */
+  function hasWeek(course, week) {
+    if (!week) return true;
+    var list = course.dataset.weeks ? course.dataset.weeks.split(',') : null;
+    return !list || list.indexOf(String(week)) !== -1;
+  }
+
+  /** 课程相对当下的状态：past / live / next / later / off */
+  function courseState(course, info, week) {
+    if (!hasWeek(course, week)) return 'off';
+    var key = periodKeyOf(course);
+    var p = PERIODS[key];
+    if (!p) return 'later';
+    if (info.minutes >= p.end) return 'past';
+    if (info.minutes >= p.start && info.minutes < p.end) return 'live';
+    if (p.start - info.minutes <= 30) return 'next';
+    return 'later';
+  }
+
+  var STATE_TEXT = { past: '已结束', live: '正在上', next: '即将开始', later: '未开始', off: '本周无课' };
+
+  /** 渲染今日面板 */
+  function renderToday() {
+    if (!els.todayDate) return;
+    var info = todayInfo();
+    var week = weekNumber(info.now, state.termStart);
+
+    els.todayDate.textContent = info.month + ' 月 ' + info.date + ' 日';
+    els.todayWeek.textContent = '星期' + '日一二三四五六'.charAt(info.dow) + (info.isWeekend ? ' · 周末' : '');
+
+    if (week > 0) {
+      els.todayWnum.textContent = '第 ' + week + ' 周';
+      els.todayWnum.classList.remove('unset');
+      els.todayWnum.title = '开学日期：' + state.termStart + '（点击修改）';
+    } else {
+      els.todayWnum.textContent = '设置开学日';
+      els.todayWnum.classList.add('unset');
+      els.todayWnum.title = '点击设置开学日期，自动推算教学周';
+    }
+
+    // 今日课程列表
+    var wrap = wraps[state.cls];
+    var items = [];
+    if (wrap) {
+      $$('tbody tr', wrap).forEach(function (tr) {
+        var td = $('td[data-day="' + info.dayIndex + '"]', tr);
+        if (!td) return;
+        var secKey = '';
+        var secCell = $('td.sec-col', tr);
+        if (secCell) {
+          var sn = $('.sec-n', secCell);
+          secKey = sn ? sn.textContent.trim() : '';
+        }
+        $$('.course', td).forEach(function (c) {
+          var k = periodKeyOf(c) || secKey;
+          items.push({ el: c, key: k, name: c.dataset.name, teacher: c.dataset.teacher, room: c.dataset.room });
+        });
+      });
+    }
+
+    items.sort(function (a, b) {
+      return PERIOD_ORDER.indexOf(a.key) - PERIOD_ORDER.indexOf(b.key);
+    });
+
+    els.todayList.innerHTML = '';
+    if (!items.length) {
+      els.todayList.innerHTML =
+        '<div class="today-empty"><span class="big">🌿</span><span>' +
+        (info.isWeekend ? '今天周末，没有课，好好休息。' : '今天没有安排课程。') +
+        '</span></div>';
+    } else {
+      items.forEach(function (it) {
+        var p = PERIODS[it.key];
+        var st = courseState(it.el, info, week);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'today-item ' + st;
+        btn.dataset.period = it.key;
+        btn.innerHTML =
+          '<span class="ti-top"><span class="ti-sec">' + escapeHtml(it.key || '—') + '</span>' +
+          '<span class="ti-state">' + (STATE_TEXT[st] || '') + '</span></span>' +
+          '<span class="ti-name">' + escapeHtml(it.name || '课程') + '</span>' +
+          '<span class="ti-meta">' +
+          (p ? '<span>' + p.label + '</span>' : '') +
+          (it.room ? '<span class="ti-room">' + escapeHtml(it.room) + '</span>' : '') +
+          (it.teacher ? '<span>' + escapeHtml(it.teacher) + '</span>' : '') +
+          '</span>';
+        btn.addEventListener('click', function () { scrollToCourse(it.el); });
+        els.todayList.appendChild(btn);
+      });
+    }
+
+    // 同步“只看今天”状态
+    if (els.todayOnly) {
+      els.todayOnly.setAttribute('aria-pressed', state.todayOnly ? 'true' : 'false');
+    }
+
+    markLive();
+  }
+
+  /** 给正在上的课加标记 */
+  function markLive() {
+    var info = todayInfo();
+    var week = weekNumber(info.now, state.termStart);
+    wraps.forEach(function (wrap) {
+      $$('.course.today-live', wrap).forEach(function (c) { c.classList.remove('today-live'); });
+    });
+    var wrap = wraps[state.cls];
+    if (!wrap) return;
+    $$('[data-day="' + info.dayIndex + '"] .course', wrap).forEach(function (c) {
+      if (courseState(c, info, week) === 'live') c.classList.add('today-live');
+    });
+  }
+
+  /** 今日高亮：给表头与整列打标记 */
+  function markToday() {
+    var info = todayInfo();
+    var dayIndex = info.dayIndex;
+    wraps.forEach(function (wrap) {
+      $$('[data-day="' + dayIndex + '"]', wrap).forEach(function (el) {
+        el.classList.add('today');
+      });
+    });
+  }
+
+  /** 滚动定位到某个课程块并闪烁 */
+  function scrollToCourse(course) {
+    if (!course) return;
+    var card = course.closest('.table-wrap');
+    if (card && !card.classList.contains('is-active')) {
+      var idx = Number(card.dataset.cls);
+      if (!isNaN(idx)) setCls(idx, false);
+    }
+    // 清掉可能残留的 dim，保证看得见
+    course.classList.remove('is-dim');
+    try {
+      course.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    } catch (e) {
+      course.scrollIntoView();
+    }
+    course.classList.remove('flash');
+    void course.offsetWidth;
+    course.classList.add('flash');
+    setTimeout(function () { course.classList.remove('flash'); }, 1700);
+  }
+
+  /** 点击表头或今日列时定位 */
+  function jumpToTodayColumn() {
+    var info = todayInfo();
+    var wrap = wraps[state.cls];
+    if (!wrap) return;
+    var th = $('thead th[data-day="' + info.dayIndex + '"]', wrap);
+    if (th) {
+      th.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+    var first = $('tbody td[data-day="' + info.dayIndex + '"]', wrap);
+    if (first) {
+      var sc = first.closest('.table-scroll');
+      if (sc) {
+        sc.scrollTo({ left: Math.max(0, first.offsetLeft - sc.clientWidth / 3), behavior: 'smooth' });
+      }
+    }
+  }
+
+  /** 设置开学日期 */
+  function promptTermStart() {
+    var cur = state.termStart || '';
+    var v = window.prompt('请输入开学日期（格式 2026-09-01）\n用于自动推算当前是第几教学周。留空则清除。', cur);
+    if (v === null) return;
+    v = v.trim();
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      alert('格式不正确，请用 YYYY-MM-DD，例如 2026-09-01');
+      return;
+    }
+    state.termStart = v;
+    try { localStorage.setItem(LS_KEY + '-term', v); } catch (e) { /* 忽略 */ }
+    renderToday();
+    updateMeta();
+  }
+
+  /** 切换“只看今天” */
+  function toggleTodayOnly(force) {
+    state.todayOnly = force === undefined ? !state.todayOnly : !!force;
+    applyFilters();
+    renderToday();
+  }
+
+  /* ---------- 主题 / 字号 ---------- */
+  function setTheme(t) {
+    state.theme = t === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    var meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#0c1118' : '#1f4e8c');
+    els.themeBtn.setAttribute('aria-label', state.theme === 'dark' ? '切换到浅色' : '切换到深色');
+    save();
+  }
+  function setFont(i) {
+    state.font = (i + FONTS.length) % FONTS.length;
+    document.documentElement.style.setProperty('--base-font', FONTS[state.font] + 'px');
+    els.fontBtn.textContent = 'A';
+    els.fontBtn.style.fontSize = (11 + state.font * 2) + 'px';
+    save();
+  }
+
+  /* ---------- 详情弹层 ---------- */
+  function openModal(course) {
+    var weeks = course.dataset.weeks ? course.dataset.weeks.split(',').map(Number) : null;
+    els.modalTitle.textContent = course.dataset.name || '课程';
+    els.modalSub.textContent = course.dataset.teacher ? '教师：' + course.dataset.teacher : '';
+
+    var rows = [];
+    rows.push(rowEl('教师', course.dataset.teacher || '—'));
+    rows.push(rowEl('教室', course.dataset.room || '—'));
+    rows.push(rowEl('课序号', (course.dataset.section.match(/^(\d+)/) || [])[1] || '—', true));
+
+    var secMatch = course.dataset.section.match(/\((\d+)-(\d+)节\)/);
+    if (secMatch) rows.push(rowEl('节次', secMatch[1] + ' - ' + secMatch[2] + ' 节'));
+
+    if (weeks) {
+      var maxW = Math.max.apply(null, weeks);
+      var bar = document.createElement('div');
+      bar.className = 'wk-bar';
+      for (var i = 1; i <= Math.min(20, maxW); i++) {
+        var d = document.createElement('span');
+        d.className = 'wk' + (weeks.indexOf(i) !== -1 ? ' on' : '');
+        d.title = '第 ' + i + ' 周';
+        bar.appendChild(d);
+      }
+      var wRow = document.createElement('div');
+      wRow.className = 'row';
+      wRow.innerHTML = '<span class="k">周次</span>';
+      var vBox = document.createElement('div');
+      vBox.className = 'v';
+      vBox.appendChild(bar);
+      wRow.appendChild(vBox);
+      rows.push(wRow);
+      rows.push(rowEl('周数', weeks.length + ' 周', true));
+    } else {
+      rows.push(rowEl('周次', '按安排全周', false));
+    }
+
+    els.modalBody.innerHTML = '';
+    rows.forEach(function (r) { els.modalBody.appendChild(r); });
+
+    state.activeCourse = course;
+    els.modalWeek.style.display = weeks ? '' : 'none';
+    els.modalWeek.textContent = weeks ? '定位到第 ' + weeks[0] + ' 周' : '';
+    els.modal.classList.add('is-open');
+    els.modalClose.focus();
+  }
+  function rowEl(k, v, mono) {
+    var d = document.createElement('div');
+    d.className = 'row';
+    d.innerHTML = '<span class="k">' + k + '</span><span class="v' + (mono ? ' mono' : '') + '">' + escapeHtml(v) + '</span>';
+    return d;
+  }
+  function closeModal() {
+    els.modal.classList.remove('is-open');
+    state.activeCourse = null;
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind() {
+    els.q.addEventListener('input', function () {
+      state.query = els.q.value;
+      applyFilters();
+    });
+    els.q.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { els.q.value = ''; state.query = ''; applyFilters(); els.q.blur(); }
+    });
+
+    function setWeek(v) {
+      v = Math.max(0, Math.min(20, parseInt(v, 10) || 0));
+      state.week = v;
+      els.week.value = v;
+      applyFilters();
+    }
+    els.week.addEventListener('input', function () { setWeek(els.week.value); });
+    els.weekMinus.addEventListener('click', function () { setWeek(state.week - 1); });
+    els.weekPlus.addEventListener('click', function () { setWeek(state.week + 1); });
+
+    els.themeBtn.addEventListener('click', function () {
+      setTheme(state.theme === 'dark' ? 'light' : 'dark');
+    });
+    els.fontBtn.addEventListener('click', function () { setFont(state.font + 1); });
+    els.printBtn.addEventListener('click', function () { window.print(); });
+
+    // 今日面板
+    if (els.todayOnly) {
+      els.todayOnly.addEventListener('click', function () { toggleTodayOnly(); });
+    }
+    if (els.todayJump) {
+      els.todayJump.addEventListener('click', function () {
+        if (state.todayOnly) toggleTodayOnly(false);
+        jumpToTodayColumn();
+      });
+    }
+    if (els.todayWnum) {
+      els.todayWnum.addEventListener('click', promptTermStart);
+    }
+
+    // 课程点击 / 键盘
+    els.tables.addEventListener('click', function (e) {
+      var c = e.target.closest('.course');
+      if (c) openModal(c);
+    });
+    els.tables.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var c = e.target.closest('.course');
+      if (!c) return;
+      e.preventDefault();
+      openModal(c);
+    });
+
+    els.modalClose.addEventListener('click', closeModal);
+    els.modal.addEventListener('click', function (e) {
+      if (e.target === els.modal) closeModal();
+    });
+    els.modalWeek.addEventListener('click', function () {
+      var c = state.activeCourse;
+      if (!c || !c.dataset.weeks) return;
+      setWeek(c.dataset.weeks.split(',')[0]);
+      closeModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.target.matches('input, textarea, select')) return;
+      if (els.modal.classList.contains('is-open')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+        return;
+      }
+      var k = e.key.toLowerCase();
+      if (e.key === 'ArrowRight') { e.preventDefault(); setCls(Math.min(CLASSES.length - 1, state.cls + 1), true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setCls(Math.max(0, state.cls - 1), true); }
+      else if (k === '/') { e.preventDefault(); els.q.focus(); els.q.select(); }
+      else if (k === 'd') { setTheme(state.theme === 'dark' ? 'light' : 'dark'); }
+      else if (k === 'a') { setFont(state.font + 1); }
+      else if (k === 'p') { e.preventDefault(); window.print(); }
+      else if (k === 'w') { e.preventDefault(); toggleTodayOnly(); }
+      else if (k === 't') {
+        setWeek(state.week > 0 ? 0 : 1);
+      }
+    });
+
+    // 触摸滑动切换班级（在表格区域水平快速滑动且表格未横向滚动时）
+    var touch = { x: 0, y: 0, scrolled: false };
+    els.tables.addEventListener('touchstart', function (e) {
+      var t = e.touches[0];
+      touch.x = t.clientX; touch.y = t.clientY;
+      var sc = e.target.closest('.table-scroll');
+      touch.scrolled = sc ? sc.scrollLeft > 0 : false;
+    }, { passive: true });
+    els.tables.addEventListener('touchend', function (e) {
+      if (touch.scrolled) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - touch.x;
+      var dy = t.clientY - touch.y;
+      if (Math.abs(dx) > 90 && Math.abs(dy) < 60) {
+        if (dx < 0) setCls(Math.min(CLASSES.length - 1, state.cls + 1), true);
+        else setCls(Math.max(0, state.cls - 1), true);
+      }
+    }, { passive: true });
+  }
+
+  /* ---------- 从 hash 初始化 ---------- */
+  function fromHash() {
+    var h = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+    if (!h) return null;
+    for (var i = 0; i < CLASSES.length; i++) {
+      if (CLASSES[i].n === h || CLASSES[i].n + '（' + CLASSES[i].c + ' 人）' === h) return i;
+    }
+    return null;
+  }
+
+  /* ---------- 启动 ---------- */
+  function init() {
+    decorate();
+    buildChips();
+    markToday();
+    bind();
+
+    load();
+    // 开学日期：localStorage 优先，其次代码常量 TERM_START
+    try {
+      var savedTerm = localStorage.getItem(LS_KEY + '-term');
+      if (savedTerm) state.termStart = savedTerm;
+    } catch (e) { /* 忽略 */ }
+    if (!state.termStart) state.termStart = TERM_START;
+
+    var fromUrl = fromHash();
+    setTheme(state.theme);
+    setFont(state.font);
+
+    var startCls = fromUrl !== null ? fromUrl : state.cls;
+    setCls(startCls, false);
+
+    // 若 URL 带 ?week= 参数
+    var mp = location.search.match(/[?&]week=(\d+)/);
+    if (mp) { state.week = Math.min(20, +mp[1]); els.week.value = state.week; }
+
+    renderToday();
+    applyFilters();
+
+    // 每分钟刷新一次“正在上/即将开始”与日期（跨天自动更新）
+    var lastDay = todayInfo().dayIndex;
+    setInterval(function () {
+      var info = todayInfo();
+      if (info.dayIndex !== lastDay) {
+        lastDay = info.dayIndex;
+        // 跨天：重设今日列高亮
+        wraps.forEach(function (w) {
+          $$('.today', w).forEach(function (el) { el.classList.remove('today'); });
+        });
+        markToday();
+      }
+      renderToday();
+    }, 60000);
+
+    // 切回标签页时立即校准
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        renderToday();
+        if (notifyOn()) checkReminders();
+      }
+    });
+
+    initNotices();
+  }
+
+  /* ---------- 上课通知 ---------- */
+  var NOTICE_ON_KEY = LS_KEY + '-notice-on';
+  var NOTICE_LEAD_KEY = LS_KEY + '-notice-lead';
+  var NOTICE_SENT_KEY = LS_KEY + '-notice-sent';
+
+  var COURSE_TYPES = {
+    'c-math': '数学类', 'c-tech': '专业类', 'c-eng': '英语类',
+    'c-sport': '体育类', 'c-pol': '思政类', 'c-nav': '导航类',
+    'c-art': '艺术类', 'c-soft': '软件类'
+  };
+
+  /** 从课程块的 class 推导课程类型，如 c-math -> 数学类 */
+  function courseType(c) {
+    var list = (c.className || '').split(/\s+/);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].indexOf('c-') === 0) {
+        return COURSE_TYPES[list[i]] || list[i].slice(2);
+      }
+    }
+    return '课程';
+  }
+
+  function notifyOn() {
+    try { return localStorage.getItem(NOTICE_ON_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function noticeLead() {
+    try {
+      var v = parseInt(localStorage.getItem(NOTICE_LEAD_KEY), 10);
+      return isNaN(v) || v < 0 ? 15 : Math.min(v, 120);
+    } catch (e) { return 15; }
+  }
+
+  /** 优先走客户端桥接，其次退回浏览器 Notification */
+  function sendNotice(title, body, tag, url) {
+    var payload = { title: title, body: body, tag: tag, url: url || location.href, type: 'schedule' };
+    try {
+      if (typeof window.jsSpaceNotify === 'function') {
+        window.jsSpaceNotify(payload);
+        return true;
+      }
+      if (typeof window.Notification === 'function') {
+        var n = new window.Notification(title, { body: body, tag: tag });
+        n.onclick = function () { window.focus(); };
+        return true;
+      }
+    } catch (e) { /* 忽略 */ }
+    return false;
+  }
+
+  function dayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function loadSent() {
+    try { return JSON.parse(localStorage.getItem(NOTICE_SENT_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function saveSent(map) {
+    try {
+      var today = dayKey();
+      var out = {};
+      Object.keys(map).forEach(function (k) {
+        if (k.indexOf(today) === 0) out[k] = 1;
+      });
+      localStorage.setItem(NOTICE_SENT_KEY, JSON.stringify(out));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /** 当前班级今天的课程（含本周无课的过滤） */
+  function todayCourses() {
+    var info = todayInfo();
+    var week = weekNumber(info.now, state.termStart);
+    var wrap = wraps[state.cls];
+    var items = [];
+    if (!wrap) return items;
+
+    $$('tbody tr', wrap).forEach(function (tr) {
+      var td = $('td[data-day="' + info.dayIndex + '"]', tr);
+      if (!td) return;
+      var secKey = '';
+      var secCell = $('td.sec-col', tr);
+      if (secCell) {
+        var sn = $('.sec-n', secCell);
+        secKey = sn ? sn.textContent.trim() : '';
+      }
+      $$('.course', td).forEach(function (c) {
+        if (!hasWeek(c, week)) return;
+        items.push({
+          key: periodKeyOf(c) || secKey,
+          name: c.dataset.name || '课程',
+          room: c.dataset.room || '',
+          teacher: c.dataset.teacher || '',
+          type: courseType(c)
+        });
+      });
+    });
+    return items;
+  }
+
+  function checkReminders() {
+    var info = todayInfo();
+    var lead = noticeLead();
+    var sent = loadSent();
+    var day = dayKey();
+    var changed = false;
+
+    todayCourses().forEach(function (it) {
+      var p = PERIODS[it.key];
+      if (!p) return;
+
+      var meta = '类型：' + it.type + '｜教室：' + (it.room || '未标注') + '｜时间：' + p.label;
+
+      // 课前提醒
+      var diff = p.start - info.minutes;
+      if (diff > 0 && diff <= lead) {
+        var k1 = day + '|' + it.key + '|before';
+        if (!sent[k1]) {
+          sent[k1] = 1;
+          changed = true;
+          sendNotice('即将上课：' + it.name, meta, 'schedule-' + k1);
+        }
+      }
+
+      // 上课提醒
+      if (info.minutes >= p.start && info.minutes < p.start + 2) {
+        var k2 = day + '|' + it.key + '|start';
+        if (!sent[k2]) {
+          sent[k2] = 1;
+          changed = true;
+          sendNotice('开始上课：' + it.name, meta, 'schedule-' + k2);
+        }
+      }
+    });
+
+    if (changed) saveSent(sent);
+  }
+
+  function paintNoticeBtn(btn) {
+    if (!btn) return;
+    var on = notifyOn();
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on
+      ? '上课提醒已开启（提前 ' + noticeLead() + ' 分钟）· 右键发送测试通知'
+      : '上课提醒已关闭 · 点击开启';
+  }
+
+  function initNotices() {
+    var btn = $('#notifyBtn');
+    if (btn) {
+      paintNoticeBtn(btn);
+
+      btn.addEventListener('click', function () {
+        var on = !notifyOn();
+        try { localStorage.setItem(NOTICE_ON_KEY, on ? '1' : '0'); } catch (e) { /* 忽略 */ }
+
+        if (on) {
+          try {
+            var v = prompt('提前多少分钟提醒上课？（0-120）', String(noticeLead()));
+            var n = parseInt(v, 10);
+            if (!isNaN(n) && n >= 0 && n <= 120) {
+              localStorage.setItem(NOTICE_LEAD_KEY, String(n));
+            }
+          } catch (e) { /* 忽略 */ }
+          checkReminders();
+        }
+        paintNoticeBtn(btn);
+      });
+
+      // 右键发送测试通知，便于确认客户端通知是否可用
+      btn.addEventListener('contextmenu', function (ev) {
+        ev.preventDefault();
+        var ok = sendNotice(
+          '测试通知：静水空间课表',
+          '类型：专业类｜教室：北2229｜时间：08:00–09:35',
+          'schedule-test-' + Date.now()
+        );
+        if (!ok) alert('当前环境不支持系统通知');
+      });
+    }
+
+    if (notifyOn()) checkReminders();
+    setInterval(function () {
+      if (notifyOn()) checkReminders();
+    }, 60000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
