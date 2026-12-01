@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """生成"静"字应用图标：蓝色圆角矩形 + 白色静字。"""
 import os
+import sys
 
 from PIL import Image, ImageDraw, ImageFont
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 SIZE = 1024
 BLUE = (47, 107, 255, 255)
