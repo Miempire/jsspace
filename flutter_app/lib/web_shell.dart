@@ -174,7 +174,7 @@ class _WebShellState extends State<WebShell> {
                 await _syncHistory();
               },
               onReceivedError: (controller, request, error) {
-                if (!request.isForMainFrame || !mounted) return;
+                if (request.isForMainFrame != true || !mounted) return;
                 setState(() {
                   _loading = false;
                   _error = '${error.description}';
