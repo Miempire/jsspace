@@ -234,11 +234,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 安装 Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          modules: 'qtwebengine qtwebchannel qtpositioning qtdeclarative'
-          cache: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\qt-install.log"
+          $root = "$env:GITHUB_WORKSPACE\Qt\$env:QT_VERSION\msvc2022_64"
+          Write-Output ("QT_ROOT=" + $root) | Tee-Object -FilePath $log -Append
+          python -m pip install --upgrade pip aqtinstall *>&1 | Tee-Object -FilePath $log -Append
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtwebengine qtwebchannel qtpositioning qtdeclarative -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -270,13 +275,13 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
-          if (-not (Test-Path "logs/windows-x64.log")) { exit 0 }
+          if (-not (Test-Path "logs")) { exit 0 }
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git checkout -B ci-win-x64
-          Copy-Item "logs/windows-x64.log" "windows-x64.log" -Force
-          git add -f windows-x64.log
-          git commit -m "windows-x64 log: run $env:GITHUB_RUN_ID"
+          Copy-Item "logs/*.log" . -Force
+          git add -f *.log
+          git commit -m "windows-x64 logs: run $env:GITHUB_RUN_ID"
           git push -f origin ci-win-x64
 
       - uses: actions/upload-artifact@v4
@@ -300,13 +305,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 安装 Qt (arm64)
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          host: windows_arm64
-          arch: win64_msvc2022_arm64
-          modules: 'qtwebengine qtwebchannel qtpositioning qtdeclarative'
-          cache: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\qt-install.log"
+          $root = "$env:GITHUB_WORKSPACE\Qt\$env:QT_VERSION\msvc2022_arm64"
+          Write-Output ("QT_ROOT=" + $root) | Tee-Object -FilePath $log -Append
+          python -m pip install --upgrade pip aqtinstall *>&1 | Tee-Object -FilePath $log -Append
+          python -m aqt install-qt windows_arm64 desktop $env:QT_VERSION win64_msvc2022_arm64 -m qtwebengine qtwebchannel qtpositioning qtdeclarative -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -344,13 +352,13 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
-          if (-not (Test-Path "logs/windows-arm64.log")) { exit 0 }
+          if (-not (Test-Path "logs")) { exit 0 }
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git checkout -B ci-win-arm64
-          Copy-Item "logs/windows-arm64.log" "windows-arm64.log" -Force
-          git add -f windows-arm64.log
-          git commit -m "windows-arm64 log: run $env:GITHUB_RUN_ID"
+          Copy-Item "logs/*.log" . -Force
+          git add -f *.log
+          git commit -m "windows-arm64 logs: run $env:GITHUB_RUN_ID"
           git push -f origin ci-win-arm64
 
       - uses: actions/upload-artifact@v4
