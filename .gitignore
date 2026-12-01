@@ -1,0 +1,30 @@
+# Flutter
+flutter_app/.dart_tool/
+flutter_app/.flutter-plugins
+flutter_app/.flutter-plugins-dependencies
+flutter_app/build/
+flutter_app/.packages
+flutter_app/pubspec.lock
+flutter_app/android/.gradle/
+flutter_app/android/local.properties
+flutter_app/macos/Pods/
+flutter_app/macos/Flutter/ephemeral/
+flutter_app/macos/Runner.xcworkspace/xcuserdata/
+flutter_app/macos/Runner.xcodeproj/xcuserdata/
+flutter_app/ios/
+flutter_app/linux/
+flutter_app/web/
+flutter_app/windows/
+
+# Qt / CMake
+windows_qt/build/
+windows_qt/build-win/
+build-win/
+dist/
+
+# 通用
+.DS_Store
+Thumbs.db
+*.user
+.vs/
+.idea/

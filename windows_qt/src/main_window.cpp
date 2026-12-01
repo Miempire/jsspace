@@ -1,0 +1,263 @@
+#include "main_window.h"
+
+#include <QAction>
+#include <QCloseEvent>
+#include <QDir>
+#include <QKeySequence>
+#include <QLineEdit>
+#include <QProgressBar>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QToolBar>
+#include <QWebEngineDownloadRequest>
+#include <QWebEngineFullScreenRequest>
+#include <QWebEngineHistory>
+#include <QWebEngineNewWindowRequest>
+#include <QWebEnginePage>
+#include <QWebEngineProfile>
+#include <QWebEngineSettings>
+#include <QWebEngineView>
+
+namespace {
+constexpr int kDefaultWidth = 1280;
+constexpr int kDefaultHeight = 860;
+
+QString homeUrlString()
+{
+    // 允许通过环境变量覆盖站点地址，默认使用正式环境。
+    const QString fromEnv = qEnvironmentVariable("JSSPACE_SERVER_URL");
+    return fromEnv.isEmpty() ? QStringLiteral("https://jsspace.xyz:8443") : fromEnv;
+}
+
+QString downloadDirectory()
+{
+    QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (dir.isEmpty()) {
+        dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    }
+    if (dir.isEmpty()) {
+        dir = QDir::homePath();
+    }
+    QDir().mkpath(dir);
+    return dir;
+}
+} // namespace
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , m_homeUrl(homeUrlString())
+{
+    setWindowTitle(QStringLiteral("静水空间"));
+
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dataDir);
+
+    m_profile = new QWebEngineProfile(QStringLiteral("jsspace"), this);
+    m_profile->setPersistentStoragePath(dataDir + QStringLiteral("/storage"));
+    m_profile->setCachePath(dataDir + QStringLiteral("/cache"));
+    m_profile->setHttpCacheType(QWebEngineProfile::DiskHttpCache);
+    m_profile->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
+
+    buildWebView();
+    buildToolBar();
+
+    m_progress = new QProgressBar(this);
+    m_progress->setMaximumWidth(220);
+    m_progress->setTextVisible(false);
+    m_progress->hide();
+    statusBar()->addPermanentWidget(m_progress);
+
+    QSettings settings;
+    const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
+    if (geometry.isEmpty()) {
+        resize(kDefaultWidth, kDefaultHeight);
+    } else {
+        restoreGeometry(geometry);
+    }
+
+    navigateTo(m_homeUrl);
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::buildWebView()
+{
+    auto *page = new QWebEnginePage(m_profile, this);
+
+    QWebEngineSettings *webSettings = page->settings();
+    webSettings->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
+    webSettings->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::PlaybackRequiresUserGesture, false);
+    webSettings->setAttribute(QWebEngineSettings::ScrollAnimatorEnabled, true);
+
+    m_view = new QWebEngineView(this);
+    m_view->setPage(page);
+    setCentralWidget(m_view);
+
+    // 新窗口请求直接在同一个视图内打开，保持单窗口体验。
+    connect(page, &QWebEnginePage::newWindowRequested, this,
+            [this](QWebEngineNewWindowRequest &request) {
+                request.openIn(m_view->page());
+            });
+
+    connect(page, &QWebEnginePage::fullScreenRequested, this,
+            [this](QWebEngineFullScreenRequest request) {
+                request.accept();
+                showFullScreen(request.toggleOn());
+            });
+
+    connect(m_profile, &QWebEngineProfile::downloadRequested, this,
+            &MainWindow::handleDownload);
+
+    connect(m_view, &QWebEngineView::loadProgress, this, [this](int progress) {
+        m_progress->setValue(progress);
+        m_progress->setVisible(progress > 0 && progress < 100);
+    });
+
+    connect(m_view, &QWebEngineView::loadStarted, this, [this]() {
+        m_progress->setValue(0);
+        m_progress->show();
+    });
+
+    connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
+        m_progress->hide();
+        if (ok) {
+            m_showingError = false;
+        } else if (!m_showingError) {
+            m_showingError = true;
+            showLoadError();
+        }
+        updateNavigationState();
+    });
+
+    connect(m_view, &QWebEngineView::urlChanged, this, [this](const QUrl &url) {
+        m_addressBar->setText(url.toString());
+        updateNavigationState();
+    });
+
+    connect(m_view, &QWebEngineView::titleChanged, this, [this](const QString &title) {
+        setWindowTitle(title.isEmpty() ? QStringLiteral("静水空间")
+                                      : QStringLiteral("%1 - 静水空间").arg(title));
+    });
+}
+
+void MainWindow::buildToolBar()
+{
+    m_backAction = new QAction(QStringLiteral("后退"), this);
+    m_backAction->setShortcut(QKeySequence::Back);
+    connect(m_backAction, &QAction::triggered, m_view, &QWebEngineView::back);
+
+    m_forwardAction = new QAction(QStringLiteral("前进"), this);
+    m_forwardAction->setShortcut(QKeySequence::Forward);
+    connect(m_forwardAction, &QAction::triggered, m_view, &QWebEngineView::forward);
+
+    m_reloadAction = new QAction(QStringLiteral("刷新"), this);
+    m_reloadAction->setShortcut(QKeySequence::Refresh);
+    connect(m_reloadAction, &QAction::triggered, this, [this]() {
+        if (m_showingError) {
+            navigateTo(m_homeUrl);
+        } else {
+            m_view->reload();
+        }
+    });
+
+    m_homeAction = new QAction(QStringLiteral("主页"), this);
+    connect(m_homeAction, &QAction::triggered, this, [this]() { navigateTo(m_homeUrl); });
+
+    m_addressBar = new QLineEdit(this);
+    m_addressBar->setReadOnly(true);
+    m_addressBar->setPlaceholderText(QStringLiteral("地址"));
+
+    QToolBar *bar = addToolBar(QStringLiteral("导航"));
+    bar->setMovable(false);
+    bar->addAction(m_backAction);
+    bar->addAction(m_forwardAction);
+    bar->addAction(m_reloadAction);
+    bar->addAction(m_homeAction);
+    bar->addWidget(m_addressBar);
+}
+
+void MainWindow::navigateTo(const QUrl &url)
+{
+    m_showingError = false;
+    m_view->setUrl(url);
+}
+
+void MainWindow::updateNavigationState()
+{
+    m_backAction->setEnabled(m_view->history()->canGoBack());
+    m_forwardAction->setEnabled(m_view->history()->canGoForward());
+}
+
+void MainWindow::handleDownload(QWebEngineDownloadRequest *download)
+{
+    const QString dir = downloadDirectory();
+    download->setDownloadDirectory(dir);
+    download->accept();
+
+    const QString fileName = download->suggestedFileName();
+    statusBar()->showMessage(QStringLiteral("正在下载：%1").arg(fileName));
+
+    connect(download, &QWebEngineDownloadRequest::stateChanged, this,
+            [this, download](QWebEngineDownloadRequest::DownloadState state) {
+                if (state == QWebEngineDownloadRequest::DownloadCompleted) {
+                    statusBar()->showMessage(
+                        QStringLiteral("下载完成：%1（%2）")
+                            .arg(download->downloadFileName(), download->downloadDirectory()),
+                        10000);
+                } else if (state == QWebEngineDownloadRequest::DownloadInterrupted) {
+                    statusBar()->showMessage(
+                        QStringLiteral("下载失败：%1").arg(download->suggestedFileName()), 10000);
+                }
+            });
+}
+
+void MainWindow::showLoadError()
+{
+    const QString home = m_homeUrl.toString();
+    const QString html = QStringLiteral(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+        "<style>"
+        "html,body{margin:0;height:100%;}"
+        "body{display:flex;align-items:center;justify-content:center;"
+        "background:#0b1220;color:#e2e8f0;"
+        "font-family:system-ui,'Microsoft YaHei',sans-serif;}"
+        ".card{text-align:center;padding:32px;}"
+        ".icon{font-size:44px;margin-bottom:12px;}"
+        "h1{font-size:18px;margin:0 0 10px;font-weight:600;}"
+        "p{color:#94a3b8;font-size:13px;margin:0 0 24px;}"
+        "a{display:inline-block;padding:9px 20px;border-radius:8px;"
+        "background:#14b8a6;color:#04211f;text-decoration:none;font-weight:600;}"
+        "</style></head><body><div class=\"card\">"
+        "<div class=\"icon\">\u2601</div>"
+        "<h1>无法加载页面</h1><p>请检查网络连接后重试</p>"
+        "<a href=\"%1\">重新加载</a>"
+        "</div></body></html>")
+                            .arg(home);
+    m_view->setHtml(html, QUrl(QStringLiteral("about:blank")));
+}
+
+void MainWindow::showFullScreen(bool on)
+{
+    if (on) {
+        m_windowedGeometry = geometry();
+        setWindowFlags(windowFlags() | Qt::Window);
+        showFullScreen();
+    } else {
+        setWindowFlags(windowFlags() & ~Qt::Window);
+        showNormal();
+        if (m_windowedGeometry.isValid()) {
+            setGeometry(m_windowedGeometry);
+        }
+    }
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    QMainWindow::closeEvent(event);
+}

@@ -1,0 +1,91 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'main.dart' show scaffoldMessengerKey;
+
+/// 站点内文件下载：保存到系统下载目录（Android 为应用外部目录），完成后可一键打开。
+class JsDownload {
+  static bool _busy = false;
+
+  static Future<void> start(String url, String? suggestedName) async {
+    final messenger = scaffoldMessengerKey.currentState;
+    if (_busy) {
+      messenger?.showSnackBar(const SnackBar(content: Text('已有下载任务进行中')));
+      return;
+    }
+    _busy = true;
+    final name = _fileName(url, suggestedName);
+    try {
+      final dir = await _targetDirectory();
+      final target = File('${dir.path}${Platform.pathSeparator}$name');
+      messenger?.showSnackBar(SnackBar(content: Text('开始下载：$name')));
+
+      final dio = Dio();
+      await dio.download(
+        url,
+        target.path,
+        onReceiveProgress: (received, total) {
+          if (total <= 0) return;
+          final percent = (received / total * 100).clamp(0, 100).toStringAsFixed(0);
+          // 替换上一条提示，避免进度条堆叠。
+          messenger
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('下载中：$name  $percent%'),
+                duration: const Duration(milliseconds: 800),
+              ),
+            );
+        },
+      );
+
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('已保存到 ${target.path}'),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: '打开',
+            onPressed: () => OpenFilex.open(target.path),
+          ),
+        ),
+      );
+    } catch (error) {
+      messenger?.showSnackBar(SnackBar(content: Text('下载失败：$error')));
+    } finally {
+      _busy = false;
+    }
+  }
+
+  static Future<Directory> _targetDirectory() async {
+    Directory base;
+    if (Platform.isAndroid) {
+      // 应用外部目录，无需存储权限，用户可在系统文件管理中访问。
+      base = await getExternalStorageDirectory() ??
+          await getApplicationDocumentsDirectory();
+      base = Directory('${base.path}${Platform.pathSeparator}downloads');
+    } else {
+      base = await getDownloadsDirectory() ??
+          await getApplicationDocumentsDirectory();
+    }
+    if (!await base.exists()) {
+      await base.create(recursive: true);
+    }
+    return base;
+  }
+
+  static String _fileName(String url, String? suggestedName) {
+    var name = (suggestedName ?? '').trim();
+    if (name.isEmpty) {
+      final path = Uri.tryParse(url)?.path ?? '';
+      name = path.split('/').last;
+    }
+    name = Uri.decodeComponent(name).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    if (name.isEmpty || !name.contains('.')) {
+      name = '${DateTime.now().millisecondsSinceEpoch}.bin';
+    }
+    return name;
+  }
+}
