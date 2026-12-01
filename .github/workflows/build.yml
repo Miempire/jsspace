@@ -56,6 +56,21 @@ jobs:
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/android.log") 2>&1
           flutter pub get
 
+      - name: 修补插件 Gradle 兼容性
+        run: |
+          set -euo pipefail
+          exec > >(tee -a "$GITHUB_WORKSPACE/logs/android.log") 2>&1
+          # 新版 AGP 已移除 proguard-android.txt，插件尚未适配，就地改为 optimize 版本。
+          files=$(grep -rl 'proguard-android\.txt' "$HOME/.pub-cache/hosted/pub.dev" --include='build.gradle' || true)
+          if [ -z "$files" ]; then
+            echo "无需修补"
+          else
+            for f in $files; do
+              echo "patch: $f"
+              sed -i 's/proguard-android\.txt/proguard-android-optimize.txt/g' "$f"
+            done
+          fi
+
       - name: 构建
         run: |
           set -euo pipefail
@@ -225,14 +240,18 @@ jobs:
           modules: 'qtwebengine'
           cache: true
 
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: 编译
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
           Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-x64.log" -Force
-          cmake -S windows_qt -B build-win -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
           if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
-          cmake --build build-win --config Release --parallel
+          cmake --build build-win
           $code = $LASTEXITCODE
           Stop-Transcript
           exit $code
@@ -242,7 +261,7 @@ jobs:
         run: |
           Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-x64.log" -Append
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "build-win/Release/JSSpace.exe" "dist/JSSpace.exe"
+          Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe"
           if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-x64.zip -Force
@@ -277,14 +296,18 @@ jobs:
           modules: 'qtwebengine'
           cache: true
 
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
       - name: 编译
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
           Start-Transcript -Path "$env:GITHUB_WORKSPACE\logs\windows-arm64.log" -Force
-          cmake -S windows_qt -B build-win -G "Visual Studio 17 2022" -A ARM64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          cmake -S windows_qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
           if ($LASTEXITCODE -ne 0) { Stop-Transcript; exit $LASTEXITCODE }
-          cmake --build build-win --config Release --parallel
+          cmake --build build-win
           $code = $LASTEXITCODE
           Stop-Transcript
           exit $code
@@ -294,7 +317,7 @@ jobs:
         continue-on-error: true
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "build-win/Release/JSSpace.exe" "dist/JSSpace.exe"
+          Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe"
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-arm64.zip -Force
 
