@@ -60,10 +60,6 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/android.log") 2>&1
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk
-          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user pillow
-          python3 "$GITHUB_WORKSPACE/tools/gen_icon.py"
           dart run flutter_launcher_icons
 
       - name: 修补插件 Gradle 兼容性
@@ -148,8 +144,6 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/macos-arm64.log") 2>&1
           flutter pub get
-          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user pillow
-          python3 "$GITHUB_WORKSPACE/tools/gen_icon.py"
           dart run flutter_launcher_icons
           flutter build macos --release \
             --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"
@@ -213,8 +207,6 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/macos-x64.log") 2>&1
           flutter pub get
-          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user pillow
-          python3 "$GITHUB_WORKSPACE/tools/gen_icon.py"
           dart run flutter_launcher_icons
           flutter build macos --release \
             --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"
@@ -260,12 +252,6 @@ jobs:
           python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtwebengine qtwebchannel qtpositioning -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: 生成应用图标
-        shell: pwsh
-        run: |
-          python -m pip install --quiet --upgrade pillow
-          python tools/gen_icon.py
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
