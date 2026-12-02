@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -41,6 +42,8 @@ private:
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items);
     void openUserPage();
+    QIcon makeAppIcon();
+    void applyDarkTitleBar();
     void showFromTray();
     void navigateTo(const QUrl &url);
     void updateNavigationState();

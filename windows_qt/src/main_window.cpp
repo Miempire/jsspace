@@ -8,13 +8,18 @@
 #include <QDir>
 #include <QFile>
 #include <QFrame>
+#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeySequence>
 #include <QLabel>
+#include <QLinearGradient>
 #include <QMenu>
+#include <QPainter>
+#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
@@ -23,6 +28,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QSystemTrayIcon>
+#include <QTimer>
 #include <QVariant>
 #include <QVBoxLayout>
 #include <QWebChannel>
@@ -34,6 +40,14 @@
 #include <QWebEngineProfile>
 #include <QWebEngineSettings>
 #include <QWebEngineView>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+#endif
 
 namespace {
 constexpr int kDefaultWidth = 1280;
@@ -84,6 +98,21 @@ const char *kProbeScript = R"JS(
 })();
 )JS";
 
+/// 为站点导航匹配一个轻量图形符号。
+QString navGlyph(const QString &text)
+{
+    if (text.contains(QStringLiteral("首页"))) return QStringLiteral("⌂");
+    if (text.contains(QStringLiteral("文章"))) return QStringLiteral("✎");
+    if (text.contains(QStringLiteral("视频"))) return QStringLiteral("▶");
+    if (text.contains(QStringLiteral("音乐"))) return QStringLiteral("♪");
+    if (text.contains(QStringLiteral("成员"))) return QStringLiteral("☺");
+    if (text.contains(QStringLiteral("资源"))) return QStringLiteral("▤");
+    if (text.contains(QStringLiteral("UML"))) return QStringLiteral("◇");
+    if (text.contains(QStringLiteral("提示词"))) return QStringLiteral("✦");
+    if (text.contains(QStringLiteral("软件"))) return QStringLiteral("▣");
+    return QStringLiteral("•");
+}
+
 QString homeUrlString()
 {
     // 允许通过环境变量覆盖站点地址，默认使用正式环境。
@@ -110,6 +139,8 @@ MainWindow::MainWindow(QWidget *parent)
     , m_homeUrl(homeUrlString())
 {
     setWindowTitle(QStringLiteral("静水空间"));
+    setWindowIcon(makeAppIcon());
+    setMinimumSize(980, 640);
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dataDir);
@@ -129,12 +160,6 @@ MainWindow::MainWindow(QWidget *parent)
     buildShell();
     buildNotifications();
 
-    m_progress = new QProgressBar(this);
-    m_progress->setMaximumWidth(220);
-    m_progress->setTextVisible(false);
-    m_progress->hide();
-    statusBar()->addPermanentWidget(m_progress);
-
     QSettings settings;
     const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
     if (geometry.isEmpty()) {
@@ -144,6 +169,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     navigateTo(m_homeUrl);
+    QTimer::singleShot(0, this, [this]() { applyDarkTitleBar(); });
 }
 
 MainWindow::~MainWindow() = default;
@@ -245,28 +271,53 @@ void MainWindow::buildBottomBar()
 void MainWindow::buildShell()
 {
     auto *central = new QWidget(this);
-    auto *root = new QHBoxLayout(central);
+    auto *outer = new QVBoxLayout(central);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    // 顶部细进度条，不挤占布局
+    m_progress = new QProgressBar(central);
+    m_progress->setObjectName(QStringLiteral("topProgress"));
+    m_progress->setTextVisible(false);
+    m_progress->setFixedHeight(3);
+    m_progress->hide();
+    outer->addWidget(m_progress);
+
+    auto *body = new QWidget(central);
+    auto *root = new QHBoxLayout(body);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    m_sidebar = new QWidget(central);
+    m_sidebar = new QWidget(body);
     m_sidebar->setObjectName(QStringLiteral("sidebar"));
-    m_sidebar->setFixedWidth(212);
+    m_sidebar->setFixedWidth(216);
 
     auto *side = new QVBoxLayout(m_sidebar);
-    side->setContentsMargins(14, 16, 14, 14);
-    side->setSpacing(10);
+    side->setContentsMargins(16, 20, 16, 16);
+    side->setSpacing(0);
 
     auto *head = new QHBoxLayout();
-    head->setSpacing(9);
+    head->setSpacing(10);
 
     m_logoLabel = new QLabel(QStringLiteral("静"), m_sidebar);
     m_logoLabel->setObjectName(QStringLiteral("logo"));
-    m_logoLabel->setFixedSize(34, 34);
+    m_logoLabel->setFixedSize(38, 38);
     m_logoLabel->setAlignment(Qt::AlignCenter);
 
+    auto *glow = new QGraphicsDropShadowEffect(m_logoLabel);
+    glow->setBlurRadius(22);
+    glow->setColor(QColor(20, 184, 166, 130));
+    glow->setOffset(0, 4);
+    m_logoLabel->setGraphicsEffect(glow);
+
+    auto *brandBox = new QVBoxLayout();
+    brandBox->setSpacing(1);
     m_brandLabel = new QLabel(QStringLiteral("静水空间"), m_sidebar);
     m_brandLabel->setObjectName(QStringLiteral("brand"));
+    auto *tagline = new QLabel(QStringLiteral("JSSPACE"), m_sidebar);
+    tagline->setObjectName(QStringLiteral("tagline"));
+    brandBox->addWidget(m_brandLabel);
+    brandBox->addWidget(tagline);
 
     m_avatarButton = new QPushButton(QStringLiteral("我"), m_sidebar);
     m_avatarButton->setObjectName(QStringLiteral("avatar"));
@@ -275,9 +326,19 @@ void MainWindow::buildShell()
     m_avatarButton->setToolTip(QStringLiteral("我的"));
 
     head->addWidget(m_logoLabel);
-    head->addWidget(m_brandLabel, 1);
+    head->addLayout(brandBox, 1);
     head->addWidget(m_avatarButton);
     side->addLayout(head);
+
+    side->addSpacing(16);
+    auto *divider = new QFrame(m_sidebar);
+    divider->setObjectName(QStringLiteral("divider"));
+    divider->setFixedHeight(1);
+    side->addWidget(divider);
+
+    auto *group = new QLabel(QStringLiteral("导航"), m_sidebar);
+    group->setObjectName(QStringLiteral("group"));
+    side->addWidget(group);
 
     auto *scroll = new QScrollArea(m_sidebar);
     scroll->setWidgetResizable(true);
@@ -289,31 +350,100 @@ void MainWindow::buildShell()
 
     auto *holder = new QWidget(scroll);
     m_navLayout = new QVBoxLayout(holder);
-    m_navLayout->setContentsMargins(0, 0, 0, 0);
-    m_navLayout->setSpacing(6);
+    m_navLayout->setContentsMargins(0, 4, 0, 0);
+    m_navLayout->setSpacing(4);
     m_navLayout->addStretch(1);
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
 
+    auto *foot = new QLabel(QStringLiteral("静水空间客户端 · v1.0"), m_sidebar);
+    foot->setObjectName(QStringLiteral("foot"));
+    foot->setAlignment(Qt::AlignCenter);
+    side->addWidget(foot);
+
     root->addWidget(m_sidebar);
     root->addWidget(m_view, 1);
+    outer->addWidget(body, 1);
     setCentralWidget(central);
 
     connect(m_avatarButton, &QPushButton::clicked, this, &MainWindow::openUserPage);
 
     setStyleSheet(QStringLiteral(
-        "#sidebar{background:#0f172a;border-right:1px solid rgba(148,163,184,.16)}"
-        "#logo{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #14b8a6,stop:1 #0ea5e9);"
-        "color:#04211f;border-radius:10px;font-size:16px;font-weight:700}"
-        "#brand{color:#e2e8f0;font-size:14px;font-weight:600}"
-        "#avatar{background:#1e293b;color:#93c5fd;border:1px solid rgba(148,163,184,.28);"
-        "border-radius:17px;font-size:13px;font-weight:600}"
-        "#avatar:hover{background:#273449}"
-        "#capsule{text-align:left;padding:9px 16px;border:none;border-radius:16px;"
+        "QMainWindow{background:#0b1220}"
+        "#sidebar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #0c1728,stop:1 #0e1c30);"
+        "border-right:1px solid rgba(148,163,184,.14)}"
+        "#logo{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2dd4bf,stop:1 #0ea5e9);"
+        "color:#04211f;border-radius:12px;font-size:17px;font-weight:800}"
+        "#brand{color:#f1f5f9;font-size:14px;font-weight:700}"
+        "#tagline{color:#5b6b82;font-size:10px;letter-spacing:2px}"
+        "#divider{background:rgba(148,163,184,.16);border:none}"
+        "#group{color:#5b6b82;font-size:10px;font-weight:700;letter-spacing:1px;"
+        "padding:10px 8px 6px 8px}"
+        "#avatar{background:#17263c;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);"
+        "border-radius:17px;font-size:13px;font-weight:700}"
+        "#avatar:hover{background:#1e3350;border-color:#38bdf8}"
+        "#capsule{text-align:left;padding:10px 14px;border:none;border-radius:19px;"
         "background:transparent;color:#94a3b8;font-size:13px}"
-        "#capsule:hover{background:rgba(148,163,184,.14);color:#e2e8f0}"
+        "#capsule:hover{background:rgba(148,163,184,.12);color:#e2e8f0}"
         "#capsule:checked{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:600}"));
+        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:700}"
+        "#capsule:checked:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 #2dd4bf,stop:1 #38bdf8)}"
+        "#foot{color:#475569;font-size:10px;padding-top:10px}"
+        "#topProgress{background:transparent;border:none}"
+        "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 #14b8a6,stop:1 #0ea5e9);border-radius:2px}"
+        "QScrollBar:vertical{background:transparent;width:6px;margin:2px 0}"
+        "QScrollBar::handle:vertical{background:rgba(148,163,184,.28);"
+        "border-radius:3px;min-height:32px}"
+        "QScrollBar::handle:vertical:hover{background:rgba(148,163,184,.5)}"
+        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
+        "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}"
+        "QStatusBar{background:#0c1728;color:#8fa3bd;"
+        "border-top:1px solid rgba(148,163,184,.12)}"));
+}
+
+QIcon MainWindow::makeAppIcon()
+{
+    QPixmap pixmap(256, 256);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    QLinearGradient gradient(0, 0, 256, 256);
+    gradient.setColorAt(0.0, QColor(45, 212, 191));
+    gradient.setColorAt(1.0, QColor(14, 165, 233));
+    painter.setBrush(gradient);
+    painter.setPen(Qt::NoPen);
+    painter.drawRoundedRect(QRectF(8, 8, 240, 240), 58, 58);
+
+    QFont font = this->font();
+    font.setPixelSize(132);
+    font.setBold(true);
+    painter.setFont(font);
+    painter.setPen(QColor(4, 33, 31));
+    painter.drawText(QRectF(0, 0, 256, 256), Qt::AlignCenter, QStringLiteral("静"));
+    painter.end();
+
+    return QIcon(pixmap);
+}
+
+void MainWindow::applyDarkTitleBar()
+{
+#ifdef Q_OS_WIN
+    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    if (!hwnd) {
+        return;
+    }
+    BOOL dark = TRUE;
+    if (FAILED(DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)))) {
+        DwmSetWindowAttribute(hwnd, 19, &dark, sizeof(dark));
+    }
+    // Windows 11 支持自定义标题栏底色，失败时忽略。
+    const COLORREF caption = RGB(12, 23, 40);
+    DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
+#endif
 }
 
 void MainWindow::refreshShell()
@@ -379,7 +509,8 @@ void MainWindow::rebuildCapsules(const QJsonArray &items)
             continue;
         }
 
-        auto *button = new QPushButton(text, m_navLayout->parentWidget());
+        auto *button = new QPushButton(navGlyph(text) + QStringLiteral("   ") + text,
+                                       m_navLayout->parentWidget());
         button->setObjectName(QStringLiteral("capsule"));
         button->setCheckable(true);
         button->setCursor(Qt::PointingHandCursor);
@@ -420,7 +551,7 @@ void MainWindow::updateTabHighlight(const QUrl &url)
 void MainWindow::buildNotifications()
 {
     m_tray = new QSystemTrayIcon(this);
-    m_tray->setIcon(QApplication::style()->standardIcon(QStyle::SP_MessageBoxInformation));
+    m_tray->setIcon(makeAppIcon());
     m_tray->setToolTip(QStringLiteral("静水空间"));
     m_tray->show();
 

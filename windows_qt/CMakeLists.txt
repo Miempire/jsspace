@@ -42,6 +42,11 @@ target_link_libraries(JSSpaceClient PRIVATE
     Qt6::WebEngineWidgets
 )
 
+if(WIN32)
+    # 深色标题栏
+    target_link_libraries(JSSpaceClient PRIVATE dwmapi)
+endif()
+
 set_target_properties(JSSpaceClient PROPERTIES
     OUTPUT_NAME "JSSpace"
     WIN32_EXECUTABLE ON

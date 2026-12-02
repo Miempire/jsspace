@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCoreApplication>
+#include <QStyleFactory>
 
 #include "main_window.h"
 
@@ -21,6 +22,8 @@ int main(int argc, char *argv[])
     }
 
     QApplication app(argc, argv);
+    // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。
+    QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     QApplication::setApplicationDisplayName(QStringLiteral("静水空间"));
     // 关闭窗口时隐藏到托盘，程序继续在后台接收通知。
     QApplication::setQuitOnLastWindowClosed(false);
