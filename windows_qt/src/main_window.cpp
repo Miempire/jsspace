@@ -472,7 +472,8 @@ void MainWindow::buildWebView()
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
             injectMusicBridge();
-            injectVideoBridge();
+            // 站内/站外视频统一交给网页 hls.js 播放：原生 Qt 播放器走软件解码，
+            // 在低带宽下容易卡顿，且网页播放器自带码率自适应与缓冲。
             refreshShell();
         } else if (!m_showingError) {
             m_showingError = true;
