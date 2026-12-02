@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
 import 'music_player.dart';
+import 'notification_settings.dart';
 import 'notifications.dart';
 import 'push_background.dart';
 
@@ -50,18 +51,25 @@ const String _hideChromeScript = r'''
 ''';
 
 /// 读取站点当前登录用户，供「我的」本地页面展示。
+/// 移动端站点会把顶栏操作区整体移入抽屉，因此不能只查 .topbar。
 const String _userProbeScript = r'''
 (function () {
   try {
-    var link = document.querySelector('.topbar .usermenu');
-    var avatar = document.querySelector('.topbar .usermenu .avatar');
-    var name = link ? (link.textContent || '').trim() : '';
-    if (avatar) {
-      name = name.replace((avatar.textContent || '').trim(), '').trim();
+    var link = document.querySelector('.topbar .usermenu') ||
+      document.querySelector('.nav-drawer .usermenu') ||
+      document.querySelector('.usermenu');
+    var avatar = link ? link.querySelector('.avatar') : null;
+    var nameNode = link ? link.querySelector('.userlink') : null;
+    var name = nameNode ? (nameNode.textContent || '').trim() : '';
+    if (!name && link) {
+      name = (link.textContent || '').trim();
+      if (avatar) {
+        name = name.replace((avatar.textContent || '').trim(), '').trim();
+      }
     }
     var payload = {
       name: name,
-      url: link ? link.href : '',
+      url: link ? (link.getAttribute('href') || '') : '',
       avatar: avatar ? (avatar.textContent || '').trim() : ''
     };
     if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
@@ -267,12 +275,12 @@ class _WebShellState extends State<WebShell> {
     );
   }
 
-  Future<void> _testNotification() async {
-    await AppNotifications.handle({
-      'title': '测试通知 · 静水空间',
-      'body': '看到这条通知说明客户端通知已生效。',
-      'type': 'message',
-    });
+  void _openNotificationSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const NotificationSettingsPage(),
+      ),
+    );
   }
 
   void _syncTabFromUrl(WebUri? url) {
@@ -417,6 +425,8 @@ class _WebShellState extends State<WebShell> {
                 },
                 onUpdateVisitedHistory: (controller, url, isReload) {
                   _syncTabFromUrl(url);
+                  // 登录/退出等页面变化后同步最新用户状态。
+                  controller.evaluateJavascript(source: _userProbeScript);
                 },
                 onDownloadStartRequest: (controller, request) {
                   JsDownload.start(
@@ -443,7 +453,7 @@ class _WebShellState extends State<WebShell> {
                     profileUrl: _userProfileUrl,
                     onOpen: _openPath,
                     onClearCache: _clearCache,
-                    onTestNotification: _testNotification,
+                    onOpenNotificationSettings: _openNotificationSettings,
                   ),
                 ],
               ),
@@ -523,7 +533,7 @@ class _MineView extends StatelessWidget {
     required this.profileUrl,
     required this.onOpen,
     required this.onClearCache,
-    required this.onTestNotification,
+    required this.onOpenNotificationSettings,
   });
 
   final String userName;
@@ -531,7 +541,7 @@ class _MineView extends StatelessWidget {
   final String profileUrl;
   final void Function(String path) onOpen;
   final Future<void> Function() onClearCache;
-  final Future<void> Function() onTestNotification;
+  final VoidCallback onOpenNotificationSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -631,10 +641,10 @@ class _MineView extends StatelessWidget {
         _card(children: [
           _tile(
             context,
-            icon: Icons.notifications_active_outlined,
-            title: '发送测试通知',
-            subtitle: '确认系统通知是否可用',
-            onTap: () => onTestNotification(),
+            icon: Icons.notifications_outlined,
+            title: '通知设置',
+            subtitle: '接收通知、提示音与震动',
+            onTap: onOpenNotificationSettings,
           ),
         ]),
         const SizedBox(height: 18),

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'notification_settings.dart';
+
 /// 客户端系统通知入口：网页通过 `window.jsSpaceNotify({...})` 调用。
 class AppNotifications {
   AppNotifications._();
@@ -93,6 +95,12 @@ class AppNotifications {
     final tag = data['tag'];
     final id = tag == null ? (_seq++ & 0x7fffffff) : tag.toString().hashCode & 0x7fffffff;
 
+    if (!await NotificationPrefs.enabled()) {
+      return;
+    }
+    final sound = await NotificationPrefs.sound();
+    final vibrate = await NotificationPrefs.vibrate();
+
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         'jsspace_$type',
@@ -100,6 +108,8 @@ class AppNotifications {
         channelDescription: '静水空间 $type 通知',
         importance: Importance.high,
         priority: Priority.high,
+        playSound: sound,
+        enableVibration: vibrate,
         styleInformation:
             body.isEmpty ? null : BigTextStyleInformation(body),
       ),
