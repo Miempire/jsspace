@@ -30,7 +30,7 @@ class PushBackground {
         taskUniqueName,
         taskName,
         frequency: const Duration(minutes: 15),
-        existingWorkPolicy: ExistingWorkPolicy.keep,
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
         constraints: Constraints(networkType: NetworkType.connected),
       );
     } catch (_) {
