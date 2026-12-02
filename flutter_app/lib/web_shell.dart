@@ -132,6 +132,18 @@ const String _musicBridgeScript = r'''
     } catch (e) {}
   }
 
+  function streamUrl(audio) {
+    try {
+      var u = new URL(audio.currentSrc || audio.src || '', location.href);
+      if (u.pathname.indexOf('/media/audio/') === 0) {
+        u.searchParams.set('stream', '1');
+      }
+      return u.href;
+    } catch (e) {
+      return audio.currentSrc || audio.src || '';
+    }
+  }
+
   function scan() {
     var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
     return nodes.map(function (audio, index) {
@@ -142,7 +154,7 @@ const String _musicBridgeScript = r'''
       var title = titleNode ? (titleNode.textContent || '').trim() : '';
       var artist = artistNode ? (artistNode.textContent || '').trim() : '';
       return {
-        url: audio.currentSrc || audio.src || '',
+        url: streamUrl(audio),
         title: title || ('音频 ' + (index + 1)),
         artist: artist
       };

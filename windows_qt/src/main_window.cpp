@@ -128,9 +128,32 @@ const char *kMusicBridgeScript = R"JS(
 
   function text(el) { return el ? (el.textContent || '').trim() : ''; }
 
+  // 站点音频多为高码率无损文件，改用服务端的流式转码版本，避免缓冲卡顿。
+  function streamSrc(a) {
+    try {
+      var raw = a.getAttribute('src') || a.src || '';
+      var u = new URL(raw, location.href);
+      if (u.pathname.indexOf('/media/audio/') === 0) {
+        u.searchParams.set('stream', '1');
+        return u.href;
+      }
+    } catch (e) {}
+    return a.currentSrc || a.src || '';
+  }
+
+  function prepare(a) {
+    if (a.getAttribute('data-jsspace-stream') === '1') return;
+    var url = streamSrc(a);
+    if (url) {
+      try { a.src = url; } catch (e) {}
+      a.setAttribute('data-jsspace-stream', '1');
+    }
+  }
+
   function scan() {
     var nodes = [].slice.call(document.querySelectorAll('audio'));
     items = nodes.map(function (a, i) {
+      prepare(a);
       var row = a.closest('.music-row') || a.closest('.audio-embed');
       var info = row ? (row.querySelector('.music-info') || row) : null;
       var title = info ? text(info.querySelector('h4')) : '';
