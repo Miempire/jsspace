@@ -7,15 +7,24 @@
 #include <QCloseEvent>
 #include <QDir>
 #include <QFile>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
+#include <QLabel>
 #include <QMenu>
 #include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
 #include <QSystemTrayIcon>
-#include <QToolBar>
+#include <QVariant>
+#include <QVBoxLayout>
 #include <QWebChannel>
 #include <QWebEngineDownloadRequest>
 #include <QWebEngineFullScreenRequest>
@@ -42,6 +51,36 @@ const char *kHideChromeScript = R"JS(
     + 'footer.footer{display:none!important}'
     + 'body{padding-top:0!important}';
   document.documentElement.appendChild(style);
+})();
+)JS";
+
+/// 解析站点自身的导航、Logo 与头像，交给原生侧栏渲染。
+const char *kProbeScript = R"JS(
+(function () {
+  function abs(h) { try { return new URL(h, location.href).href; } catch (e) { return h || ''; } }
+  var nav = [];
+  document.querySelectorAll('nav.mainnav a').forEach(function (a) {
+    var t = (a.textContent || '').trim();
+    if (!t) return;
+    nav.push({ t: t, h: abs(a.getAttribute('href')), a: a.classList.contains('active') });
+  });
+  var mark = document.querySelector('.topbar .brand-mark');
+  var brand = document.querySelector('.topbar .brand');
+  var site = '';
+  if (brand) {
+    site = (brand.textContent || '').replace(mark ? mark.textContent : '', '').trim();
+  }
+  var avatar = document.querySelector('.topbar .usermenu .avatar');
+  var user = document.querySelector('.topbar .usermenu');
+  var login = document.querySelector('.topbar-actions a[href*="/Login"]');
+  if (nav.length > 12) { nav = nav.slice(0, 12); }
+  return JSON.stringify({
+    nav: nav,
+    mark: mark ? (mark.textContent || '').trim() : '静',
+    site: site || document.title || '静水空间',
+    avatar: avatar ? (avatar.textContent || '').trim() : '',
+    user: user ? abs(user.getAttribute('href')) : (login ? abs(login.getAttribute('href')) : '')
+  });
 })();
 )JS";
 
@@ -80,9 +119,14 @@ MainWindow::MainWindow(QWidget *parent)
     m_profile->setCachePath(dataDir + QStringLiteral("/cache"));
     m_profile->setHttpCacheType(QWebEngineProfile::DiskHttpCache);
     m_profile->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
+    // 保留 Chrome 特征以兼容站点脚本，同时附带客户端标识供服务端识别。
+    m_profile->setHttpUserAgent(QStringLiteral(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.0"));
 
     buildWebView();
     buildBottomBar();
+    buildShell();
     buildNotifications();
 
     m_progress = new QProgressBar(this);
@@ -115,10 +159,13 @@ void MainWindow::buildWebView()
     webSettings->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
     webSettings->setAttribute(QWebEngineSettings::PlaybackRequiresUserGesture, false);
     webSettings->setAttribute(QWebEngineSettings::ScrollAnimatorEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::WebGLEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::Accelerated2dCanvasEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::ScreenCaptureEnabled, true);
+    webSettings->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard, true);
 
     m_view = new QWebEngineView(this);
     m_view->setPage(page);
-    setCentralWidget(m_view);
 
     // 新窗口请求直接在同一个视图内打开，保持单窗口体验。
     connect(page, &QWebEnginePage::newWindowRequested, this,
@@ -151,6 +198,7 @@ void MainWindow::buildWebView()
             m_showingError = false;
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
+            refreshShell();
         } else if (!m_showingError) {
             m_showingError = true;
             showLoadError();
@@ -171,14 +219,16 @@ void MainWindow::buildWebView()
 
 void MainWindow::buildBottomBar()
 {
-    // 快捷键保留，但不放置浏览器式的可见按钮。
+    // 仅保留快捷键，不显示浏览器式按钮。
     m_backAction = new QAction(QStringLiteral("后退"), this);
     m_backAction->setShortcut(QKeySequence::Back);
     connect(m_backAction, &QAction::triggered, m_view, &QWebEngineView::back);
+    addAction(m_backAction);
 
     m_forwardAction = new QAction(QStringLiteral("前进"), this);
     m_forwardAction->setShortcut(QKeySequence::Forward);
     connect(m_forwardAction, &QAction::triggered, m_view, &QWebEngineView::forward);
+    addAction(m_forwardAction);
 
     m_reloadAction = new QAction(QStringLiteral("刷新"), this);
     m_reloadAction->setShortcut(QKeySequence::Refresh);
@@ -189,45 +239,181 @@ void MainWindow::buildBottomBar()
             m_view->reload();
         }
     });
+    addAction(m_reloadAction);
+}
 
-    QToolBar *bar = addToolBar(QStringLiteral("导航"));
-    bar->setMovable(false);
-    bar->setFloatable(false);
-    bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    addToolBar(Qt::BottomToolBarArea, bar);
+void MainWindow::buildShell()
+{
+    auto *central = new QWidget(this);
+    auto *root = new QHBoxLayout(central);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    struct Tab
-    {
-        const char *label;
-        const char *path;
-    };
-    static const Tab tabs[] = {
-        {"首页", "/"},
-        {"文章", "/Posts"},
-        {"UML", "/uml"},
-        {"资源", "/Resources"},
-        {"我的", "/mine"},
-    };
+    m_sidebar = new QWidget(central);
+    m_sidebar->setObjectName(QStringLiteral("sidebar"));
+    m_sidebar->setFixedWidth(212);
 
-    for (const Tab &tab : tabs) {
-        QAction *action = bar->addAction(QString::fromUtf8(tab.label));
-        action->setCheckable(true);
-        action->setData(QString::fromUtf8(tab.path));
-        const QString path = QString::fromUtf8(tab.path);
-        connect(action, &QAction::triggered, this,
-                [this, path]() { navigateTo(m_homeUrl.resolved(QUrl(path))); });
-        m_tabActions.append(action);
+    auto *side = new QVBoxLayout(m_sidebar);
+    side->setContentsMargins(14, 16, 14, 14);
+    side->setSpacing(10);
+
+    auto *head = new QHBoxLayout();
+    head->setSpacing(9);
+
+    m_logoLabel = new QLabel(QStringLiteral("静"), m_sidebar);
+    m_logoLabel->setObjectName(QStringLiteral("logo"));
+    m_logoLabel->setFixedSize(34, 34);
+    m_logoLabel->setAlignment(Qt::AlignCenter);
+
+    m_brandLabel = new QLabel(QStringLiteral("静水空间"), m_sidebar);
+    m_brandLabel->setObjectName(QStringLiteral("brand"));
+
+    m_avatarButton = new QPushButton(QStringLiteral("我"), m_sidebar);
+    m_avatarButton->setObjectName(QStringLiteral("avatar"));
+    m_avatarButton->setFixedSize(34, 34);
+    m_avatarButton->setCursor(Qt::PointingHandCursor);
+    m_avatarButton->setToolTip(QStringLiteral("我的"));
+
+    head->addWidget(m_logoLabel);
+    head->addWidget(m_brandLabel, 1);
+    head->addWidget(m_avatarButton);
+    side->addLayout(head);
+
+    auto *scroll = new QScrollArea(m_sidebar);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet(QStringLiteral(
+        "QScrollArea{background:transparent;border:none}"
+        "QScrollArea>QWidget>QWidget{background:transparent}"));
+
+    auto *holder = new QWidget(scroll);
+    m_navLayout = new QVBoxLayout(holder);
+    m_navLayout->setContentsMargins(0, 0, 0, 0);
+    m_navLayout->setSpacing(6);
+    m_navLayout->addStretch(1);
+    scroll->setWidget(holder);
+    side->addWidget(scroll, 1);
+
+    root->addWidget(m_sidebar);
+    root->addWidget(m_view, 1);
+    setCentralWidget(central);
+
+    connect(m_avatarButton, &QPushButton::clicked, this, &MainWindow::openUserPage);
+
+    setStyleSheet(QStringLiteral(
+        "#sidebar{background:#0f172a;border-right:1px solid rgba(148,163,184,.16)}"
+        "#logo{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #14b8a6,stop:1 #0ea5e9);"
+        "color:#04211f;border-radius:10px;font-size:16px;font-weight:700}"
+        "#brand{color:#e2e8f0;font-size:14px;font-weight:600}"
+        "#avatar{background:#1e293b;color:#93c5fd;border:1px solid rgba(148,163,184,.28);"
+        "border-radius:17px;font-size:13px;font-weight:600}"
+        "#avatar:hover{background:#273449}"
+        "#capsule{text-align:left;padding:9px 16px;border:none;border-radius:16px;"
+        "background:transparent;color:#94a3b8;font-size:13px}"
+        "#capsule:hover{background:rgba(148,163,184,.14);color:#e2e8f0}"
+        "#capsule:checked{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:600}"));
+}
+
+void MainWindow::refreshShell()
+{
+    if (!m_view || !m_view->page()) {
+        return;
+    }
+    m_view->page()->runJavaScript(QString::fromUtf8(kProbeScript),
+                                  [this](const QVariant &value) {
+                                      const QString json = value.toString();
+                                      if (json.isEmpty()) {
+                                          return;
+                                      }
+                                      QJsonParseError error{};
+                                      const QJsonDocument doc =
+                                          QJsonDocument::fromJson(json.toUtf8(), &error);
+                                      if (error.error != QJsonParseError::NoError
+                                          || !doc.isObject()) {
+                                          return;
+                                      }
+                                      applyShell(doc.object());
+                                  });
+}
+
+void MainWindow::applyShell(const QJsonObject &data)
+{
+    const QString mark = data.value(QStringLiteral("mark")).toString();
+    if (m_logoLabel && !mark.isEmpty()) {
+        m_logoLabel->setText(mark.left(1));
+    }
+
+    const QString site = data.value(QStringLiteral("site")).toString();
+    if (m_brandLabel && !site.isEmpty()) {
+        m_brandLabel->setText(site);
+    }
+
+    if (m_avatarButton) {
+        const QString avatar = data.value(QStringLiteral("avatar")).toString();
+        m_avatarButton->setText(avatar.isEmpty() ? QStringLiteral("我") : avatar.left(1));
+    }
+
+    m_userUrl = data.value(QStringLiteral("user")).toString();
+    rebuildCapsules(data.value(QStringLiteral("nav")).toArray());
+}
+
+void MainWindow::rebuildCapsules(const QJsonArray &items)
+{
+    if (!m_navLayout) {
+        return;
+    }
+    for (QPushButton *button : m_capsules) {
+        m_navLayout->removeWidget(button);
+        button->deleteLater();
+    }
+    m_capsules.clear();
+
+    int index = 0;
+    for (const QJsonValue &value : items) {
+        const QJsonObject item = value.toObject();
+        const QString text = item.value(QStringLiteral("t")).toString().trimmed();
+        const QString href = item.value(QStringLiteral("h")).toString();
+        if (text.isEmpty() || href.isEmpty()) {
+            continue;
+        }
+
+        auto *button = new QPushButton(text, m_navLayout->parentWidget());
+        button->setObjectName(QStringLiteral("capsule"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setProperty("href", href);
+        button->setChecked(item.value(QStringLiteral("a")).toBool());
+        connect(button, &QPushButton::clicked, this, [this, button]() {
+            navigateTo(QUrl(button->property("href").toString()));
+        });
+        m_navLayout->insertWidget(index++, button);
+        m_capsules.append(button);
+    }
+    updateTabHighlight(m_view->url());
+}
+
+void MainWindow::openUserPage()
+{
+    if (!m_userUrl.isEmpty()) {
+        navigateTo(QUrl(m_userUrl));
+    } else {
+        navigateTo(m_homeUrl.resolved(QUrl(QStringLiteral("/Login"))));
     }
 }
 
 void MainWindow::updateTabHighlight(const QUrl &url)
 {
     const QString path = url.path().isEmpty() ? QStringLiteral("/") : url.path().toLower();
-    for (QAction *action : m_tabActions) {
-        const QString target = action->data().toString().toLower();
+    for (QPushButton *button : m_capsules) {
+        QString target = QUrl(button->property("href").toString()).path().toLower();
+        if (target.isEmpty()) {
+            target = QStringLiteral("/");
+        }
         const bool matched = target == QStringLiteral("/") ? path == QStringLiteral("/")
                                                            : path.startsWith(target);
-        action->setChecked(matched);
+        button->setChecked(matched);
     }
 }
 
@@ -374,10 +560,18 @@ void MainWindow::setFullScreenMode(bool on)
 {
     if (on) {
         m_windowedGeometry = geometry();
+        if (m_sidebar) {
+            m_sidebar->hide();
+        }
+        statusBar()->hide();
         setWindowFlags(windowFlags() | Qt::Window);
         QWidget::showFullScreen();
     } else {
         setWindowFlags(windowFlags() & ~Qt::Window);
+        if (m_sidebar) {
+            m_sidebar->show();
+        }
+        statusBar()->show();
         QWidget::showNormal();
         if (m_windowedGeometry.isValid()) {
             setGeometry(m_windowedGeometry);

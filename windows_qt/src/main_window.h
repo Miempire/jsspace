@@ -1,13 +1,19 @@
 #pragma once
 
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QList>
 #include <QMainWindow>
 #include <QRect>
+#include <QString>
 #include <QUrl>
 
 class QAction;
+class QLabel;
 class QProgressBar;
+class QPushButton;
 class QSystemTrayIcon;
+class QVBoxLayout;
 class QWebChannel;
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
@@ -27,9 +33,14 @@ protected:
 
 private:
     void buildBottomBar();
+    void buildShell();
     void buildWebView();
     void buildNotifications();
     void injectNotificationBridge();
+    void refreshShell();
+    void applyShell(const QJsonObject &data);
+    void rebuildCapsules(const QJsonArray &items);
+    void openUserPage();
     void showFromTray();
     void navigateTo(const QUrl &url);
     void updateNavigationState();
@@ -47,7 +58,13 @@ private:
     QAction *m_backAction = nullptr;
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;
-    QList<QAction *> m_tabActions;
+    QWidget *m_sidebar = nullptr;
+    QLabel *m_logoLabel = nullptr;
+    QLabel *m_brandLabel = nullptr;
+    QPushButton *m_avatarButton = nullptr;
+    QVBoxLayout *m_navLayout = nullptr;
+    QList<QPushButton *> m_capsules;
+    QString m_userUrl;
     QUrl m_homeUrl;
     QRect m_windowedGeometry;
     bool m_showingError = false;
