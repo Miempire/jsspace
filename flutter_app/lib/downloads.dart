@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -51,9 +52,20 @@ class JsDownload {
       messenger?.showSnackBar(SnackBar(content: Text('开始下载：$name')));
 
       final dio = Dio();
-      await dio.download(
+      // 下载地址多为登录后接口，必须携带 WebView 会话 Cookie，否则只会拿到登录页。
+      final cookie = await _cookieHeader(url);
+      final response = await dio.download(
         url,
         target.path,
+        options: Options(
+          headers: {
+            if (cookie.isNotEmpty) HttpHeaders.cookieHeader: cookie,
+            HttpHeaders.acceptHeader: '*/*',
+          },
+          followRedirects: true,
+          validateStatus: (status) =>
+              status != null && status >= 200 && status < 400,
+        ),
         onReceiveProgress: (received, total) {
           if (total <= 0) return;
           final percent = (received / total * 100).clamp(0, 100).toStringAsFixed(0);
@@ -69,6 +81,19 @@ class JsDownload {
         },
       );
 
+      final contentType =
+          response.headers.value(HttpHeaders.contentTypeHeader) ?? '';
+      if (contentType.contains('text/html')) {
+        // 登录态失效时服务端会重定向到登录页，避免把登录页当成文件保存。
+        if (await target.exists()) {
+          await target.delete();
+        }
+        messenger?.showSnackBar(
+          const SnackBar(content: Text('下载失败：登录状态已失效，请重新登录后再试')),
+        );
+        return;
+      }
+
       messenger?.showSnackBar(
         SnackBar(
           content: Text('已保存到 ${target.path}'),
@@ -83,6 +108,16 @@ class JsDownload {
       messenger?.showSnackBar(SnackBar(content: Text('下载失败：$error')));
     } finally {
       _busy = false;
+    }
+  }
+
+  static Future<String> _cookieHeader(String url) async {
+    try {
+      final cookies =
+          await CookieManager.instance().getCookies(url: WebUri(url));
+      return cookies.map((cookie) => '${cookie.name}=${cookie.value}').join('; ');
+    } catch (_) {
+      return '';
     }
   }
 
