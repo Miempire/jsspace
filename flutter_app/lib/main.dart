@@ -11,6 +11,9 @@ import 'web_shell.dart';
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
+/// 全局导航上下文，供下载确认等弹窗使用。
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushBackground.init();
@@ -45,6 +48,7 @@ class JsSpaceApp extends StatelessWidget {
       title: '静水空间',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: scaffoldMessengerKey,
+      navigatorKey: navigatorKey,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: seed,

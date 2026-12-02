@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'main.dart' show scaffoldMessengerKey;
+import 'main.dart' show navigatorKey, scaffoldMessengerKey;
 
 /// 站点内文件下载：保存到系统下载目录（Android 为应用外部目录），完成后可一键打开。
 class JsDownload {
@@ -17,8 +17,34 @@ class JsDownload {
       messenger?.showSnackBar(const SnackBar(content: Text('已有下载任务进行中')));
       return;
     }
-    _busy = true;
     final name = _fileName(url, suggestedName);
+
+    // Android 上下载前先给出确认提示，避免误触直接开始下载。
+    final context = navigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('下载文件'),
+          content: Text('是否下载「$name」？\n文件将保存到应用的下载目录。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('下载'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) {
+        return;
+      }
+    }
+
+    _busy = true;
     try {
       final dir = await _targetDirectory();
       final target = File('${dir.path}${Platform.pathSeparator}$name');

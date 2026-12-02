@@ -156,9 +156,23 @@ const String _musicBridgeScript = r'''
     var list = scan();
     if (list.length === 0) return;
     if (index < 0) index = 0;
+    // 记住交给原生播放器的元素，原生失败时可回退到网页内播放。
+    window.__jsspaceNativeAudio = audio;
     try { audio.pause(); } catch (e) {}
     post({ list: list, index: index });
   }, true);
+})();
+''';
+
+/// 原生播放失败（例如不支持的音频格式）时，恢复网页内播放。
+const String _resumeWebAudioScript = r'''
+(function () {
+  try {
+    var audio = window.__jsspaceNativeAudio;
+    if (audio && audio.paused) {
+      audio.play();
+    }
+  } catch (e) {}
 })();
 ''';
 
@@ -239,15 +253,23 @@ class _WebShellState extends State<WebShell> {
       });
       return;
     }
-    if (index == _tabIndex) {
-      await _controller?.reload();
+    final controller = _controller;
+    final target = _tabs[index].path.toLowerCase();
+    final current = await controller?.getUrl();
+    final path = (current?.path ?? '').toLowerCase();
+    final onTab = target == '/'
+        ? path == '/'
+        : (path == target || path.startsWith('$target/'));
+    if (onTab) {
+      // 已在目标栏目内（含详情页）时重新载入当前页面。
+      await controller?.reload();
       return;
     }
     setState(() {
       _tabIndex = index;
       _error = null;
     });
-    await _controller?.loadUrl(
+    await controller?.loadUrl(
       urlRequest: URLRequest(url: WebUri(_urlFor(index))),
     );
   }
@@ -362,7 +384,12 @@ class _WebShellState extends State<WebShell> {
                       if (handler == null) return null;
                       try {
                         await handler.openPlaylist(args.first.toString());
-                      } catch (_) {}
+                      } catch (_) {
+                        // 原生播放失败时恢复网页内播放，保证音频仍可收听。
+                        await controller.evaluateJavascript(
+                          source: _resumeWebAudioScript,
+                        );
+                      }
                       return null;
                     },
                   );

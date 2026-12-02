@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
@@ -34,14 +35,16 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       (_) => _broadcast(),
       onError: (Object _, StackTrace __) {},
     );
-    _player.currentIndexStream.listen((index) {
-      final current = index;
-      if (current == null || current < 0 || current >= _tracks.length) {
+    _player.processingStateStream.listen((state) {
+      if (state != ProcessingState.completed) {
         return;
       }
-      _currentItem = _mediaItem(_tracks[current]);
-      mediaItem.add(_currentItem);
-      _broadcast();
+      final next = _index + 1;
+      if (next < _tracks.length) {
+        _load(next, autoPlay: true).catchError((_) {});
+      } else {
+        _broadcast();
+      }
     });
     _player.durationStream.listen((duration) {
       final item = _currentItem;
@@ -56,10 +59,14 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final AudioPlayer _player = AudioPlayer();
   List<MusicTrack> _tracks = const <MusicTrack>[];
   String _signature = '';
+  int _index = -1;
   PlaybackState _state = PlaybackState();
   MediaItem? _currentItem;
 
   /// 网页里点击播放时调用，payload 为 {list:[{url,title,artist}], index}。
+  ///
+  /// 这里只加载当前曲目：单曲加载即使遇到个别格式失败，也不会影响整张列表，
+  /// 便于上层捕获错误后回退到网页内播放。
   Future<void> openPlaylist(String payload) async {
     final List<MusicTrack> tracks;
     final int index;
@@ -83,36 +90,47 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final signature = tracks.map((track) => track.url).join('|');
 
     // 同一列表重复点击播放时直接续播，避免重新从头加载。
-    if (signature == _signature &&
-        _tracks.isNotEmpty &&
-        _player.audioSource != null) {
-      if (_player.currentIndex == safeIndex) {
-        await _player.play();
+    if (signature == _signature && _tracks.isNotEmpty) {
+      if (_index == safeIndex) {
+        await play();
         return;
       }
-      await _player.seek(Duration.zero, index: safeIndex);
-      await _player.play();
+      await _load(safeIndex, autoPlay: true);
       return;
     }
 
     _tracks = tracks;
     _signature = signature;
     queue.add(tracks.map(_mediaItem).toList());
-    await _player.setAudioSource(
-      ConcatenatingAudioSource(
-        useLazyPreparation: true,
-        children: [
-          for (final track in tracks) AudioSource.uri(Uri.parse(track.url)),
-        ],
-      ),
-      initialIndex: safeIndex,
-      initialPosition: Duration.zero,
-    );
-    await _player.play();
+    await _load(safeIndex, autoPlay: true);
+  }
+
+  /// 载入指定曲目；加载或解码失败时向外抛出，便于回退到网页播放。
+  Future<void> _load(int index, {required bool autoPlay}) async {
+    if (_tracks.isEmpty) {
+      return;
+    }
+    final safe = index < 0
+        ? 0
+        : (index >= _tracks.length ? _tracks.length - 1 : index);
+    _index = safe;
+    final track = _tracks[safe];
+    _currentItem = _mediaItem(track);
+    mediaItem.add(_currentItem);
+    await _player.setAudioSource(AudioSource.uri(Uri.parse(track.url)));
+    if (autoPlay) {
+      // just_audio 的 play() 会在播放结束时才完成，不能阻塞调用方。
+      unawaited(_player.play());
+    }
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+    unawaited(_player.play());
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -125,9 +143,9 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_tracks.length < 2) {
       return;
     }
-    final next = ((_player.currentIndex ?? 0) + 1) % _tracks.length;
-    await _player.seek(Duration.zero, index: next);
-    await _player.play();
+    try {
+      await _load((_index + 1) % _tracks.length, autoPlay: true);
+    } catch (_) {}
   }
 
   @override
@@ -135,10 +153,10 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_tracks.length < 2) {
       return;
     }
-    final current = _player.currentIndex ?? 0;
-    final previous = (current - 1 + _tracks.length) % _tracks.length;
-    await _player.seek(Duration.zero, index: previous);
-    await _player.play();
+    try {
+      final previous = (_index - 1 + _tracks.length) % _tracks.length;
+      await _load(previous, autoPlay: true);
+    } catch (_) {}
   }
 
   @override
@@ -176,7 +194,7 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       updatePosition: _player.position,
       bufferedPosition: _player.bufferedPosition,
       speed: _player.speed,
-      queueIndex: _player.currentIndex ?? 0,
+      queueIndex: _index < 0 ? 0 : _index,
     );
     playbackState.add(_state);
   }
