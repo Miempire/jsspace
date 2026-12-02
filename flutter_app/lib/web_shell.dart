@@ -456,8 +456,8 @@ class _MineView extends StatelessWidget {
     final colors = theme.colorScheme;
     final display = userName.isEmpty ? '未登录' : userName;
     final initial = avatar.isNotEmpty
-        ? avatar.characters.first
-        : (userName.isNotEmpty ? userName.characters.first : '静');
+        ? avatar.substring(0, 1)
+        : (userName.isNotEmpty ? userName.substring(0, 1) : '静');
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
