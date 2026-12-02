@@ -294,6 +294,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-x64.zip -Force
 
+      - name: 生成安装程序
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\windows-x64.log"
+          choco install innosetup --no-progress -y *>&1 | Tee-Object -FilePath $log -Append
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
+          $args = @("windows_qt\installer\JSSpace.iss")
+          $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"
+          if (Test-Path $lang) { $args += "/DChineseLanguage" }
+          & $iscc @args *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item "dist\JSSpace-windows-x64-setup.exe" | Format-List
+
       - name: 失败时回传日志
         if: always()
         shell: pwsh
@@ -311,7 +326,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: JSSpace-windows-x64.zip
+          path: |
+            JSSpace-windows-x64.zip
+            dist/JSSpace-windows-x64-setup.exe
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
@@ -339,7 +356,8 @@ jobs:
             'Windows ARM64 说明',
             '===================',
             'Qt 6.8.3 未提供 Windows ARM64 版本的 WebEngine 模块，因此本包使用 x64 构建结果。',
-            '在 Windows 11 ARM64 设备上可直接运行（系统自带 x64 模拟层），功能与 x64 版完全一致。'
+            '在 Windows 11 ARM64 设备上可直接运行（系统自带 x64 模拟层），功能与 x64 版完全一致。',
+            '也可以下载 Release 中的 JSSpace-windows-x64-setup.exe 安装包安装到本机。'
           )
           Set-Content -Path "ARM64-说明.txt" -Value $lines -Encoding UTF8
           Compress-Archive -Path "JSSpace-windows-arm64.zip", "ARM64-说明.txt" -DestinationPath "JSSpace-windows-arm64-bundle.zip" -Force
@@ -393,7 +411,7 @@ jobs:
       - name: 收集发布产物
         run: |
           mkdir -p dist
-          find artifacts -type f \( -name '*.apk' -o -name '*.zip' \) -exec cp {} dist/ \;
+          find artifacts -type f \( -name '*.apk' -o -name '*.zip' -o -name '*.exe' \) -exec cp {} dist/ \;
           ls -lh dist
 
       - uses: softprops/action-gh-release@v2
