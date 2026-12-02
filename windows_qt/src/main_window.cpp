@@ -7,7 +7,10 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDir>
+#include <QDesktopServices>
 #include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
@@ -19,6 +22,7 @@
 #include <QLabel>
 #include <QLinearGradient>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
 #include <QProgressBar>
@@ -1251,23 +1255,88 @@ void MainWindow::updateNavigationState()
 
 void MainWindow::handleDownload(QWebEngineDownloadRequest *download)
 {
-    const QString dir = downloadDirectory();
-    download->setDownloadDirectory(dir);
+    QString suggested = download->suggestedFileName();
+    if (suggested.isEmpty()) {
+        suggested = QStringLiteral("下载文件");
+    }
+    const QString defaultPath = QDir(downloadDirectory()).filePath(suggested);
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("保存文件"), defaultPath);
+    if (path.isEmpty()) {
+        download->cancel();
+        return;
+    }
+
+    const QFileInfo info(path);
+    download->setDownloadDirectory(info.absolutePath());
+    download->setDownloadFileName(info.fileName());
     download->accept();
 
-    const QString fileName = download->suggestedFileName();
-    statusBar()->showMessage(QStringLiteral("正在下载：%1").arg(fileName));
+    auto *bar = new QProgressBar(this);
+    bar->setObjectName(QStringLiteral("downloadBar"));
+    bar->setFixedWidth(180);
+    bar->setRange(0, 100);
+    bar->setValue(0);
+    bar->setFormat(QStringLiteral("%p%"));
+    statusBar()->addPermanentWidget(bar);
+    m_downloadBars.insert(download, bar);
+    statusBar()->showMessage(QStringLiteral("正在下载：%1").arg(info.fileName()));
+
+    connect(download, &QWebEngineDownloadRequest::receivedBytesChanged, this,
+            [this, download]() {
+                auto *progress = m_downloadBars.value(download);
+                if (!progress) {
+                    return;
+                }
+                const qint64 total = download->totalBytes();
+                if (total > 0) {
+                    progress->setRange(0, 100);
+                    progress->setValue(static_cast<int>(download->receivedBytes() * 100 / total));
+                } else {
+                    progress->setRange(0, 0);
+                }
+            });
 
     connect(download, &QWebEngineDownloadRequest::stateChanged, this,
-            [this, download](QWebEngineDownloadRequest::DownloadState state) {
+            [this, download, path](QWebEngineDownloadRequest::DownloadState state) {
+                if (state == QWebEngineDownloadRequest::DownloadInProgress) {
+                    return;
+                }
+                if (auto *progress = m_downloadBars.take(download)) {
+                    statusBar()->removeWidget(progress);
+                    progress->deleteLater();
+                }
                 if (state == QWebEngineDownloadRequest::DownloadCompleted) {
                     statusBar()->showMessage(
-                        QStringLiteral("下载完成：%1（%2）")
-                            .arg(download->downloadFileName(), download->downloadDirectory()),
-                        10000);
-                } else if (state == QWebEngineDownloadRequest::DownloadInterrupted) {
+                        QStringLiteral("下载完成：%1").arg(path), 10000);
+                    auto *box = new QMessageBox(
+                        QMessageBox::Information, QStringLiteral("下载完成"),
+                        QStringLiteral("文件已保存到：\n%1").arg(path),
+                        QMessageBox::NoButton, this);
+                    auto *openFile = box->addButton(QStringLiteral("打开文件"),
+                                                    QMessageBox::AcceptRole);
+                    auto *openDir = box->addButton(QStringLiteral("打开文件夹"),
+                                                   QMessageBox::ActionRole);
+                    box->addButton(QStringLiteral("关闭"), QMessageBox::RejectRole);
+                    box->setAttribute(Qt::WA_DeleteOnClose);
+                    connect(box, &QMessageBox::finished, this,
+                            [box, openFile, openDir, path](int) {
+                                if (box->clickedButton() == openFile) {
+                                    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+                                } else if (box->clickedButton() == openDir) {
+                                    QDesktopServices::openUrl(
+                                        QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+                                }
+                            });
+                    box->show();
+                } else {
+                    QString reason = download->interruptReasonString();
+                    if (reason.isEmpty()) {
+                        reason = QStringLiteral("网络中断或文件写入失败");
+                    }
                     statusBar()->showMessage(
-                        QStringLiteral("下载失败：%1").arg(download->suggestedFileName()), 10000);
+                        QStringLiteral("下载失败：%1（%2）").arg(QFileInfo(path).fileName(), reason),
+                        12000);
                 }
             });
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QIcon>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -90,6 +91,7 @@ private:
     QPushButton *m_avatarButton = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
     QList<QPushButton *> m_capsules;
+    QHash<QWebEngineDownloadRequest *, QProgressBar *> m_downloadBars;
     QPushButton *m_moreToggle = nullptr;
     QWidget *m_moreBox = nullptr;
     bool m_moreOpen = false;
