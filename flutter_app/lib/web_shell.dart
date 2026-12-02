@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,23 +16,22 @@ const String kServerUrl = String.fromEnvironment(
 );
 
 class _ShellTab {
-  const _ShellTab(this.label, this.icon, this.path);
+  const _ShellTab(this.label, this.icon, this.path, {this.local = false});
 
   final String label;
   final IconData icon;
   final String path;
+  final bool local;
 }
 
-/// 底部导航，覆盖站点的主要入口。
+/// 底部导航只保留核心入口，其余入口走站点自带导航栏。
 const List<_ShellTab> _tabs = <_ShellTab>[
-  _ShellTab('首页', Icons.home_outlined, '/'),
   _ShellTab('文章', Icons.article_outlined, '/Posts'),
-  _ShellTab('UML', Icons.account_tree_outlined, '/uml'),
-  _ShellTab('资源', Icons.folder_outlined, '/Resources'),
-  _ShellTab('我的', Icons.person_outline, '/mine'),
+  _ShellTab('视频', Icons.play_circle_outline, '/Videos'),
+  _ShellTab('我的', Icons.person_outline, '', local: true),
 ];
 
-/// 隐藏站点自带的顶部导航与页脚，让界面保持原生客户端观感。
+/// 保留站点顶部导航，仅隐藏页脚并放宽内容宽度。
 const String _hideChromeScript = r'''
 (function () {
   var id = 'jsspace-app-shell';
@@ -39,13 +39,32 @@ const String _hideChromeScript = r'''
   var style = document.createElement('style');
   style.id = id;
   style.textContent = [
-    'header.topbar{display:none!important}',
-    '.nav-backdrop,.nav-toggle{display:none!important}',
     'footer.footer{display:none!important}',
-    'body{padding-top:0!important}',
     '.page,.main,.container{max-width:100%!important}'
   ].join('');
   document.documentElement.appendChild(style);
+})();
+''';
+
+/// 读取站点当前登录用户，供「我的」本地页面展示。
+const String _userProbeScript = r'''
+(function () {
+  try {
+    var link = document.querySelector('.topbar .usermenu');
+    var avatar = document.querySelector('.topbar .usermenu .avatar');
+    var name = link ? (link.textContent || '').trim() : '';
+    if (avatar) {
+      name = name.replace((avatar.textContent || '').trim(), '').trim();
+    }
+    var payload = {
+      name: name,
+      url: link ? link.href : '',
+      avatar: avatar ? (avatar.textContent || '').trim() : ''
+    };
+    if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+      window.flutter_inappwebview.callHandler('jsSpaceUser', JSON.stringify(payload));
+    }
+  } catch (e) {}
 })();
 ''';
 
@@ -99,6 +118,9 @@ class _WebShellState extends State<WebShell> {
   bool _loading = true;
   String? _error;
   int _tabIndex = 0;
+  String _userName = '';
+  String _userAvatar = '';
+  String _userProfileUrl = '';
 
   late final Uri _base = Uri.parse(kServerUrl);
 
@@ -142,6 +164,13 @@ class _WebShellState extends State<WebShell> {
   String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
 
   Future<void> _selectTab(int index) async {
+    if (_tabs[index].local) {
+      setState(() {
+        _tabIndex = index;
+        _error = null;
+      });
+      return;
+    }
     if (index == _tabIndex) {
       await _controller?.reload();
       return;
@@ -155,11 +184,41 @@ class _WebShellState extends State<WebShell> {
     );
   }
 
+  /// 从本地页面跳回网页并加载指定路径。
+  Future<void> _openPath(String path) async {
+    final target =
+        path.startsWith('http') ? path : _base.resolve(path).toString();
+    setState(() {
+      _tabIndex = 0;
+      _error = null;
+      _loading = true;
+    });
+    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
+  }
+
+  Future<void> _clearCache() async {
+    await _controller?.clearCache();
+    await _controller?.clearLocalStorage();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('缓存已清除')),
+    );
+  }
+
+  Future<void> _testNotification() async {
+    await AppNotifications.handle({
+      'title': '测试通知 · 静水空间',
+      'body': '看到这条通知说明客户端通知已生效。',
+      'type': 'message',
+    });
+  }
+
   void _syncTabFromUrl(WebUri? url) {
     if (url == null) return;
     final path = url.path.isEmpty ? '/' : url.path.toLowerCase();
-    var next = 0;
+    var next = -1;
     for (var i = 0; i < _tabs.length; i++) {
+      if (_tabs[i].local) continue;
       final target = _tabs[i].path.toLowerCase();
       final matched = target == '/' ? path == '/' : path.startsWith(target);
       if (matched) {
@@ -167,7 +226,7 @@ class _WebShellState extends State<WebShell> {
         break;
       }
     }
-    if (next != _tabIndex && mounted) {
+    if (next >= 0 && next != _tabIndex && mounted) {
       setState(() => _tabIndex = next);
     }
   }
@@ -207,7 +266,10 @@ class _WebShellState extends State<WebShell> {
           bottom: false,
           child: Stack(
             children: [
-              InAppWebView(
+              IndexedStack(
+                index: _tabs[_tabIndex].local ? 1 : 0,
+                children: [
+                  InAppWebView(
                 initialSettings: _settings,
                 initialUserScripts: UnmodifiableListView(_userScripts),
                 initialUrlRequest: URLRequest(url: WebUri(_urlFor(0))),
@@ -219,6 +281,23 @@ class _WebShellState extends State<WebShell> {
                       if (args.isNotEmpty) {
                         await AppNotifications.handle(args.first);
                       }
+                      return null;
+                    },
+                  );
+                  controller.addJavaScriptHandler(
+                    handlerName: 'jsSpaceUser',
+                    callback: (args) {
+                      if (args.isEmpty) return null;
+                      try {
+                        final data = jsonDecode(args.first.toString())
+                            as Map<String, dynamic>;
+                        if (!mounted) return null;
+                        setState(() {
+                          _userName = (data['name'] ?? '').toString();
+                          _userAvatar = (data['avatar'] ?? '').toString();
+                          _userProfileUrl = (data['url'] ?? '').toString();
+                        });
+                      } catch (_) {}
                       return null;
                     },
                   );
@@ -243,6 +322,7 @@ class _WebShellState extends State<WebShell> {
                     });
                   }
                   await controller.evaluateJavascript(source: _hideChromeScript);
+                  await controller.evaluateJavascript(source: _userProbeScript);
                   _syncTabFromUrl(url);
                 },
                 onReceivedError: (controller, request, error) {
@@ -273,8 +353,18 @@ class _WebShellState extends State<WebShell> {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                   return NavigationActionPolicy.CANCEL;
                 },
+                  ),
+                  _MineView(
+                    userName: _userName,
+                    avatar: _userAvatar,
+                    profileUrl: _userProfileUrl,
+                    onOpen: _openPath,
+                    onClearCache: _clearCache,
+                    onTestNotification: _testNotification,
+                  ),
+                ],
               ),
-              if (_loading)
+              if (_loading && !_tabs[_tabIndex].local)
                 Positioned(
                   top: 0,
                   left: 0,
@@ -285,7 +375,8 @@ class _WebShellState extends State<WebShell> {
                     backgroundColor: colors.surfaceContainerHighest,
                   ),
                 ),
-              if (_error != null) _buildError(context),
+              if (_error != null && !_tabs[_tabIndex].local)
+                _buildError(context),
             ],
           ),
         ),
@@ -331,11 +422,251 @@ class _WebShellState extends State<WebShell> {
               ),
               TextButton(
                 onPressed: () => _selectTab(0),
-                child: const Text('返回首页'),
+                child: const Text('返回文章'),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 「我的」本地页面：账号、通知、通用设置与服务信息。
+class _MineView extends StatelessWidget {
+  const _MineView({
+    required this.userName,
+    required this.avatar,
+    required this.profileUrl,
+    required this.onOpen,
+    required this.onClearCache,
+    required this.onTestNotification,
+  });
+
+  final String userName;
+  final String avatar;
+  final String profileUrl;
+  final void Function(String path) onOpen;
+  final Future<void> Function() onClearCache;
+  final Future<void> Function() onTestNotification;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final display = userName.isEmpty ? '未登录' : userName;
+    final initial = avatar.isNotEmpty
+        ? avatar.characters.first
+        : (userName.isNotEmpty ? userName.characters.first : '静');
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [colors.primary, colors.tertiary],
+            ),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: colors.onPrimary.withValues(alpha: 0.18),
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: colors.onPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      display,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      userName.isEmpty ? '登录后可同步个人资料' : '静水空间',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.onPrimary.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.tonal(
+                onPressed: () =>
+                    onOpen(profileUrl.isNotEmpty ? profileUrl : '/Login'),
+                child: Text(userName.isEmpty ? '登录' : '主页'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        _sectionTitle(context, '账号'),
+        _card(children: [
+          _tile(
+            context,
+            icon: Icons.person_outline,
+            title: '个人主页',
+            subtitle: '查看公开资料与内容',
+            onTap: () => onOpen(profileUrl.isNotEmpty ? profileUrl : '/Login'),
+          ),
+          _tile(
+            context,
+            icon: Icons.lock_outline,
+            title: '修改密码',
+            subtitle: '在网页端安全修改',
+            onTap: () => onOpen('/Account'),
+          ),
+          _tile(
+            context,
+            icon: Icons.dashboard_customize_outlined,
+            title: '我的网页',
+            subtitle: '管理个人页面与素材',
+            onTap: () => onOpen('/Mine'),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, '通知'),
+        _card(children: [
+          _tile(
+            context,
+            icon: Icons.notifications_active_outlined,
+            title: '发送测试通知',
+            subtitle: '确认系统通知是否可用',
+            onTap: () => onTestNotification(),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, '通用'),
+        _card(children: [
+          _tile(
+            context,
+            icon: Icons.cleaning_services_outlined,
+            title: '清除缓存',
+            subtitle: '清理网页缓存与本地存储',
+            onTap: () => onClearCache(),
+          ),
+          _tile(
+            context,
+            icon: Icons.info_outline,
+            title: '关于',
+            subtitle: '版本与说明',
+            onTap: () => _showAbout(context),
+          ),
+          _tile(
+            context,
+            icon: Icons.privacy_tip_outlined,
+            title: '隐私',
+            subtitle: '我们如何处理你的数据',
+            onTap: () => _showPrivacy(context),
+          ),
+        ]),
+        const SizedBox(height: 22),
+        Center(
+          child: Text(
+            '静水空间客户端 v1.0.0',
+            style: TextStyle(fontSize: 11, color: colors.outline),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1,
+          color: Theme.of(context).colorScheme.outline,
+        ),
+      ),
+    );
+  }
+
+  Widget _card({required List<Widget> children}) {
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap,
+    );
+  }
+
+  void _showAbout(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('关于'),
+        content: const Text(
+          '静水空间客户端 v1.0.0\n\n'
+          '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
+          '支持文章、视频浏览与系统通知。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPrivacy(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('隐私'),
+        content: const Text(
+          '客户端不收集任何额外个人信息。\n\n'
+          '登录状态与站点缓存仅保存在本机，不会上传到第三方。\n'
+          '通知内容由站点页面生成，仅在本机展示。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('知道了'),
+          ),
+        ],
       ),
     );
   }
