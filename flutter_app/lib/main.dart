@@ -30,8 +30,9 @@ Future<void> main() async {
           androidStopForegroundOnPause: true,
         ),
       );
-    } catch (_) {
-      // 初始化失败时回退为网页内播放。
+    } catch (e) {
+      // 初始化失败时回退为网页内播放，并记录原因供界面提示。
+      musicInitError = e.toString();
     }
   }
   runApp(const JsSpaceApp());

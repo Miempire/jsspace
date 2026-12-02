@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
+import 'main.dart' show scaffoldMessengerKey;
 import 'music_player.dart';
 import 'notification_settings.dart';
 import 'notifications.dart';
@@ -413,6 +414,13 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     await _controller?.reload();
   }
 
+  /// 音乐播放切换原生/网页时的提示，便于定位设备上的播放问题。
+  void _showMusicTip(String text) {
+    scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -452,6 +460,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                       if (args.isEmpty) return null;
                       final handler = musicHandler;
                       if (handler == null) {
+                        _showMusicTip(
+                          '原生播放器未初始化：${musicInitError.isEmpty ? '未知原因' : musicInitError}',
+                        );
                         // 原生播放器不可用时恢复网页内播放，避免暂停后无声。
                         await controller.evaluateJavascript(
                           source: _resumeWebAudioScript,
@@ -468,7 +479,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                               .join('; '),
                         );
                         await handler.openPlaylist(args.first.toString());
-                      } catch (_) {
+                        _showMusicTip('已切换为原生播放，通知栏可控制');
+                      } catch (e) {
+                        _showMusicTip('原生播放失败：$e');
                         // 原生播放失败时恢复网页内播放，保证音频仍可收听。
                         await controller.evaluateJavascript(
                           source: _resumeWebAudioScript,

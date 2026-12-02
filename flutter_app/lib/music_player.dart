@@ -7,6 +7,9 @@ import 'package:just_audio/just_audio.dart';
 /// 当前的原生音乐播放器。仅在 Android 初始化，其他平台为 null。
 JsMusicHandler? musicHandler;
 
+/// 原生播放器初始化失败时的原因，便于在界面上提示排查。
+String musicInitError = '';
+
 /// 网页音乐页交给原生播放器的单曲信息。
 class MusicTrack {
   const MusicTrack({
