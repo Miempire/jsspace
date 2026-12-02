@@ -198,7 +198,9 @@ class _WebShellState extends State<WebShell> {
 
   Future<void> _clearCache() async {
     await _controller?.clearCache();
-    await _controller?.clearLocalStorage();
+    await _controller?.evaluateJavascript(
+      source: 'try{localStorage.clear();sessionStorage.clear();}catch(e){}',
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('缓存已清除')),
