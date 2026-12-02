@@ -1793,7 +1793,10 @@ td.cell-dim{background:var(--sunken) !important}
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         renderToday();
-        if (notifyOn()) checkReminders();
+        if (notifyOn()) {
+          checkReminders();
+          syncServerReminders();
+        }
       }
     });
 
@@ -1831,6 +1834,80 @@ td.cell-dim{background:var(--sunken) !important}
       var v = parseInt(localStorage.getItem(NOTICE_LEAD_KEY), 10);
       return isNaN(v) || v < 0 ? 15 : Math.min(v, 120);
     } catch (e) { return 15; }
+  }
+
+  /* ---------- 服务器推送（页面关闭后仍可收到） ---------- */
+  var PUSH_SYNC_KEY = LS_KEY + '-push-sync';
+
+  function apiPush(path, payload) {
+    try {
+      return fetch(path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {})
+      }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  /** 把未来 7 天的课程提醒登记到服务器后台推送内容池 */
+  function syncServerReminders() {
+    var lead = noticeLead();
+    var syncKey = dayKey() + '|' + state.cls + '|' + lead;
+    try {
+      if (localStorage.getItem(PUSH_SYNC_KEY) === syncKey) return;
+    } catch (e) { /* 忽略 */ }
+
+    var wrap = wraps[state.cls];
+    if (!wrap) return;
+
+    var pageUrl = location.pathname + location.search;
+    var now = new Date();
+    var jobs = [];
+    for (var d = 0; d < 7; d++) {
+      var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+      var dayIndex = day.getDay() === 0 ? 7 : day.getDay();
+      var week = weekNumber(day, state.termStart);
+
+      $$('tbody tr', wrap).forEach(function (tr) {
+        var td = $('td[data-day="' + dayIndex + '"]', tr);
+        if (!td) return;
+        $$('.course', td).forEach(function (c) {
+          if (!hasWeek(c, week)) return;
+          var p = PERIODS[periodKeyOf(c)];
+          if (!p) return;
+
+          var name = c.dataset.name || '课程';
+          var meta = '类型：' + courseType(c) + '｜教室：' + (c.dataset.room || '未标注') + '｜时间：' + p.label;
+          var start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, p.start);
+          var before = new Date(start.getTime() - lead * 60000);
+          if (before > now) {
+            jobs.push({ title: '即将上课：' + name, body: meta, at: before });
+          }
+          if (start > now) {
+            jobs.push({ title: '开始上课：' + name, body: meta, at: start });
+          }
+        });
+      });
+    }
+
+    jobs.forEach(function (job) {
+      apiPush('/api/push/schedule', {
+        title: job.title,
+        body: job.body,
+        url: pageUrl,
+        type: 'schedule',
+        at: job.at.toISOString()
+      });
+    });
+    try { localStorage.setItem(PUSH_SYNC_KEY, syncKey); } catch (e) { /* 忽略 */ }
+  }
+
+  function cancelServerReminders() {
+    try { localStorage.removeItem(PUSH_SYNC_KEY); } catch (e) { /* 忽略 */ }
+    apiPush('/api/push/schedule/cancel', {});
   }
 
   /** 优先走客户端桥接，其次退回浏览器 Notification */
@@ -1967,6 +2044,9 @@ td.cell-dim{background:var(--sunken) !important}
             }
           } catch (e) { /* 忽略 */ }
           checkReminders();
+          syncServerReminders();
+        } else {
+          cancelServerReminders();
         }
         paintNoticeBtn(btn);
       });
@@ -1983,7 +2063,10 @@ td.cell-dim{background:var(--sunken) !important}
       });
     }
 
-    if (notifyOn()) checkReminders();
+    if (notifyOn()) {
+      checkReminders();
+      syncServerReminders();
+    }
     setInterval(function () {
       if (notifyOn()) checkReminders();
     }, 60000);

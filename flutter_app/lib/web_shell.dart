@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
 import 'notifications.dart';
+import 'push_background.dart';
 
 /// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
 const String kServerUrl = String.fromEnvironment(
@@ -121,6 +122,7 @@ class _WebShellState extends State<WebShell> {
   String _userName = '';
   String _userAvatar = '';
   String _userProfileUrl = '';
+  String? _pendingLaunchUrl;
 
   late final Uri _base = Uri.parse(kServerUrl);
 
@@ -157,6 +159,10 @@ class _WebShellState extends State<WebShell> {
     super.initState();
     AppNotifications.init(onOpenUrl: (url) {
       final target = _base.resolve(url).toString();
+      if (_controller == null) {
+        _pendingLaunchUrl = target;
+        return;
+      }
       _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
     });
   }
@@ -303,6 +309,13 @@ class _WebShellState extends State<WebShell> {
                       return null;
                     },
                   );
+                  final pending = _pendingLaunchUrl;
+                  if (pending != null) {
+                    _pendingLaunchUrl = null;
+                    controller.loadUrl(
+                      urlRequest: URLRequest(url: WebUri(pending)),
+                    );
+                  }
                 },
                 onLoadStart: (controller, url) {
                   if (!mounted) return;
@@ -325,6 +338,8 @@ class _WebShellState extends State<WebShell> {
                   }
                   await controller.evaluateJavascript(source: _hideChromeScript);
                   await controller.evaluateJavascript(source: _userProbeScript);
+                  // 同步登录 Cookie，让 Android 后台任务可以拉取推送。
+                  await PushBackground.syncAuthCookie();
                   _syncTabFromUrl(url);
                 },
                 onReceivedError: (controller, request, error) {

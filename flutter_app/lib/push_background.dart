@@ -1,0 +1,158 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'notifications.dart';
+import 'web_shell.dart' show kServerUrl;
+
+/// Android 后台推送：定期从服务器拉取推送内容池中属于当前账号的条目，
+/// 通过系统通知展示后回执。登录态复用 WebView 中的会话 Cookie。
+class PushBackground {
+  PushBackground._();
+
+  static const String taskName = 'jsspacePush';
+  static const String taskUniqueName = 'jsspace-push';
+  static const String cookieKey = 'jsspace_auth_cookie';
+
+  /// 在 main() 中调用：注册 15 分钟一次的周期任务。
+  static Future<void> init() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    try {
+      await Workmanager().initialize(callbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        taskUniqueName,
+        taskName,
+        frequency: const Duration(minutes: 15),
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+        constraints: Constraints(networkType: NetworkType.connected),
+      );
+    } catch (_) {
+      // 后台任务注册失败不应影响应用启动。
+    }
+  }
+
+  /// 从前台 WebView 读取登录 Cookie 并保存，供后台隔离区携带。
+  static Future<void> syncAuthCookie() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    try {
+      final cookies =
+          await CookieManager.instance().getCookies(url: WebUri(kServerUrl));
+      String? value;
+      for (final cookie in cookies) {
+        if (cookie.name == 'bc_auth') {
+          value = cookie.value;
+          break;
+        }
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (value == null || value.isEmpty) {
+        await prefs.remove(cookieKey);
+      } else {
+        await prefs.setString(cookieKey, 'bc_auth=$value');
+      }
+    } catch (_) {
+      // 未登录或 Cookie 不可读时保持静默。
+    }
+  }
+}
+
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    if (task != PushBackground.taskName) {
+      return true;
+    }
+    DartPluginRegistrant.ensureInitialized();
+    try {
+      await _pullAndNotify();
+    } catch (_) {
+      // 网络或服务端异常时保留任务，等待下一次周期。
+    }
+    return true;
+  });
+}
+
+Future<void> _pullAndNotify() async {
+  final prefs = await SharedPreferences.getInstance();
+  final cookie = prefs.getString(PushBackground.cookieKey) ?? '';
+  if (cookie.isEmpty) {
+    return;
+  }
+
+  final client = http.Client();
+  try {
+    final pending = await client
+        .get(
+          Uri.parse('$kServerUrl/api/push/pending'),
+          headers: {
+            HttpHeaders.cookieHeader: cookie,
+            HttpHeaders.acceptHeader: 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+
+    if (pending.statusCode == HttpStatus.unauthorized) {
+      // 登录态失效，停止后台提醒，等下次打开应用重新同步。
+      await prefs.remove(PushBackground.cookieKey);
+      return;
+    }
+    if (pending.statusCode != HttpStatus.ok) {
+      return;
+    }
+
+    final data = jsonDecode(utf8.decode(pending.bodyBytes));
+    final items = data is Map ? data['items'] : null;
+    if (items is! List || items.isEmpty) {
+      return;
+    }
+
+    await AppNotifications.initBackground();
+    final acked = <String>[];
+    for (final raw in items) {
+      if (raw is! Map) {
+        continue;
+      }
+      final item = Map<String, dynamic>.from(raw);
+      final id = (item['id'] ?? '').toString();
+      final title = (item['title'] ?? '').toString();
+      if (title.isEmpty) {
+        continue;
+      }
+      await AppNotifications.handle({
+        'title': title,
+        'body': (item['body'] ?? '').toString(),
+        'url': (item['url'] ?? '').toString(),
+        'type': (item['type'] ?? 'message').toString(),
+        'tag': id.isEmpty ? null : id,
+      });
+      if (id.isNotEmpty) {
+        acked.add(id);
+      }
+    }
+
+    if (acked.isEmpty) {
+      return;
+    }
+    await client
+        .post(
+          Uri.parse('$kServerUrl/api/push/ack'),
+          headers: {
+            HttpHeaders.cookieHeader: cookie,
+            HttpHeaders.contentTypeHeader: 'application/json',
+          },
+          body: jsonEncode({'ids': acked}),
+        )
+        .timeout(const Duration(seconds: 15));
+  } finally {
+    client.close();
+  }
+}

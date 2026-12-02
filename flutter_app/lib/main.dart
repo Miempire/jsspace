@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'push_background.dart';
 import 'web_shell.dart';
 
 /// 全局 ScaffoldMessenger，供下载等后台任务提示使用。
@@ -8,6 +9,7 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  PushBackground.init();
   runApp(const JsSpaceApp());
 }
 
