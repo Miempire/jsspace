@@ -87,7 +87,6 @@ const char *kProbeScript = R"JS(
   var avatar = document.querySelector('.topbar .usermenu .avatar');
   var user = document.querySelector('.topbar .usermenu');
   var login = document.querySelector('.topbar-actions a[href*="/Login"]');
-  if (nav.length > 12) { nav = nav.slice(0, 12); }
   return JSON.stringify({
     nav: nav,
     mark: mark ? (mark.textContent || '').trim() : '静',
@@ -352,6 +351,7 @@ void MainWindow::buildShell()
     m_navLayout = new QVBoxLayout(holder);
     m_navLayout->setContentsMargins(0, 4, 0, 0);
     m_navLayout->setSpacing(4);
+    m_navLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
     m_navLayout->addStretch(1);
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
@@ -405,28 +405,36 @@ void MainWindow::buildShell()
 
 QIcon MainWindow::makeAppIcon()
 {
-    QPixmap pixmap(256, 256);
-    pixmap.fill(Qt::transparent);
+    QIcon icon;
+    const int sizes[] = {16, 24, 32, 48, 64, 128, 256};
+    for (int size : sizes) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
 
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing, true);
 
-    QLinearGradient gradient(0, 0, 256, 256);
-    gradient.setColorAt(0.0, QColor(45, 212, 191));
-    gradient.setColorAt(1.0, QColor(14, 165, 233));
-    painter.setBrush(gradient);
-    painter.setPen(Qt::NoPen);
-    painter.drawRoundedRect(QRectF(8, 8, 240, 240), 58, 58);
+        const qreal margin = size * 0.035;
+        const QRectF rect(margin, margin, size - margin * 2, size - margin * 2);
+        QLinearGradient gradient(0, 0, size, size);
+        gradient.setColorAt(0.0, QColor(45, 212, 191));
+        gradient.setColorAt(1.0, QColor(14, 165, 233));
+        painter.setBrush(gradient);
+        painter.setPen(Qt::NoPen);
+        painter.drawRoundedRect(rect, size * 0.23, size * 0.23);
 
-    QFont font = this->font();
-    font.setPixelSize(132);
-    font.setBold(true);
-    painter.setFont(font);
-    painter.setPen(QColor(4, 33, 31));
-    painter.drawText(QRectF(0, 0, 256, 256), Qt::AlignCenter, QStringLiteral("静"));
-    painter.end();
+        QFont font = this->font();
+        font.setPixelSize(qMax(8, static_cast<int>(size * 0.52)));
+        font.setBold(true);
+        painter.setFont(font);
+        painter.setPen(QColor(4, 33, 31));
+        painter.drawText(QRectF(0, 0, size, size), Qt::AlignCenter,
+                         QStringLiteral("静"));
+        painter.end();
 
-    return QIcon(pixmap);
+        icon.addPixmap(pixmap);
+    }
+    return icon;
 }
 
 void MainWindow::applyDarkTitleBar()
@@ -509,8 +517,14 @@ void MainWindow::rebuildCapsules(const QJsonArray &items)
             continue;
         }
 
-        auto *button = new QPushButton(navGlyph(text) + QStringLiteral("   ") + text,
+        // 文本过长时省略，完整名称放在悬停提示中，避免侧栏横向溢出。
+        QString shown = text;
+        if (shown.size() > 9) {
+            shown = shown.left(8) + QStringLiteral("…");
+        }
+        auto *button = new QPushButton(navGlyph(text) + QStringLiteral("  ") + shown,
                                        m_navLayout->parentWidget());
+        button->setToolTip(text);
         button->setObjectName(QStringLiteral("capsule"));
         button->setCheckable(true);
         button->setCursor(Qt::PointingHandCursor);
