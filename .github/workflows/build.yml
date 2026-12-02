@@ -275,7 +275,7 @@ jobs:
           $root = "$env:GITHUB_WORKSPACE\Qt\$env:QT_VERSION\msvc2022_64"
           Write-Output ("QT_ROOT=" + $root) | Tee-Object -FilePath $log -Append
           python -m pip install --upgrade pip aqtinstall *>&1 | Tee-Object -FilePath $log -Append
-          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtwebengine qtwebchannel qtpositioning -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtwebengine qtwebchannel qtpositioning qtmultimedia -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 

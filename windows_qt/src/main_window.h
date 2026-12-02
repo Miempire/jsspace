@@ -22,6 +22,8 @@ class QWebEngineDownloadRequest;
 class QWebEngineProfile;
 class QWebEngineView;
 class Notifier;
+class PlayerBridge;
+class VideoPlayerDialog;
 
 class MainWindow : public QMainWindow
 {
@@ -41,6 +43,8 @@ private:
     void buildWebView();
     void buildNotifications();
     void injectNotificationBridge();
+    void injectVideoBridge();
+    void playNativeVideo(const QString &payload);
     void injectMusicBridge();
     void pollMusicState();
     void applyMusicState(const QJsonObject &state);
@@ -75,6 +79,8 @@ private:
     QSystemTrayIcon *m_tray = nullptr;
     QWebChannel *m_channel = nullptr;
     Notifier *m_notifier = nullptr;
+    PlayerBridge *m_playerBridge = nullptr;
+    VideoPlayerDialog *m_videoPlayer = nullptr;
     QAction *m_backAction = nullptr;
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;

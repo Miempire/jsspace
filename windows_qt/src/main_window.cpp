@@ -1,6 +1,7 @@
 #include "main_window.h"
 
 #include "notifier.h"
+#include "video_player.h"
 
 #include <QAction>
 #include <QApplication>
@@ -238,6 +239,56 @@ const char *kMusicBridgeScript = R"JS(
 })();
 )JS";
 
+/// 网页视频接管：点击播放时交给原生 Qt Multimedia，绕开 WebEngine 编解码限制。
+const char *kVideoBridgeScript = R"JS(
+(function () {
+  if (window.__jsspaceVideoHook) return;
+  window.__jsspaceVideoHook = true;
+
+  function absolute(href) {
+    try { return new URL(href, location.href).href; } catch (e) { return href || ''; }
+  }
+
+  function openPlayer(player) {
+    if (window.__jsspaceVideoResume) return;
+    var video = player.querySelector('video');
+    var src = player.getAttribute('data-src')
+      || (video ? (video.currentSrc || video.src || '') : '');
+    if (!src) return;
+    var now = Date.now();
+    if (now - (window.__jsspaceVideoAt || 0) < 600) return;
+    window.__jsspaceVideoAt = now;
+
+    var titleNode = document.querySelector('.watch-title, .page-head h1, h1');
+    var title = titleNode ? (titleNode.textContent || '').trim() : (document.title || '');
+    if (video) {
+      window.__jsspaceWebVideo = video;
+      try { video.pause(); } catch (e) {}
+    }
+    if (window.jsSpaceVideo) {
+      window.jsSpaceVideo({ url: absolute(src), title: title });
+    }
+  }
+
+  // 大播放按钮、控制条播放键与视频画面都交给原生播放。
+  document.addEventListener('click', function (event) {
+    var el = event.target;
+    if (!el || !el.closest) return;
+    var player = el.closest('[data-player]');
+    if (!player) return;
+    if (!el.closest('[data-bigplay], [data-action="toggle"], video')) return;
+    openPlayer(player);
+  }, true);
+
+  document.addEventListener('play', function (event) {
+    var el = event.target;
+    if (!el || el.tagName !== 'VIDEO') return;
+    var player = el.closest ? el.closest('[data-player]') : null;
+    if (player) openPlayer(player);
+  }, true);
+})();
+)JS";
+
 QString formatTime(double seconds)
 {
     if (!qIsFinite(seconds) || seconds <= 0) {
@@ -381,6 +432,7 @@ void MainWindow::buildWebView()
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
             injectMusicBridge();
+            injectVideoBridge();
             refreshShell();
         } else if (!m_showingError) {
             m_showingError = true;
@@ -989,6 +1041,10 @@ void MainWindow::buildNotifications()
 
     m_channel = new QWebChannel(this);
     m_channel->registerObject(QStringLiteral("jsSpace"), m_notifier);
+    m_playerBridge = new PlayerBridge(this);
+    m_channel->registerObject(QStringLiteral("jsSpacePlayer"), m_playerBridge);
+    connect(m_playerBridge, &PlayerBridge::playRequested, this,
+            &MainWindow::playNativeVideo);
     m_view->page()->setWebChannel(m_channel);
 }
 
@@ -1007,6 +1063,9 @@ void MainWindow::injectNotificationBridge()
   new QWebChannel(qt.webChannelTransport, function (channel) {
     window.jsSpaceNotify = function (o) {
       try { channel.objects.jsSpace.notify(o || {}); return true; } catch (e) { return false; }
+    };
+    window.jsSpaceVideo = function (o) {
+      try { channel.objects.jsSpacePlayer.play(JSON.stringify(o || {})); return true; } catch (e) { return false; }
     };
     try {
       function BridgeNotification(title, options) {
@@ -1040,6 +1099,41 @@ void MainWindow::injectMusicBridge()
         return;
     }
     m_view->page()->runJavaScript(QString::fromUtf8(kMusicBridgeScript));
+}
+
+void MainWindow::injectVideoBridge()
+{
+    if (!m_view || !m_view->page()) {
+        return;
+    }
+    m_view->page()->runJavaScript(QString::fromUtf8(kVideoBridgeScript));
+}
+
+void MainWindow::playNativeVideo(const QString &payload)
+{
+    const QJsonDocument doc = QJsonDocument::fromJson(payload.toUtf8());
+    if (!doc.isObject()) {
+        return;
+    }
+    const QJsonObject obj = doc.object();
+    const QUrl url(obj.value(QStringLiteral("url")).toString());
+    if (!url.isValid()) {
+        return;
+    }
+    if (!m_videoPlayer) {
+        m_videoPlayer = new VideoPlayerDialog(this);
+        connect(m_videoPlayer, &VideoPlayerDialog::playFailed, this, [this]() {
+            // 原生播放失败时恢复网页内播放（网页支持的格式仍可观看）。
+            if (m_view && m_view->page()) {
+                m_view->page()->runJavaScript(QStringLiteral(
+                    "(function(){window.__jsspaceVideoResume=true;"
+                    "var v=window.__jsspaceWebVideo;"
+                    "if(v){try{v.play();}catch(e){}}"
+                    "setTimeout(function(){window.__jsspaceVideoResume=false;},1500);})();"));
+            }
+        });
+    }
+    m_videoPlayer->play(url, obj.value(QStringLiteral("title")).toString());
 }
 
 void MainWindow::runMusic(const QString &call)

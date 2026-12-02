@@ -24,3 +24,18 @@ private:
     QSystemTrayIcon *m_tray = nullptr;
     QString m_lastUrl;
 };
+
+/// 网页视频桥接：通过 QWebChannel 暴露 `play` 方法。
+class PlayerBridge : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit PlayerBridge(QObject *parent = nullptr) : QObject(parent) {}
+
+signals:
+    void playRequested(const QString &payload);
+
+public slots:
+    void play(const QString &payload) { emit playRequested(payload); }
+};

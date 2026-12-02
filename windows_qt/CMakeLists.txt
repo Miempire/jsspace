@@ -11,7 +11,7 @@ if(MSVC)
     add_compile_options(/utf-8 /MP)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets)
 
 qt_standard_project_setup()
 
@@ -21,6 +21,8 @@ set(APP_SOURCES
     src/main_window.cpp
     src/notifier.h
     src/notifier.cpp
+    src/video_player.h
+    src/video_player.cpp
 )
 
 if(WIN32)
@@ -40,6 +42,8 @@ qt_add_executable(JSSpaceClient WIN32
 target_link_libraries(JSSpaceClient PRIVATE
     Qt6::Widgets
     Qt6::WebEngineWidgets
+    Qt6::Multimedia
+    Qt6::MultimediaWidgets
 )
 
 if(WIN32)
