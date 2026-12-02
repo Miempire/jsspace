@@ -136,7 +136,7 @@ const String _musicBridgeScript = r'''
     try {
       var u = new URL(audio.currentSrc || audio.src || '', location.href);
       if (u.pathname.indexOf('/media/audio/') === 0) {
-        u.searchParams.set('stream', '1');
+        u.searchParams.set('mode', 'stream');
       }
       return u.href;
     } catch (e) {

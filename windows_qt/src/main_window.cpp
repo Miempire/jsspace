@@ -134,7 +134,7 @@ const char *kMusicBridgeScript = R"JS(
       var raw = a.getAttribute('src') || a.src || '';
       var u = new URL(raw, location.href);
       if (u.pathname.indexOf('/media/audio/') === 0) {
-        u.searchParams.set('stream', '1');
+        u.searchParams.set('mode', 'stream');
         return u.href;
       }
     } catch (e) {}
