@@ -117,7 +117,14 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final track = _tracks[safe];
     _currentItem = _mediaItem(track);
     mediaItem.add(_currentItem);
-    await _player.setAudioSource(AudioSource.uri(Uri.parse(track.url)));
+    try {
+      await _player
+          .setAudioSource(AudioSource.uri(Uri.parse(track.url)))
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      await _player.stop();
+      rethrow;
+    }
     if (autoPlay) {
       // just_audio 的 play() 会在播放结束时才完成，不能阻塞调用方。
       unawaited(_player.play());

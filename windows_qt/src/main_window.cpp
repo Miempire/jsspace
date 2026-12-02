@@ -137,8 +137,9 @@ const char *kMusicBridgeScript = R"JS(
     try {
       var raw = a.getAttribute('src') || a.src || '';
       var u = new URL(raw, location.href);
-      if (u.pathname.indexOf('/media/audio/') === 0) {
-        u.searchParams.set('mode', 'stream');
+      if (/^\/media\/audio\/[^\/]+$/.test(u.pathname)) {
+        u.pathname = u.pathname + '/stream';
+        u.search = '';
         return u.href;
       }
     } catch (e) {}
@@ -147,11 +148,23 @@ const char *kMusicBridgeScript = R"JS(
 
   function prepare(a) {
     if (a.getAttribute('data-jsspace-stream') === '1') return;
+    var original = a.currentSrc || a.src || '';
     var url = streamSrc(a);
-    if (url) {
-      try { a.src = url; } catch (e) {}
-      a.setAttribute('data-jsspace-stream', '1');
-    }
+    a.setAttribute('data-jsspace-stream', '1');
+    if (!url || url === original) return;
+    a.setAttribute('data-jsspace-orig', original);
+    // 服务端尚未提供流式版本时自动退回原始文件。
+    a.addEventListener('error', function () {
+      var backup = a.getAttribute('data-jsspace-orig');
+      if (!backup) return;
+      a.removeAttribute('data-jsspace-orig');
+      try {
+        a.src = backup;
+        a.load();
+        a.play();
+      } catch (e) {}
+    });
+    try { a.src = url; } catch (e) {}
   }
 
   function scan() {

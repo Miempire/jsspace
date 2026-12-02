@@ -135,8 +135,9 @@ const String _musicBridgeScript = r'''
   function streamUrl(audio) {
     try {
       var u = new URL(audio.currentSrc || audio.src || '', location.href);
-      if (u.pathname.indexOf('/media/audio/') === 0) {
-        u.searchParams.set('mode', 'stream');
+      if (/^\/media\/audio\/[^\/]+$/.test(u.pathname)) {
+        u.pathname = u.pathname + '/stream';
+        u.search = '';
       }
       return u.href;
     } catch (e) {
