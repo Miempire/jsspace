@@ -38,6 +38,36 @@ class PushBackground {
     }
   }
 
+  /// 读取当前登录 Cookie：优先取 WebView 会话，其次使用后台保存的副本。
+  static Future<String> currentCookie() async {
+    if (!Platform.isAndroid) {
+      return '';
+    }
+    try {
+      final cookies =
+          await CookieManager.instance().getCookies(url: WebUri(kServerUrl));
+      for (final cookie in cookies) {
+        if (cookie.name == 'bc_auth' && cookie.value.isNotEmpty) {
+          return 'bc_auth=${cookie.value}';
+        }
+      }
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(cookieKey) ?? '';
+  }
+
+  /// 应用在前台时主动拉取一次，返回本次展示的通知数量。
+  static Future<int> pullNow() async {
+    if (!Platform.isAndroid) {
+      return 0;
+    }
+    final cookie = await currentCookie();
+    if (cookie.isEmpty) {
+      return 0;
+    }
+    return _pullAndNotify(cookie);
+  }
+
   /// 从前台 WebView 读取登录 Cookie 并保存，供后台隔离区携带。
   static Future<void> syncAuthCookie() async {
     if (!Platform.isAndroid) {
@@ -73,7 +103,11 @@ void callbackDispatcher() {
     }
     DartPluginRegistrant.ensureInitialized();
     try {
-      await _pullAndNotify();
+      final prefs = await SharedPreferences.getInstance();
+      final cookie = prefs.getString(PushBackground.cookieKey) ?? '';
+      if (cookie.isNotEmpty) {
+        await _pullAndNotify(cookie);
+      }
     } catch (_) {
       // 网络或服务端异常时保留任务，等待下一次周期。
     }
@@ -81,13 +115,7 @@ void callbackDispatcher() {
   });
 }
 
-Future<void> _pullAndNotify() async {
-  final prefs = await SharedPreferences.getInstance();
-  final cookie = prefs.getString(PushBackground.cookieKey) ?? '';
-  if (cookie.isEmpty) {
-    return;
-  }
-
+Future<int> _pullAndNotify(String cookie) async {
   final client = http.Client();
   try {
     final pending = await client
@@ -100,23 +128,31 @@ Future<void> _pullAndNotify() async {
         )
         .timeout(const Duration(seconds: 20));
 
-    if (pending.statusCode == HttpStatus.unauthorized) {
+    if (pending.statusCode == HttpStatus.unauthorized
+        || pending.statusCode == HttpStatus.forbidden) {
       // 登录态失效，停止后台提醒，等下次打开应用重新同步。
+      final prefs = await SharedPreferences.getInstance();
       await prefs.remove(PushBackground.cookieKey);
-      return;
+      return 0;
     }
     if (pending.statusCode != HttpStatus.ok) {
-      return;
+      return 0;
+    }
+    final contentType = pending.headers[HttpHeaders.contentTypeHeader] ?? '';
+    if (!contentType.contains('application/json')) {
+      // 未登录时接口会重定向到登录页，避免把 HTML 当 JSON 解析。
+      return 0;
     }
 
     final data = jsonDecode(utf8.decode(pending.bodyBytes));
     final items = data is Map ? data['items'] : null;
     if (items is! List || items.isEmpty) {
-      return;
+      return 0;
     }
 
     await AppNotifications.initBackground();
     final acked = <String>[];
+    var shown = 0;
     for (final raw in items) {
       if (raw is! Map) {
         continue;
@@ -127,20 +163,25 @@ Future<void> _pullAndNotify() async {
       if (title.isEmpty) {
         continue;
       }
-      await AppNotifications.handle({
+      final displayed = await AppNotifications.handle({
         'title': title,
         'body': (item['body'] ?? '').toString(),
         'url': (item['url'] ?? '').toString(),
         'type': (item['type'] ?? 'message').toString(),
         'tag': id.isEmpty ? null : id,
       });
+      if (!displayed) {
+        // 用户关掉了通知：不展示也不回执，等重新开启后再提醒。
+        return 0;
+      }
+      shown++;
       if (id.isNotEmpty) {
         acked.add(id);
       }
     }
 
     if (acked.isEmpty) {
-      return;
+      return shown;
     }
     await client
         .post(
@@ -152,6 +193,7 @@ Future<void> _pullAndNotify() async {
           body: jsonEncode({'ids': acked}),
         )
         .timeout(const Duration(seconds: 15));
+    return shown;
   } finally {
     client.close();
   }

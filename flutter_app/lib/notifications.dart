@@ -1,8 +1,26 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'notification_settings.dart';
+/// 通知偏好：由「我的 → 通知设置」页面写入，系统通知展示时读取。
+class NotificationPrefs {
+  NotificationPrefs._();
+
+  static const String enabledKey = 'notify_enabled';
+  static const String soundKey = 'notify_sound';
+  static const String vibrateKey = 'notify_vibrate';
+
+  static Future<bool> enabled() async =>
+      (await SharedPreferences.getInstance()).getBool(enabledKey) ?? true;
+
+  static Future<bool> sound() async =>
+      (await SharedPreferences.getInstance()).getBool(soundKey) ?? true;
+
+  static Future<bool> vibrate() async =>
+      (await SharedPreferences.getInstance()).getBool(vibrateKey) ?? true;
+}
 
 /// 客户端系统通知入口：网页通过 `window.jsSpaceNotify({...})` 调用。
 class AppNotifications {
@@ -14,6 +32,7 @@ class AppNotifications {
   static void Function(String url)? _onOpenUrl;
   static int _seq = 0;
   static String? _launchPayload;
+  static bool _initialized = false;
 
   /// 初始化通知通道与权限，并注册点击回调。
   static Future<void> init({void Function(String url)? onOpenUrl}) async {
@@ -35,6 +54,7 @@ class AppNotifications {
         }
       },
     );
+    _initialized = true;
 
     // 冷启动：应用由通知点击拉起时，取出通知携带的链接。
     try {
@@ -58,10 +78,28 @@ class AppNotifications {
     }
   }
 
+  /// 当前系统是否允许本应用展示通知（仅 Android 可判断）。
+  static Future<bool?> notificationsEnabled() async {
+    if (!Platform.isAndroid) {
+      return null;
+    }
+    try {
+      final impl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      return await impl?.areNotificationsEnabled();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 后台隔离区初始化：只建立通知通道，不请求权限、不注册回调。
   static Future<void> initBackground() async {
+    if (_initialized) {
+      return;
+    }
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(const InitializationSettings(android: android));
+    _initialized = true;
   }
 
   /// 取出冷启动通知携带的链接；读取后清空。
@@ -73,8 +111,8 @@ class AppNotifications {
 
   /// 处理网页传来的通知请求，支持 JSON 字符串或 Map。
   ///
-  /// 字段：title / body / url / type / tag
-  static Future<void> handle(Object? payload) async {
+  /// 字段：title / body / url / type / tag；返回是否真正展示。
+  static Future<bool> handle(Object? payload) async {
     Map<String, dynamic> data;
     if (payload is String) {
       try {
@@ -85,7 +123,7 @@ class AppNotifications {
     } else if (payload is Map) {
       data = Map<String, dynamic>.from(payload);
     } else {
-      return;
+      return false;
     }
 
     final title = (data['title'] ?? '静水空间').toString();
@@ -96,7 +134,7 @@ class AppNotifications {
     final id = tag == null ? (_seq++ & 0x7fffffff) : tag.toString().hashCode & 0x7fffffff;
 
     if (!await NotificationPrefs.enabled()) {
-      return;
+      return false;
     }
     final sound = await NotificationPrefs.sound();
     final vibrate = await NotificationPrefs.vibrate();
@@ -123,6 +161,7 @@ class AppNotifications {
       details,
       payload: url.isEmpty ? null : url,
     );
+    return true;
   }
 
   static String _channelName(String type) {

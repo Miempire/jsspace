@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -88,11 +89,11 @@ const String _notifyBridgeScript = r'''
     try {
       var payload = (typeof options === 'string') ? options : JSON.stringify(options || {});
       if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
-        window.flutter_inappwebview.callHandler('jsSpaceNotify', payload);
-        return true;
+        // 返回 Promise<bool>：网页据此决定是否回执，避免通知未展示却被消费。
+        return window.flutter_inappwebview.callHandler('jsSpaceNotify', payload);
       }
     } catch (e) {}
-    return false;
+    return Promise.resolve(false);
   };
   try {
     function BridgeNotification(title, options) {
@@ -151,6 +152,23 @@ const String _musicBridgeScript = r'''
   document.addEventListener('play', function (event) {
     var audio = event.target;
     if (!audio || audio.tagName !== 'AUDIO') return;
+    handoff(audio);
+  }, true);
+
+  // WebView 无法解码某些格式时不会触发 play，点击音频控件同样交给原生。
+  document.addEventListener('click', function (event) {
+    var el = event.target;
+    if (!el || !el.closest) return;
+    var audio = el.closest('audio');
+    if (audio) handoff(audio);
+  }, true);
+
+  var lastAt = 0;
+  function handoff(audio) {
+    if (!audio || audio.tagName !== 'AUDIO') return;
+    var now = Date.now();
+    if (now - lastAt < 700) return;
+    lastAt = now;
     var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
     var index = nodes.indexOf(audio);
     var list = scan();
@@ -160,7 +178,7 @@ const String _musicBridgeScript = r'''
     window.__jsspaceNativeAudio = audio;
     try { audio.pause(); } catch (e) {}
     post({ list: list, index: index });
-  }, true);
+  }
 })();
 ''';
 
@@ -183,7 +201,7 @@ class WebShell extends StatefulWidget {
   State<WebShell> createState() => _WebShellState();
 }
 
-class _WebShellState extends State<WebShell> {
+class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   InAppWebViewController? _controller;
   double _progress = 0;
   bool _loading = true;
@@ -193,6 +211,8 @@ class _WebShellState extends State<WebShell> {
   String _userAvatar = '';
   String _userProfileUrl = '';
   String? _pendingLaunchUrl;
+  Timer? _pushTimer;
+  bool _pushChecking = false;
 
   late final Uri _base = Uri.parse(kServerUrl);
 
@@ -233,6 +253,7 @@ class _WebShellState extends State<WebShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     AppNotifications.init(onOpenUrl: (url) {
       final target = _base.resolve(url).toString();
       if (_controller == null) {
@@ -241,6 +262,44 @@ class _WebShellState extends State<WebShell> {
       }
       _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
     });
+    _startPushPolling();
+  }
+
+  /// 前台轮询推送：后台周期任务不可控，应用打开时保证 45 秒内送达。
+  void _startPushPolling() {
+    _pushTimer?.cancel();
+    _pushTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      _checkPushNow();
+    });
+    _checkPushNow();
+  }
+
+  Future<int> _checkPushNow() async {
+    if (!Platform.isAndroid || _pushChecking) {
+      return 0;
+    }
+    _pushChecking = true;
+    try {
+      return await PushBackground.pullNow();
+    } catch (_) {
+      return 0;
+    } finally {
+      _pushChecking = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPushNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
@@ -300,7 +359,7 @@ class _WebShellState extends State<WebShell> {
   void _openNotificationSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const NotificationSettingsPage(),
+        builder: (_) => NotificationSettingsPage(onCheckNow: _checkPushNow),
       ),
     );
   }
@@ -370,10 +429,8 @@ class _WebShellState extends State<WebShell> {
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceNotify',
                     callback: (args) async {
-                      if (args.isNotEmpty) {
-                        await AppNotifications.handle(args.first);
-                      }
-                      return null;
+                      if (args.isEmpty) return false;
+                      return AppNotifications.handle(args.first);
                     },
                   );
                   controller.addJavaScriptHandler(
@@ -381,7 +438,13 @@ class _WebShellState extends State<WebShell> {
                     callback: (args) async {
                       if (args.isEmpty) return null;
                       final handler = musicHandler;
-                      if (handler == null) return null;
+                      if (handler == null) {
+                        // 原生播放器不可用时恢复网页内播放，避免暂停后无声。
+                        await controller.evaluateJavascript(
+                          source: _resumeWebAudioScript,
+                        );
+                        return null;
+                      }
                       try {
                         await handler.openPlaylist(args.first.toString());
                       } catch (_) {
@@ -441,6 +504,7 @@ class _WebShellState extends State<WebShell> {
                   await controller.evaluateJavascript(source: _userProbeScript);
                   // 同步登录 Cookie，让 Android 后台任务可以拉取推送。
                   await PushBackground.syncAuthCookie();
+                  _checkPushNow();
                   _syncTabFromUrl(url);
                 },
                 onReceivedError: (controller, request, error) {

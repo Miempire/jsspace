@@ -1,27 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 通知偏好：由「我的 → 通知设置」页面写入，系统通知展示时读取。
-class NotificationPrefs {
-  NotificationPrefs._();
+import 'notifications.dart';
 
-  static const String enabledKey = 'notify_enabled';
-  static const String soundKey = 'notify_sound';
-  static const String vibrateKey = 'notify_vibrate';
-
-  static Future<bool> enabled() async =>
-      (await SharedPreferences.getInstance()).getBool(enabledKey) ?? true;
-
-  static Future<bool> sound() async =>
-      (await SharedPreferences.getInstance()).getBool(soundKey) ?? true;
-
-  static Future<bool> vibrate() async =>
-      (await SharedPreferences.getInstance()).getBool(vibrateKey) ?? true;
-}
-
-/// 通知设置页：控制是否接收通知，以及提示音与震动。
+/// 通知设置页：控制是否接收通知，以及提示音与震动；可立即拉取推送。
 class NotificationSettingsPage extends StatefulWidget {
-  const NotificationSettingsPage({super.key});
+  const NotificationSettingsPage({super.key, this.onCheckNow});
+
+  /// 立即从服务器拉取推送，返回本次新提醒的数量。
+  final Future<int> Function()? onCheckNow;
 
   @override
   State<NotificationSettingsPage> createState() =>
@@ -30,9 +17,11 @@ class NotificationSettingsPage extends StatefulWidget {
 
 class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   bool _loading = true;
+  bool _checking = false;
   bool _enabled = true;
   bool _sound = true;
   bool _vibrate = true;
+  bool? _permission;
 
   @override
   void initState() {
@@ -42,11 +31,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    final permission = await AppNotifications.notificationsEnabled();
     if (!mounted) return;
     setState(() {
       _enabled = prefs.getBool(NotificationPrefs.enabledKey) ?? true;
       _sound = prefs.getBool(NotificationPrefs.soundKey) ?? true;
       _vibrate = prefs.getBool(NotificationPrefs.vibrateKey) ?? true;
+      _permission = permission;
       _loading = false;
     });
   }
@@ -66,6 +57,27 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     });
   }
 
+  Future<void> _checkNow() async {
+    final check = widget.onCheckNow;
+    if (check == null || _checking) {
+      return;
+    }
+    setState(() => _checking = true);
+    try {
+      final count = await check();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(count > 0
+            ? '已收到 $count 条新推送'
+            : '暂无新推送，请确认已登录且推送处于启用状态'),
+      ));
+    } finally {
+      if (mounted) {
+        setState(() => _checking = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -74,6 +86,29 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
+          if (_permission == false) ...[
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: theme.colorScheme.errorContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ListTile(
+                leading: Icon(Icons.warning_amber_rounded,
+                    color: theme.colorScheme.onErrorContainer),
+                title: Text(
+                  '系统通知权限未开启',
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+                subtitle: Text(
+                  '当前系统不允许「静水空间」发送通知，请在系统设置中开启后重试。',
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Card(
             elevation: 0,
             margin: EdgeInsets.zero,
@@ -111,6 +146,22 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                       : (value) =>
                           _update(NotificationPrefs.vibrateKey, value),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.sync),
+                  title: const Text('立即检查推送'),
+                  subtitle: const Text('从服务器拉取最新推送并在本机提醒'),
+                  trailing: _checking
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
+                  onTap: widget.onCheckNow == null || _checking
+                      ? null
+                      : _checkNow,
+                ),
               ],
             ),
           ),
@@ -118,8 +169,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
-              '通知内容来自站点推送中心，后台按系统调度定期检查。'
-              '系统级通知权限与免打扰设置由 Android 系统控制。',
+              '应用在前台时每 45 秒自动检查一次；退到后台后由系统按周期调度，'
+              '部分手机在省电模式下可能延迟或暂停。通知内容来自站点推送中心。',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.6,

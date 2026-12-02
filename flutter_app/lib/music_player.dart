@@ -80,10 +80,10 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           .toList();
       index = (data['index'] as num?)?.toInt() ?? 0;
     } catch (_) {
-      return;
+      throw StateError('音乐播放参数解析失败');
     }
     if (tracks.isEmpty) {
-      return;
+      throw StateError('播放列表为空');
     }
 
     final safeIndex = index < 0 || index >= tracks.length ? 0 : index;
