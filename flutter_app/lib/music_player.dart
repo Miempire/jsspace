@@ -97,7 +97,7 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
     _tracks = tracks;
     _signature = signature;
-    await queue.addAll(tracks.map(_mediaItem));
+    queue.add(tracks.map(_mediaItem).toList());
     await _player.setAudioSource(
       ConcatenatingAudioSource(
         useLazyPreparation: true,
@@ -156,11 +156,11 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _broadcast() {
     final processing = switch (_player.processingState) {
-      ProcessingState.idle => MediaProcessingState.idle,
-      ProcessingState.loading => MediaProcessingState.loading,
-      ProcessingState.buffering => MediaProcessingState.buffering,
-      ProcessingState.ready => MediaProcessingState.ready,
-      ProcessingState.completed => MediaProcessingState.completed,
+      ProcessingState.idle => AudioProcessingState.idle,
+      ProcessingState.loading => AudioProcessingState.loading,
+      ProcessingState.buffering => AudioProcessingState.buffering,
+      ProcessingState.ready => AudioProcessingState.ready,
+      ProcessingState.completed => AudioProcessingState.completed,
     };
     final playing = _player.playing;
     _state = _state.copyWith(
