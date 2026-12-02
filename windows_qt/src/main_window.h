@@ -40,7 +40,7 @@ private:
     void injectNotificationBridge();
     void refreshShell();
     void applyShell(const QJsonObject &data);
-    void rebuildCapsules(const QJsonArray &items);
+    void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
     void openUserPage();
     QIcon makeAppIcon();
     void applyDarkTitleBar();
@@ -67,6 +67,9 @@ private:
     QPushButton *m_avatarButton = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
     QList<QPushButton *> m_capsules;
+    QPushButton *m_moreToggle = nullptr;
+    QWidget *m_moreBox = nullptr;
+    bool m_moreOpen = false;
     QString m_userUrl;
     QUrl m_homeUrl;
     QRect m_windowedGeometry;

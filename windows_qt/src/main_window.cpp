@@ -73,11 +73,27 @@ const char *kProbeScript = R"JS(
 (function () {
   function abs(h) { try { return new URL(h, location.href).href; } catch (e) { return h || ''; } }
   var nav = [];
-  document.querySelectorAll('nav.mainnav a').forEach(function (a) {
+  var more = [];
+  var seen = {};
+  function collect(list, a) {
     var t = (a.textContent || '').trim();
-    if (!t) return;
-    nav.push({ t: t, h: abs(a.getAttribute('href')), a: a.classList.contains('active') });
+    var h = abs(a.getAttribute('href'));
+    if (!t || !h || seen[h]) return;
+    seen[h] = 1;
+    list.push({ t: t, h: h, a: a.classList.contains('active') });
+  }
+  document.querySelectorAll('nav.mainnav a').forEach(function (a) {
+    var h = abs(a.getAttribute('href')) || '';
+    // 自建页面统一收进「更多页面」抽屉。
+    if (h.indexOf('/Custom') >= 0 || h.indexOf('slug=') >= 0) {
+      collect(more, a);
+    } else {
+      collect(nav, a);
+    }
   });
+  // 站点把超出宽度的入口折叠进「更多」，自建页面通常在这里。
+  document.querySelectorAll('.nav-more-menu a, .nav-more a, .nav-drawer a')
+    .forEach(function (a) { collect(more, a); });
   var mark = document.querySelector('.topbar .brand-mark');
   var brand = document.querySelector('.topbar .brand');
   var site = '';
@@ -89,6 +105,7 @@ const char *kProbeScript = R"JS(
   var login = document.querySelector('.topbar-actions a[href*="/Login"]');
   return JSON.stringify({
     nav: nav,
+    more: more,
     mark: mark ? (mark.textContent || '').trim() : '静',
     site: site || document.title || '静水空间',
     avatar: avatar ? (avatar.textContent || '').trim() : '',
@@ -389,6 +406,11 @@ void MainWindow::buildShell()
         "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:700}"
         "#capsule:checked:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
         "stop:0 #2dd4bf,stop:1 #38bdf8)}"
+        "#moreToggle{text-align:left;padding:8px 12px;border:none;background:transparent;"
+        "color:#7f8ea6;font-size:11px;border-radius:12px}"
+        "#moreToggle:hover{background:rgba(148,163,184,.10);color:#cbd5e1}"
+        "#moreToggle:checked{color:#93c5fd}"
+        "#moreBox{background:transparent}"
         "#foot{color:#475569;font-size:10px;padding-top:10px}"
         "#topProgress{background:transparent;border:none}"
         "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
@@ -494,10 +516,11 @@ void MainWindow::applyShell(const QJsonObject &data)
     }
 
     m_userUrl = data.value(QStringLiteral("user")).toString();
-    rebuildCapsules(data.value(QStringLiteral("nav")).toArray());
+    rebuildCapsules(data.value(QStringLiteral("nav")).toArray(),
+                    data.value(QStringLiteral("more")).toArray());
 }
 
-void MainWindow::rebuildCapsules(const QJsonArray &items)
+void MainWindow::rebuildCapsules(const QJsonArray &items, const QJsonArray &more)
 {
     if (!m_navLayout) {
         return;
@@ -508,7 +531,40 @@ void MainWindow::rebuildCapsules(const QJsonArray &items)
     }
     m_capsules.clear();
 
-    int index = 0;
+    if (m_moreToggle) {
+        m_navLayout->removeWidget(m_moreToggle);
+        m_moreToggle->deleteLater();
+        m_moreToggle = nullptr;
+    }
+    if (m_moreBox) {
+        m_navLayout->removeWidget(m_moreBox);
+        m_moreBox->deleteLater();
+        m_moreBox = nullptr;
+    }
+
+    QWidget *host = m_navLayout->parentWidget();
+
+    auto addCapsule = [this, host](QLayout *layout, const QString &text,
+                                   const QString &href, bool active) {
+        // 文本过长时省略，完整名称放在悬停提示中，避免侧栏横向溢出。
+        QString shown = text;
+        if (shown.size() > 9) {
+            shown = shown.left(8) + QStringLiteral("…");
+        }
+        auto *button = new QPushButton(navGlyph(text) + QStringLiteral("  ") + shown, host);
+        button->setToolTip(text);
+        button->setObjectName(QStringLiteral("capsule"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setProperty("href", href);
+        button->setChecked(active);
+        connect(button, &QPushButton::clicked, this, [this, button]() {
+            navigateTo(QUrl(button->property("href").toString()));
+        });
+        layout->addWidget(button);
+        m_capsules.append(button);
+    };
+
     for (const QJsonValue &value : items) {
         const QJsonObject item = value.toObject();
         const QString text = item.value(QStringLiteral("t")).toString().trimmed();
@@ -516,26 +572,56 @@ void MainWindow::rebuildCapsules(const QJsonArray &items)
         if (text.isEmpty() || href.isEmpty()) {
             continue;
         }
-
-        // 文本过长时省略，完整名称放在悬停提示中，避免侧栏横向溢出。
-        QString shown = text;
-        if (shown.size() > 9) {
-            shown = shown.left(8) + QStringLiteral("…");
-        }
-        auto *button = new QPushButton(navGlyph(text) + QStringLiteral("  ") + shown,
-                                       m_navLayout->parentWidget());
-        button->setToolTip(text);
-        button->setObjectName(QStringLiteral("capsule"));
-        button->setCheckable(true);
-        button->setCursor(Qt::PointingHandCursor);
-        button->setProperty("href", href);
-        button->setChecked(item.value(QStringLiteral("a")).toBool());
-        connect(button, &QPushButton::clicked, this, [this, button]() {
-            navigateTo(QUrl(button->property("href").toString()));
-        });
-        m_navLayout->insertWidget(index++, button);
-        m_capsules.append(button);
+        addCapsule(m_navLayout, text, href, item.value(QStringLiteral("a")).toBool());
     }
+
+    // 站点折叠菜单里的自建页面收进可展开的「更多页面」抽屉。
+    if (!more.isEmpty()) {
+        QSettings settings;
+        m_moreOpen = settings.value(QStringLiteral("sidebar/moreOpen"), false).toBool();
+
+        m_moreToggle = new QPushButton(host);
+        m_moreToggle->setObjectName(QStringLiteral("moreToggle"));
+        m_moreToggle->setCursor(Qt::PointingHandCursor);
+        m_moreToggle->setCheckable(true);
+        m_moreToggle->setChecked(m_moreOpen);
+        const QString suffix = QStringLiteral(" (%1)").arg(more.size());
+        m_moreToggle->setText((m_moreOpen ? QStringLiteral("▾") : QStringLiteral("▸"))
+                              + QStringLiteral("  更多页面") + suffix);
+        connect(m_moreToggle, &QPushButton::clicked, this, [this, suffix]() {
+            m_moreOpen = !m_moreOpen;
+            if (m_moreBox) {
+                m_moreBox->setVisible(m_moreOpen);
+            }
+            if (m_moreToggle) {
+                m_moreToggle->setText(
+                    (m_moreOpen ? QStringLiteral("▾") : QStringLiteral("▸"))
+                    + QStringLiteral("  更多页面") + suffix);
+                m_moreToggle->setChecked(m_moreOpen);
+            }
+            QSettings settings;
+            settings.setValue(QStringLiteral("sidebar/moreOpen"), m_moreOpen);
+        });
+        m_navLayout->addWidget(m_moreToggle);
+
+        m_moreBox = new QWidget(host);
+        m_moreBox->setObjectName(QStringLiteral("moreBox"));
+        auto *boxLayout = new QVBoxLayout(m_moreBox);
+        boxLayout->setContentsMargins(10, 0, 0, 0);
+        boxLayout->setSpacing(4);
+        for (const QJsonValue &value : more) {
+            const QJsonObject item = value.toObject();
+            const QString text = item.value(QStringLiteral("t")).toString().trimmed();
+            const QString href = item.value(QStringLiteral("h")).toString();
+            if (text.isEmpty() || href.isEmpty()) {
+                continue;
+            }
+            addCapsule(boxLayout, text, href, item.value(QStringLiteral("a")).toBool());
+        }
+        m_moreBox->setVisible(m_moreOpen);
+        m_navLayout->addWidget(m_moreBox);
+    }
+
     updateTabHighlight(m_view->url());
 }
 
