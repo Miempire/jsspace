@@ -459,6 +459,14 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                         return null;
                       }
                       try {
+                        // 原生播放器不会带 WebView 的 Cookie，媒体接口需要登录态。
+                        final cookies = await CookieManager.instance()
+                            .getCookies(url: WebUri(kServerUrl));
+                        handler.setCookieHeader(
+                          cookies
+                              .map((c) => '${c.name}=${c.value}')
+                              .join('; '),
+                        );
                         await handler.openPlaylist(args.first.toString());
                       } catch (_) {
                         // 原生播放失败时恢复网页内播放，保证音频仍可收听。

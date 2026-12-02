@@ -59,9 +59,15 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final AudioPlayer _player = AudioPlayer();
   List<MusicTrack> _tracks = const <MusicTrack>[];
   String _signature = '';
+  String _cookieHeader = '';
   int _index = -1;
   PlaybackState _state = PlaybackState();
   MediaItem? _currentItem;
+
+  /// 由 WebView 侧提供，媒体接口需要登录 Cookie 才能访问。
+  void setCookieHeader(String value) {
+    _cookieHeader = value;
+  }
 
   /// 网页里点击播放时调用，payload 为 {list:[{url,title,artist}], index}。
   ///
@@ -118,8 +124,15 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _currentItem = _mediaItem(track);
     mediaItem.add(_currentItem);
     try {
+      // 媒体接口需要登录态，原生播放器不会自动携带 WebView 的 Cookie。
+      final headers = <String, String>{};
+      if (_cookieHeader.isNotEmpty) {
+        headers['Cookie'] = _cookieHeader;
+      }
       await _player
-          .setAudioSource(AudioSource.uri(Uri.parse(track.url)))
+          .setAudioSource(
+            AudioSource.uri(Uri.parse(track.url), headers: headers),
+          )
           .timeout(const Duration(seconds: 20));
     } on TimeoutException {
       await _player.stop();
