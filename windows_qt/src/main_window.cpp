@@ -369,7 +369,6 @@ void MainWindow::buildShell()
     m_navLayout->setContentsMargins(0, 4, 0, 0);
     m_navLayout->setSpacing(4);
     m_navLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
-    m_navLayout->addStretch(1);
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
 
@@ -542,6 +541,15 @@ void MainWindow::rebuildCapsules(const QJsonArray &items, const QJsonArray &more
         m_moreBox = nullptr;
     }
 
+    // 移除上一轮的末尾弹簧，保证导航始终从顶部开始排列。
+    for (int i = m_navLayout->count() - 1; i >= 0; --i) {
+        QLayoutItem *item = m_navLayout->itemAt(i);
+        if (item && item->spacerItem()) {
+            m_navLayout->takeAt(i);
+            delete item;
+        }
+    }
+
     QWidget *host = m_navLayout->parentWidget();
 
     auto addCapsule = [this, host](QLayout *layout, const QString &text,
@@ -621,6 +629,9 @@ void MainWindow::rebuildCapsules(const QJsonArray &items, const QJsonArray &more
         m_moreBox->setVisible(m_moreOpen);
         m_navLayout->addWidget(m_moreBox);
     }
+
+    // 末尾弹簧把导航内容压向顶部，下方留白。
+    m_navLayout->addStretch(1);
 
     updateTabHighlight(m_view->url());
 }
