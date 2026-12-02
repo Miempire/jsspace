@@ -50,6 +50,16 @@ jobs:
           cp platform/android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp platform/android/strings.xml android/app/src/main/res/values/strings.xml
 
+          # audio_service 要求 Activity 继承 AudioServiceActivity
+          mkdir -p android/app/src/main/kotlin/xyz/jsspace/jsspace_client
+          printf '%s\n' \
+            'package xyz.jsspace.jsspace_client' \
+            '' \
+            'import com.ryanheise.audioservice.AudioServiceActivity' \
+            '' \
+            'class MainActivity : AudioServiceActivity()' \
+            > android/app/src/main/kotlin/xyz/jsspace/jsspace_client/MainActivity.kt
+
           # flutter_local_notifications 需要启用 core library desugaring
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
           # workmanager 要求 minSdk 23

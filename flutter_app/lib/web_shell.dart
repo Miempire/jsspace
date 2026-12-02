@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
+import 'music_player.dart';
 import 'notifications.dart';
 import 'push_background.dart';
 
@@ -106,6 +108,52 @@ const String _notifyBridgeScript = r'''
 })();
 ''';
 
+/// Android 上把网页音频交给原生播放器：拦截播放事件，收集曲目后转交，
+/// 并暂停网页里的音频避免与原生播放器重叠。
+const String _musicBridgeScript = r'''
+(function () {
+  if (window.__jsspaceNativeMusic) return;
+  window.__jsspaceNativeMusic = true;
+
+  function post(payload) {
+    try {
+      if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+        window.flutter_inappwebview.callHandler('jsSpaceMusic', JSON.stringify(payload));
+      }
+    } catch (e) {}
+  }
+
+  function scan() {
+    var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
+    return nodes.map(function (audio, index) {
+      var row = audio.closest('.music-row') || audio.closest('.audio-embed');
+      var info = row ? (row.querySelector('.music-info') || row) : null;
+      var titleNode = info ? info.querySelector('h4') : null;
+      var artistNode = info ? info.querySelector('.meta span') : null;
+      var title = titleNode ? (titleNode.textContent || '').trim() : '';
+      var artist = artistNode ? (artistNode.textContent || '').trim() : '';
+      return {
+        url: audio.currentSrc || audio.src || '',
+        title: title || ('音频 ' + (index + 1)),
+        artist: artist
+      };
+    });
+  }
+
+  document.addEventListener('play', function (event) {
+    var audio = event.target;
+    if (!audio || audio.tagName !== 'AUDIO') return;
+    var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
+    var index = nodes.indexOf(audio);
+    var list = scan();
+    if (list.length === 0) return;
+    if (index < 0) index = 0;
+    try { audio.pause(); } catch (e) {}
+    post({ list: list, index: index });
+  }, true);
+})();
+''';
+
 class WebShell extends StatefulWidget {
   const WebShell({super.key});
 
@@ -141,7 +189,7 @@ class _WebShellState extends State<WebShell> {
     supportMultipleWindows: false,
   );
 
-  static final List<UserScript> _userScripts = <UserScript>[
+  late final List<UserScript> _userScripts = <UserScript>[
     UserScript(
       source: _notifyBridgeScript,
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -152,6 +200,12 @@ class _WebShellState extends State<WebShell> {
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
       forMainFrameOnly: false,
     ),
+    if (Platform.isAndroid)
+      UserScript(
+        source: _musicBridgeScript,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: false,
+      ),
   ];
 
   @override
@@ -289,6 +343,18 @@ class _WebShellState extends State<WebShell> {
                       if (args.isNotEmpty) {
                         await AppNotifications.handle(args.first);
                       }
+                      return null;
+                    },
+                  );
+                  controller.addJavaScriptHandler(
+                    handlerName: 'jsSpaceMusic',
+                    callback: (args) async {
+                      if (args.isEmpty) return null;
+                      final handler = musicHandler;
+                      if (handler == null) return null;
+                      try {
+                        await handler.openPlaylist(args.first.toString());
+                      } catch (_) {}
                       return null;
                     },
                   );

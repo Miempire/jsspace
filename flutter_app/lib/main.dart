@@ -1,5 +1,9 @@
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
+import 'music_player.dart';
 import 'push_background.dart';
 import 'web_shell.dart';
 
@@ -7,9 +11,26 @@ import 'web_shell.dart';
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  PushBackground.init();
+  await PushBackground.init();
+  // Android 上把网页音乐交给原生播放器，通知栏可控制播放。
+  if (Platform.isAndroid) {
+    try {
+      musicHandler = await AudioService.init<JsMusicHandler>(
+        builder: JsMusicHandler.new,
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'xyz.jsspace.music',
+          androidNotificationChannelName: '音乐播放',
+          androidNotificationChannelDescription: '在通知栏切换曲目与调整播放状态',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+        ),
+      );
+    } catch (_) {
+      // 初始化失败时回退为网页内播放。
+    }
+  }
   runApp(const JsSpaceApp());
 }
 

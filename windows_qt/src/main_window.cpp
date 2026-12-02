@@ -24,6 +24,8 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
+#include <QSignalBlocker>
+#include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
@@ -113,6 +115,139 @@ const char *kProbeScript = R"JS(
   });
 })();
 )JS";
+
+/// 接管页面内的音频播放：维护曲目列表，并把状态暴露给原生播放条。
+const char *kMusicBridgeScript = R"JS(
+(function () {
+  if (window.__jsspaceMusic && window.__jsspaceMusic.state) return;
+
+  var items = [];
+  var current = -1;
+  var api = {};
+
+  function text(el) { return el ? (el.textContent || '').trim() : ''; }
+
+  function scan() {
+    var nodes = [].slice.call(document.querySelectorAll('audio'));
+    items = nodes.map(function (a, i) {
+      var row = a.closest('.music-row') || a.closest('.audio-embed');
+      var info = row ? (row.querySelector('.music-info') || row) : null;
+      var title = info ? text(info.querySelector('h4')) : '';
+      var meta = info ? info.querySelector('.meta span') : null;
+      return {
+        el: a,
+        title: title || ('音频 ' + (i + 1)),
+        artist: text(meta),
+        src: a.currentSrc || a.src || ''
+      };
+    });
+    if (current >= items.length) current = -1;
+  }
+
+  function indexOf(el) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el === el) return i;
+    }
+    return -1;
+  }
+
+  function active() {
+    if (current >= 0 && items[current]) return items[current].el;
+    for (var i = 0; i < items.length; i++) {
+      if (!items[i].el.paused) { current = i; return items[i].el; }
+    }
+    return null;
+  }
+
+  // 用户点击任一曲目播放时切换当前曲目，并暂停其他音频避免重叠。
+  document.addEventListener('play', function (event) {
+    var el = event.target;
+    if (!el || el.tagName !== 'AUDIO') return;
+    var idx = indexOf(el);
+    if (idx < 0) { scan(); idx = indexOf(el); }
+    if (idx < 0) return;
+    current = idx;
+    items.forEach(function (item, i) {
+      if (i !== idx && !item.el.paused) {
+        try { item.el.pause(); } catch (e) {}
+      }
+    });
+  }, true);
+
+  api.state = function () {
+    if (!items.length) scan();
+    var el = active();
+    if (!el) return JSON.stringify({ active: false, count: items.length });
+    var item = items[current];
+    return JSON.stringify({
+      active: true,
+      count: items.length,
+      index: current,
+      title: item.title,
+      artist: item.artist,
+      playing: !el.paused && !el.ended,
+      currentTime: el.currentTime || 0,
+      duration: isFinite(el.duration) ? el.duration : 0,
+      volume: typeof el.volume === 'number' ? el.volume : 1
+    });
+  };
+
+  api.toggle = function () {
+    var el = active();
+    if (!el) return;
+    if (el.paused) { el.play(); } else { el.pause(); }
+  };
+
+  api.next = function (delta) {
+    if (!items.length) scan();
+    if (!items.length) return;
+    var step = delta || 1;
+    var next = current + (step > 0 ? 1 : -1);
+    if (current < 0) next = 0;
+    if (next < 0) next = items.length - 1;
+    if (next >= items.length) next = 0;
+    items.forEach(function (item, i) {
+      if (i !== next && !item.el.paused) {
+        try { item.el.pause(); } catch (e) {}
+      }
+    });
+    current = next;
+    var el = items[current].el;
+    try { el.currentTime = 0; el.play(); } catch (e) {}
+  };
+
+  api.seek = function (seconds) {
+    var el = active();
+    if (!el) return;
+    try { el.currentTime = Math.max(0, Number(seconds) || 0); } catch (e) {}
+  };
+
+  api.setVolume = function (value) {
+    var el = active();
+    if (!el) return;
+    try { el.volume = Math.max(0, Math.min(1, Number(value))); } catch (e) {}
+  };
+
+  api.stop = function () {
+    var el = active();
+    if (el) { try { el.pause(); } catch (e) {} }
+  };
+
+  api.scan = scan;
+  window.__jsspaceMusic = api;
+})();
+)JS";
+
+QString formatTime(double seconds)
+{
+    if (!qIsFinite(seconds) || seconds <= 0) {
+        return QStringLiteral("0:00");
+    }
+    const int total = static_cast<int>(seconds);
+    return QStringLiteral("%1:%2")
+        .arg(total / 60)
+        .arg(total % 60, 2, 10, QLatin1Char('0'));
+}
 
 /// 为站点导航匹配一个轻量图形符号。
 QString navGlyph(const QString &text)
@@ -232,6 +367,11 @@ void MainWindow::buildWebView()
     connect(m_view, &QWebEngineView::loadStarted, this, [this]() {
         m_progress->setValue(0);
         m_progress->show();
+        // 换页后网页音频会随页面销毁，同时收起原生播放条。
+        m_musicDismissed = false;
+        if (m_musicBar) {
+            m_musicBar->hide();
+        }
     });
 
     connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
@@ -240,6 +380,7 @@ void MainWindow::buildWebView()
             m_showingError = false;
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
+            injectMusicBridge();
             refreshShell();
         } else if (!m_showingError) {
             m_showingError = true;
@@ -282,6 +423,131 @@ void MainWindow::buildBottomBar()
         }
     });
     addAction(m_reloadAction);
+}
+
+void MainWindow::buildMusicBar(QWidget *parent, QVBoxLayout *outer)
+{
+    m_musicBar = new QWidget(parent);
+    m_musicBar->setObjectName(QStringLiteral("musicBar"));
+    m_musicBar->setFixedHeight(66);
+    m_musicBar->hide();
+
+    auto *row = new QHBoxLayout(m_musicBar);
+    row->setContentsMargins(18, 8, 18, 8);
+    row->setSpacing(10);
+
+    auto *mark = new QLabel(QStringLiteral("♪"), m_musicBar);
+    mark->setObjectName(QStringLiteral("musicMark"));
+    mark->setFixedSize(34, 34);
+    mark->setAlignment(Qt::AlignCenter);
+    row->addWidget(mark);
+
+    auto *infoBox = new QWidget(m_musicBar);
+    infoBox->setFixedWidth(188);
+    auto *info = new QVBoxLayout(infoBox);
+    info->setContentsMargins(0, 0, 0, 0);
+    info->setSpacing(1);
+    m_musicTitle = new QLabel(QStringLiteral("未在播放"), infoBox);
+    m_musicTitle->setObjectName(QStringLiteral("musicTitle"));
+    m_musicArtist = new QLabel(QString(), infoBox);
+    m_musicArtist->setObjectName(QStringLiteral("musicArtist"));
+    info->addWidget(m_musicTitle);
+    info->addWidget(m_musicArtist);
+    row->addWidget(infoBox);
+
+    auto *prev = new QPushButton(QStringLiteral("⏮"), m_musicBar);
+    prev->setObjectName(QStringLiteral("musicGhost"));
+    prev->setFixedSize(30, 30);
+    prev->setCursor(Qt::PointingHandCursor);
+    prev->setToolTip(QStringLiteral("上一首"));
+
+    m_musicPlay = new QPushButton(QStringLiteral("▶"), m_musicBar);
+    m_musicPlay->setObjectName(QStringLiteral("musicPlay"));
+    m_musicPlay->setFixedSize(36, 36);
+    m_musicPlay->setCursor(Qt::PointingHandCursor);
+    m_musicPlay->setToolTip(QStringLiteral("播放 / 暂停"));
+
+    auto *next = new QPushButton(QStringLiteral("⏭"), m_musicBar);
+    next->setObjectName(QStringLiteral("musicGhost"));
+    next->setFixedSize(30, 30);
+    next->setCursor(Qt::PointingHandCursor);
+    next->setToolTip(QStringLiteral("下一首"));
+
+    row->addWidget(prev);
+    row->addWidget(m_musicPlay);
+    row->addWidget(next);
+
+    m_musicSeek = new QSlider(Qt::Horizontal, m_musicBar);
+    m_musicSeek->setObjectName(QStringLiteral("musicSeek"));
+    m_musicSeek->setRange(0, 0);
+    m_musicSeek->setFixedHeight(20);
+    m_musicSeek->setCursor(Qt::PointingHandCursor);
+    row->addWidget(m_musicSeek, 1);
+
+    m_musicTime = new QLabel(QStringLiteral("0:00 / 0:00"), m_musicBar);
+    m_musicTime->setObjectName(QStringLiteral("musicTime"));
+    m_musicTime->setMinimumWidth(88);
+    m_musicTime->setAlignment(Qt::AlignCenter);
+    row->addWidget(m_musicTime);
+
+    auto *volumeLabel = new QLabel(QStringLiteral("音量"), m_musicBar);
+    volumeLabel->setObjectName(QStringLiteral("musicArtist"));
+    row->addWidget(volumeLabel);
+
+    m_musicVolume = new QSlider(Qt::Horizontal, m_musicBar);
+    m_musicVolume->setObjectName(QStringLiteral("musicVolume"));
+    m_musicVolume->setRange(0, 100);
+    m_musicVolume->setValue(100);
+    m_musicVolume->setFixedWidth(84);
+    m_musicVolume->setFixedHeight(20);
+    m_musicVolume->setCursor(Qt::PointingHandCursor);
+    row->addWidget(m_musicVolume);
+
+    auto *close = new QPushButton(QStringLiteral("✕"), m_musicBar);
+    close->setObjectName(QStringLiteral("musicGhost"));
+    close->setFixedSize(26, 26);
+    close->setCursor(Qt::PointingHandCursor);
+    close->setToolTip(QStringLiteral("停止并关闭播放器"));
+    row->addWidget(close);
+
+    connect(prev, &QPushButton::clicked, this, [this]() {
+        runMusic(QStringLiteral("next(-1)"));
+    });
+    connect(next, &QPushButton::clicked, this, [this]() {
+        runMusic(QStringLiteral("next(1)"));
+    });
+    connect(m_musicPlay, &QPushButton::clicked, this, [this]() {
+        runMusic(QStringLiteral("toggle()"));
+    });
+    connect(close, &QPushButton::clicked, this, [this]() {
+        runMusic(QStringLiteral("stop()"));
+        m_musicDismissed = true;
+        if (m_musicBar) {
+            m_musicBar->hide();
+        }
+    });
+    connect(m_musicSeek, &QSlider::sliderPressed, this, [this]() {
+        m_musicSeeking = true;
+    });
+    connect(m_musicSeek, &QSlider::sliderReleased, this, [this]() {
+        m_musicSeeking = false;
+        runMusic(QStringLiteral("seek(%1)").arg(m_musicSeek->value() / 1000.0, 0, 'f', 2));
+    });
+    connect(m_musicSeek, &QSlider::sliderMoved, this, [this](int value) {
+        m_musicTime->setText(formatTime(value / 1000.0) + QStringLiteral(" / ")
+                             + formatTime(m_musicSeek->maximum() / 1000.0));
+    });
+    connect(m_musicVolume, &QSlider::valueChanged, this, [this](int value) {
+        runMusic(QStringLiteral("setVolume(%1)").arg(value / 100.0, 0, 'f', 2));
+    });
+
+    // 播放状态以网页音频为准，定时同步到原生控件。
+    m_musicTimer = new QTimer(this);
+    m_musicTimer->setInterval(700);
+    connect(m_musicTimer, &QTimer::timeout, this, &MainWindow::pollMusicState);
+    m_musicTimer->start();
+
+    outer->addWidget(m_musicBar);
 }
 
 void MainWindow::buildShell()
@@ -380,6 +646,7 @@ void MainWindow::buildShell()
     root->addWidget(m_sidebar);
     root->addWidget(m_view, 1);
     outer->addWidget(body, 1);
+    buildMusicBar(central, outer);
     setCentralWidget(central);
 
     connect(m_avatarButton, &QPushButton::clicked, this, &MainWindow::openUserPage);
@@ -414,6 +681,35 @@ void MainWindow::buildShell()
         "#topProgress{background:transparent;border:none}"
         "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
         "stop:0 #14b8a6,stop:1 #0ea5e9);border-radius:2px}"
+        "#musicBar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
+        "stop:0 #0f1d31,stop:1 #0b1626);border-top:1px solid rgba(148,163,184,.16)}"
+        "#musicMark{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 #2dd4bf,stop:1 #0ea5e9);color:#04211f;border-radius:10px;"
+        "font-size:16px;font-weight:700}"
+        "#musicTitle{color:#e2e8f0;font-size:13px;font-weight:600}"
+        "#musicArtist{color:#64748b;font-size:11px}"
+        "#musicTime{color:#94a3b8;font-size:11px}"
+        "#musicPlay{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 #2dd4bf,stop:1 #0ea5e9);color:#04211f;border:none;border-radius:18px;"
+        "font-size:14px;font-weight:700}"
+        "#musicPlay:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 #5eead4,stop:1 #38bdf8)}"
+        "#musicGhost{background:transparent;border:none;color:#94a3b8;font-size:13px;"
+        "border-radius:15px}"
+        "#musicGhost:hover{background:rgba(148,163,184,.16);color:#e2e8f0}"
+        "#musicSeek::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
+        "border-radius:2px}"
+        "#musicSeek::sub-page:horizontal{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 #14b8a6,stop:1 #38bdf8);border-radius:2px}"
+        "#musicSeek::add-page:horizontal{background:transparent}"
+        "#musicSeek::handle:horizontal{width:12px;height:12px;margin:-4px 0;"
+        "border-radius:6px;background:#2dd4bf}"
+        "#musicVolume::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
+        "border-radius:2px}"
+        "#musicVolume::sub-page:horizontal{background:#2dd4bf;border-radius:2px}"
+        "#musicVolume::add-page:horizontal{background:transparent}"
+        "#musicVolume::handle:horizontal{width:10px;height:10px;margin:-3px 0;"
+        "border-radius:5px;background:#94a3b8}"
         "QScrollBar:vertical{background:transparent;width:6px;margin:2px 0}"
         "QScrollBar::handle:vertical{background:rgba(148,163,184,.28);"
         "border-radius:3px;min-height:32px}"
@@ -736,6 +1032,92 @@ void MainWindow::injectNotificationBridge()
 )");
 
     m_view->page()->runJavaScript(bridge);
+}
+
+void MainWindow::injectMusicBridge()
+{
+    if (!m_view || !m_view->page()) {
+        return;
+    }
+    m_view->page()->runJavaScript(QString::fromUtf8(kMusicBridgeScript));
+}
+
+void MainWindow::runMusic(const QString &call)
+{
+    if (!m_view || !m_view->page()) {
+        return;
+    }
+    m_view->page()->runJavaScript(
+        QStringLiteral("window.__jsspaceMusic && window.__jsspaceMusic.%1;").arg(call));
+}
+
+void MainWindow::pollMusicState()
+{
+    if (!m_view || !m_view->page() || !m_musicBar) {
+        return;
+    }
+    m_view->page()->runJavaScript(
+        QStringLiteral("window.__jsspaceMusic ? window.__jsspaceMusic.state() : ''"),
+        [this](const QVariant &value) {
+            if (!m_musicBar) {
+                return;
+            }
+            const QString json = value.toString();
+            if (json.isEmpty()) {
+                m_musicDismissed = false;
+                m_musicBar->hide();
+                return;
+            }
+            QJsonParseError error{};
+            const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
+            if (error.error != QJsonParseError::NoError || !doc.isObject()) {
+                return;
+            }
+            applyMusicState(doc.object());
+        });
+}
+
+void MainWindow::applyMusicState(const QJsonObject &state)
+{
+    if (!m_musicBar) {
+        return;
+    }
+    if (!state.value(QStringLiteral("active")).toBool()) {
+        m_musicDismissed = false;
+        m_musicBar->hide();
+        return;
+    }
+
+    const bool playing = state.value(QStringLiteral("playing")).toBool();
+    // 用户主动关闭后保持隐藏，直到网页里重新开始播放。
+    if (m_musicDismissed) {
+        if (!playing) {
+            m_musicBar->hide();
+            return;
+        }
+        m_musicDismissed = false;
+    }
+    m_musicBar->show();
+
+    m_musicTitle->setText(state.value(QStringLiteral("title")).toString());
+    m_musicArtist->setText(state.value(QStringLiteral("artist")).toString());
+    m_musicPlay->setText(playing ? QStringLiteral("⏸") : QStringLiteral("▶"));
+
+    const double duration = state.value(QStringLiteral("duration")).toDouble();
+    const double position = state.value(QStringLiteral("currentTime")).toDouble();
+    const int durationMs = static_cast<int>(qBound(0.0, duration, 24.0 * 3600.0) * 1000);
+    m_musicSeek->setRange(0, durationMs);
+    if (!m_musicSeeking) {
+        m_musicSeek->setValue(qBound(0, static_cast<int>(position * 1000), durationMs));
+        m_musicTime->setText(formatTime(position) + QStringLiteral(" / ")
+                             + formatTime(duration));
+    }
+    if (!m_musicVolume->isSliderDown()) {
+        QSignalBlocker blocker(m_musicVolume);
+        m_musicVolume->setValue(
+            qBound(0, static_cast<int>(state.value(QStringLiteral("volume")).toDouble() * 100),
+                   100));
+    }
 }
 
 void MainWindow::navigateTo(const QUrl &url)
