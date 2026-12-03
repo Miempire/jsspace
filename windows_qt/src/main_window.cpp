@@ -6,6 +6,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QDesktopServices>
 #include <QFile>
@@ -47,6 +49,7 @@
 #include <QWebEngineProfile>
 #include <QWebEngineSettings>
 #include <QWebEngineView>
+#include <QWidgetAction>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -374,6 +377,22 @@ QString downloadDirectory()
     QDir().mkpath(dir);
     return dir;
 }
+
+/// 页面离线快照目录。
+QString snapshotDir()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                        + QStringLiteral("/offline_pages");
+    QDir().mkpath(dir);
+    return dir;
+}
+
+/// 用地址的 MD5 作为快照文件名，避免不同页面互相覆盖。
+QString snapshotKey(const QUrl &url)
+{
+    return QString::fromLatin1(
+        QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Md5).toHex());
+}
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -391,6 +410,8 @@ MainWindow::MainWindow(QWidget *parent)
     m_profile->setPersistentStoragePath(dataDir + QStringLiteral("/storage"));
     m_profile->setCachePath(dataDir + QStringLiteral("/cache"));
     m_profile->setHttpCacheType(QWebEngineProfile::DiskHttpCache);
+    // 给磁盘缓存充足空间，断网时静态资源仍有较大概率命中缓存。
+    m_profile->setHttpCacheMaximumSize(256 * 1024 * 1024);
     m_profile->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
     // 保留 Chrome 特征以兼容站点脚本，同时附带客户端标识供服务端识别。
     m_profile->setHttpUserAgent(QStringLiteral(
@@ -479,9 +500,14 @@ void MainWindow::buildWebView()
             // 站内/站外视频统一交给网页 hls.js 播放：原生 Qt 播放器走软件解码，
             // 在低带宽下容易卡顿，且网页播放器自带码率自适应与缓冲。
             refreshShell();
+            // 记录页面快照，断网时可以还原出上次看到的界面。
+            savePageSnapshot(m_view->url());
         } else if (!m_showingError) {
             m_showingError = true;
-            showLoadError();
+            // 优先回放本地快照，没有快照时才显示错误页。
+            if (!showCachedPage(m_view->url())) {
+                showLoadError();
+            }
         }
         updateNavigationState();
     });
@@ -1065,16 +1091,7 @@ void MainWindow::buildNotifications()
         showFromTray();
     });
 
-    auto *menu = new QMenu(this);
-    QAction *showAction = menu->addAction(QStringLiteral("显示主窗口"));
-    connect(showAction, &QAction::triggered, this, [this]() { showFromTray(); });
-    menu->addSeparator();
-    QAction *quitAction = menu->addAction(QStringLiteral("退出"));
-    connect(quitAction, &QAction::triggered, this, [this]() {
-        m_forceQuit = true;
-        qApp->quit();
-    });
-    m_tray->setContextMenu(menu);
+    buildTrayMenu();
 
     connect(m_tray, &QSystemTrayIcon::activated, this,
             [this](QSystemTrayIcon::ActivationReason reason) {
@@ -1091,6 +1108,155 @@ void MainWindow::buildNotifications()
     connect(m_playerBridge, &PlayerBridge::playRequested, this,
             &MainWindow::playNativeVideo);
     m_view->page()->setWebChannel(m_channel);
+}
+
+void MainWindow::buildTrayMenu()
+{
+    auto *menu = new QMenu(this);
+    menu->setObjectName(QStringLiteral("trayMenu"));
+    // 与主界面同色系的深色面板，悬停用品牌青蓝渐变。
+    menu->setStyleSheet(QStringLiteral(
+        "QMenu#trayMenu{background:#0e1c30;border:1px solid rgba(148,163,184,.18);"
+        "border-radius:12px;padding:8px}"
+        "QMenu#trayMenu::item{padding:8px 28px 8px 16px;margin:2px 6px;border-radius:8px;"
+        "color:#cbd5e1;font-size:13px}"
+        "QMenu#trayMenu::item:selected{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:600}"
+        "QMenu#trayMenu::item:disabled{color:#5b6b82;background:transparent}"
+        "QMenu#trayMenu::separator{height:1px;background:rgba(148,163,184,.14);"
+        "margin:6px 12px}"
+        "QMenu#trayMenu::indicator{width:14px;height:14px;border-radius:4px;"
+        "border:1px solid rgba(148,163,184,.45);background:transparent;margin-left:4px}"
+        "QMenu#trayMenu::indicator:checked{background:#2dd4bf;border-color:#2dd4bf}"));
+    m_trayMenu = menu;
+
+    auto *header = new QWidgetAction(menu);
+    auto *brand = new QLabel(QStringLiteral("静水空间 · JSSpace"), menu);
+    brand->setStyleSheet(QStringLiteral(
+        "color:#7dd3fc;font-size:12px;font-weight:700;letter-spacing:1px;"
+        "padding:6px 14px 4px 14px"));
+    header->setDefaultWidget(brand);
+    menu->addAction(header);
+
+    QAction *showAction = menu->addAction(QStringLiteral("打开主界面"));
+    connect(showAction, &QAction::triggered, this, [this]() { showFromTray(); });
+
+    QAction *reloadAction = menu->addAction(QStringLiteral("刷新当前页面"));
+    connect(reloadAction, &QAction::triggered, this, [this]() {
+        if (m_showingError) {
+            navigateTo(m_homeUrl);
+        } else {
+            m_view->reload();
+        }
+    });
+
+    m_trayBackAction = menu->addAction(QStringLiteral("返回上一页"));
+    connect(m_trayBackAction, &QAction::triggered, m_view, &QWebEngineView::back);
+
+    menu->addSeparator();
+
+    m_trayMusicTitle = menu->addAction(QStringLiteral("正在播放"));
+    m_trayMusicTitle->setEnabled(false);
+    m_trayPrevAction = menu->addAction(QStringLiteral("上一首"));
+    connect(m_trayPrevAction, &QAction::triggered, this,
+            [this]() { runMusic(QStringLiteral("next(-1)")); });
+    m_trayPlayAction = menu->addAction(QStringLiteral("播放 / 暂停"));
+    connect(m_trayPlayAction, &QAction::triggered, this,
+            [this]() { runMusic(QStringLiteral("toggle()")); });
+    m_trayNextAction = menu->addAction(QStringLiteral("下一首"));
+    connect(m_trayNextAction, &QAction::triggered, this,
+            [this]() { runMusic(QStringLiteral("next(1)")); });
+    m_trayMusicSeparator = menu->addSeparator();
+
+    m_trayDndAction = menu->addAction(QStringLiteral("通知免打扰"));
+    m_trayDndAction->setCheckable(true);
+    const bool muted = QSettings().value(QStringLiteral("notify/muted"), false).toBool();
+    m_trayDndAction->setChecked(muted);
+    if (m_notifier) {
+        m_notifier->setMuted(muted);
+    }
+    connect(m_trayDndAction, &QAction::toggled, this, [this](bool on) {
+        if (m_notifier) {
+            m_notifier->setMuted(on);
+        }
+        QSettings().setValue(QStringLiteral("notify/muted"), on);
+    });
+
+    m_trayAutoStartAction = menu->addAction(QStringLiteral("开机自动启动"));
+    m_trayAutoStartAction->setCheckable(true);
+    connect(m_trayAutoStartAction, &QAction::toggled, this, [](bool on) {
+        QSettings runKey(
+            QStringLiteral(
+                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
+            QSettings::NativeFormat);
+        if (on) {
+            const QString exe =
+                QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+            runKey.setValue(QStringLiteral("JSSpace"), QStringLiteral("\"%1\"").arg(exe));
+        } else {
+            runKey.remove(QStringLiteral("JSSpace"));
+        }
+    });
+
+    menu->addSeparator();
+
+    QAction *openDownloads = menu->addAction(QStringLiteral("打开下载目录"));
+    connect(openDownloads, &QAction::triggered, this, []() {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(downloadDirectory()));
+    });
+
+    QAction *aboutAction = menu->addAction(QStringLiteral("关于静水空间"));
+    connect(aboutAction, &QAction::triggered, this, [this]() {
+        QMessageBox::about(
+            this, QStringLiteral("关于静水空间"),
+            QStringLiteral("静水空间桌面客户端\n\n"
+                           "基于 Qt WebEngine 构建，可直接访问 jsspace.xyz 站点，"
+                           "支持网页通知、下载与音乐播放。\n"
+                           "断网时会自动还原最近一次缓存的页面。"));
+    });
+
+    menu->addSeparator();
+
+    QAction *quitAction = menu->addAction(QStringLiteral("退出"));
+    connect(quitAction, &QAction::triggered, this, [this]() {
+        m_forceQuit = true;
+        qApp->quit();
+    });
+
+    // 展开时刷新动态项：返回可用性、当前曲目、开机自启状态。
+    connect(menu, &QMenu::aboutToShow, this, [this]() {
+        if (m_trayBackAction) {
+            m_trayBackAction->setEnabled(m_view->history()->canGoBack());
+        }
+        // 窗口隐藏到托盘时子控件 isVisible() 为 false，这里用 isHidden() 判断。
+        const bool musicVisible = m_musicBar && !m_musicBar->isHidden();
+        m_trayMusicTitle->setVisible(musicVisible);
+        m_trayPrevAction->setVisible(musicVisible);
+        m_trayPlayAction->setVisible(musicVisible);
+        m_trayNextAction->setVisible(musicVisible);
+        m_trayMusicSeparator->setVisible(musicVisible);
+        if (musicVisible) {
+            const QString title = m_musicTitle->text();
+            const QString artist = m_musicArtist->text();
+            m_trayMusicTitle->setText(artist.isEmpty()
+                                          ? title
+                                          : QStringLiteral("%1 · %2").arg(title, artist));
+            m_trayPlayAction->setText(m_musicPlay->text() == QStringLiteral("⏸")
+                                          ? QStringLiteral("暂停播放")
+                                          : QStringLiteral("继续播放"));
+        }
+        QSettings runKey(
+            QStringLiteral(
+                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
+            QSettings::NativeFormat);
+        const QString expected = QStringLiteral("\"%1\"").arg(
+            QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+        const QSignalBlocker blocker(m_trayAutoStartAction);
+        m_trayAutoStartAction->setChecked(
+            runKey.value(QStringLiteral("JSSpace")).toString() == expected);
+    });
+
+    m_tray->setContextMenu(menu);
 }
 
 void MainWindow::injectNotificationBridge()
@@ -1382,6 +1548,56 @@ void MainWindow::showLoadError()
         "</div></body></html>")
                             .arg(home);
     m_view->setHtml(html, QUrl(QStringLiteral("about:blank")));
+}
+
+void MainWindow::savePageSnapshot(const QUrl &url)
+{
+    if (!url.isValid()
+        || (url.scheme() != QStringLiteral("https")
+            && url.scheme() != QStringLiteral("http"))) {
+        return;
+    }
+    // toHtml 是异步回调，捕获当时的地址，避免页面跳转后存错位置。
+    const QUrl target = url;
+    m_view->page()->toHtml([target](const QString &html) {
+        if (html.size() < 512) {
+            return;
+        }
+        const QString dir = snapshotDir();
+        QFile file(dir + QStringLiteral("/") + snapshotKey(target)
+                   + QStringLiteral(".html"));
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            return;
+        }
+        file.write(html.toUtf8());
+        file.close();
+        // 只保留最近 30 个页面，避免快照长期占用磁盘。
+        const QFileInfoList files = QDir(dir).entryInfoList(
+            QStringList{QStringLiteral("*.html")}, QDir::Files, QDir::Time);
+        for (int i = 30; i < files.size(); ++i) {
+            QFile::remove(files.at(i).absoluteFilePath());
+        }
+    });
+}
+
+bool MainWindow::showCachedPage(const QUrl &url)
+{
+    if (!url.isValid()) {
+        return false;
+    }
+    QFile file(snapshotDir() + QStringLiteral("/") + snapshotKey(url)
+               + QStringLiteral(".html"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QString html = QString::fromUtf8(file.readAll());
+    if (html.size() < 512) {
+        return false;
+    }
+    // 用原地址作为 baseUrl，页面内相对链接与站点脚本仍可正常工作。
+    m_view->setHtml(html, url);
+    statusBar()->showMessage(QStringLiteral("当前离线，已还原上次缓存的页面"), 8000);
+    return true;
 }
 
 void MainWindow::setFullScreenMode(bool on)

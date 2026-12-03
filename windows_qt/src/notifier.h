@@ -14,6 +14,9 @@ class Notifier : public QObject
 public:
     explicit Notifier(QSystemTrayIcon *tray, QObject *parent = nullptr);
 
+    /// 免打扰开关：静音后仍记录最近通知地址，但不弹出系统提示。
+    void setMuted(bool muted) { m_muted = muted; }
+
 signals:
     void openUrl(const QString &url);
 
@@ -23,6 +26,7 @@ public slots:
 private:
     QSystemTrayIcon *m_tray = nullptr;
     QString m_lastUrl;
+    bool m_muted = false;
 };
 
 /// 网页视频桥接：通过 QWebChannel 暴露 `play` 方法。

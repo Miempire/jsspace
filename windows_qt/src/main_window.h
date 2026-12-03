@@ -12,6 +12,7 @@
 
 class QAction;
 class QLabel;
+class QMenu;
 class QProgressBar;
 class QPushButton;
 class QSlider;
@@ -43,6 +44,9 @@ private:
     void buildMusicBar(QWidget *parent, QVBoxLayout *outer);
     void buildWebView();
     void buildNotifications();
+    void buildTrayMenu();
+    void savePageSnapshot(const QUrl &url);
+    bool showCachedPage(const QUrl &url);
     void injectNotificationBridge();
     void injectVideoBridge();
     void playNativeVideo(const QString &payload);
@@ -78,6 +82,15 @@ private:
     bool m_musicSeeking = false;
     bool m_musicDismissed = false;
     QSystemTrayIcon *m_tray = nullptr;
+    QMenu *m_trayMenu = nullptr;
+    QAction *m_trayBackAction = nullptr;
+    QAction *m_trayMusicTitle = nullptr;
+    QAction *m_trayMusicSeparator = nullptr;
+    QAction *m_trayPrevAction = nullptr;
+    QAction *m_trayPlayAction = nullptr;
+    QAction *m_trayNextAction = nullptr;
+    QAction *m_trayDndAction = nullptr;
+    QAction *m_trayAutoStartAction = nullptr;
     QWebChannel *m_channel = nullptr;
     Notifier *m_notifier = nullptr;
     PlayerBridge *m_playerBridge = nullptr;

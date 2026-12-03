@@ -28,5 +28,10 @@ void Notifier::notify(const QVariantMap &data)
     const QString body = data.value(QStringLiteral("body")).toString();
     m_lastUrl = data.value(QStringLiteral("url")).toString();
 
+    // 免打扰时保留地址（托盘菜单仍可查看），但不打断用户。
+    if (m_muted) {
+        return;
+    }
+
     m_tray->showMessage(title, body, QSystemTrayIcon::Information, 6000);
 }

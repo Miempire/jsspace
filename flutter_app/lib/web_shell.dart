@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'downloads.dart';
@@ -13,6 +14,7 @@ import 'main.dart' show scaffoldMessengerKey;
 import 'music_player.dart';
 import 'notification_settings.dart';
 import 'notifications.dart';
+import 'offline_cache.dart';
 import 'push_background.dart';
 
 /// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
@@ -227,6 +229,15 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   String? _pendingLaunchUrl;
   Timer? _pushTimer;
   bool _pushChecking = false;
+  /// 当前是否处于断网/离线状态（页面可能来自本地快照）。
+  bool _offline = false;
+  /// 本次加载是否为离线快照回放，用于避免把快照再次覆盖保存。
+  bool _cachedPage = false;
+
+  /// 账号信息本地副本，断网时「我的」页仍有内容可展示。
+  static const String _userNameKey = 'jsspace_user_name';
+  static const String _userAvatarKey = 'jsspace_user_avatar';
+  static const String _userProfileKey = 'jsspace_user_profile';
 
   late final Uri _base = Uri.parse(kServerUrl);
 
@@ -277,6 +288,23 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
       _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
     });
     _startPushPolling();
+    _restoreUser();
+  }
+
+  /// 断网启动时先展示上次保存的账号信息，避免「我的」页只剩未登录。
+  Future<void> _restoreUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final name = prefs.getString(_userNameKey) ?? '';
+      final avatar = prefs.getString(_userAvatarKey) ?? '';
+      final profile = prefs.getString(_userProfileKey) ?? '';
+      if (!mounted || (name.isEmpty && profile.isEmpty)) return;
+      setState(() {
+        _userName = name;
+        _userAvatar = avatar;
+        _userProfileUrl = profile;
+      });
+    } catch (_) {}
   }
 
   /// 前台轮询推送：后台周期任务不可控，应用打开时保证 45 秒内送达。
@@ -361,6 +389,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
 
   Future<void> _clearCache() async {
     await _controller?.clearCache();
+    await OfflineCache.clear();
     await _controller?.evaluateJavascript(
       source: 'try{localStorage.clear();sessionStorage.clear();}catch(e){}',
     );
@@ -410,7 +439,10 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   }
 
   Future<void> _reload() async {
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _offline = false;
+    });
     await _controller?.reload();
   }
 
@@ -492,17 +524,30 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   );
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceUser',
-                    callback: (args) {
+                    callback: (args) async {
                       if (args.isEmpty) return null;
                       try {
                         final data = jsonDecode(args.first.toString())
                             as Map<String, dynamic>;
                         if (!mounted) return null;
+                        final name = (data['name'] ?? '').toString();
+                        final avatar = (data['avatar'] ?? '').toString();
+                        final profile = (data['url'] ?? '').toString();
+                        if (name == _userName &&
+                            avatar == _userAvatar &&
+                            profile == _userProfileUrl) {
+                          return null;
+                        }
                         setState(() {
-                          _userName = (data['name'] ?? '').toString();
-                          _userAvatar = (data['avatar'] ?? '').toString();
-                          _userProfileUrl = (data['url'] ?? '').toString();
+                          _userName = name;
+                          _userAvatar = avatar;
+                          _userProfileUrl = profile;
                         });
+                        // 本地留一份账号信息，断网时「我的」页仍能展示。
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setString(_userNameKey, name);
+                        await prefs.setString(_userAvatarKey, avatar);
+                        await prefs.setString(_userProfileKey, profile);
                       } catch (_) {}
                       return null;
                     },
@@ -527,25 +572,60 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   setState(() => _progress = progress / 100);
                 },
                 onLoadStop: (controller, url) async {
+                  final fromCache = _cachedPage;
+                  _cachedPage = false;
                   if (mounted) {
                     setState(() {
                       _loading = false;
                       _progress = 1;
                       _error = null;
+                      // 快照回放时保留离线提示，真实加载成功才解除。
+                      if (!fromCache) _offline = false;
                     });
                   }
                   await controller.evaluateJavascript(source: _hideChromeScript);
                   await controller.evaluateJavascript(source: _userProbeScript);
+                  if (!fromCache) {
+                    // 保存页面快照，断网时可用它还原界面。
+                    try {
+                      final html = await controller.evaluateJavascript(
+                        source: 'document.documentElement.outerHTML',
+                      );
+                      if (html is String) {
+                        await OfflineCache.save(url?.toString() ?? '', html);
+                      }
+                    } catch (_) {}
+                  }
                   // 同步登录 Cookie，让 Android 后台任务可以拉取推送。
                   await PushBackground.syncAuthCookie();
                   _checkPushNow();
                   _syncTabFromUrl(url);
                 },
-                onReceivedError: (controller, request, error) {
+                onReceivedError: (controller, request, error) async {
                   if (request.isForMainFrame != true || !mounted) return;
+                  final failedUrl = request.url?.toString() ?? '';
+                  // 断网时优先后退到本地快照，界面仍然可用。
+                  final cached = await OfflineCache.load(failedUrl);
+                  if (!mounted) return;
+                  if (cached != null) {
+                    setState(() {
+                      _loading = false;
+                      _error = null;
+                      _offline = true;
+                      _cachedPage = true;
+                    });
+                    await controller.loadData(
+                      data: cached,
+                      mimeType: 'text/html',
+                      encoding: 'utf-8',
+                      baseUrl: WebUri(failedUrl),
+                    );
+                    return;
+                  }
                   setState(() {
                     _loading = false;
                     _error = '${error.description}';
+                    _offline = true;
                   });
                 },
                 onUpdateVisitedHistory: (controller, url, isReload) {
@@ -591,6 +671,43 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                     value: progressValue,
                     minHeight: 2,
                     backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                ),
+              if (_offline && !_tabs[_tabIndex].local)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Material(
+                    color: colors.tertiaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cloud_off,
+                            size: 16,
+                            color: colors.onTertiaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _error == null
+                                  ? '当前离线，正在显示上次缓存的页面'
+                                  : '网络不可用，请检查连接后重试',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _reload,
+                            child: const Text('重试'),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               if (_error != null && !_tabs[_tabIndex].local)
