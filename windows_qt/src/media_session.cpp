@@ -17,7 +17,7 @@
 #include <wrl.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
-#include <wrl/wrappers/hstring.h>
+#include <wrl/wrappers/corewrappers.h>
 
 #include <windows.media.h>
 #include <systemmediatransportcontrolsinterop.h>
