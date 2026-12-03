@@ -79,6 +79,8 @@ private:
     void handleCoreStopped(int exitCode, const QString &reason);
     void checkAutoUpdate();
     void appendLog(const QString &line);
+    /// 带时间戳的事件日志：既进历史记录也实时推给界面。
+    void logEvent(const QString &message);
     void fail(const QString &message);
     void handleSubscriptionPayload(const QString &subscriptionId, const QByteArray &payload,
                                    const QByteArray &userInfo);

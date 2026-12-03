@@ -73,7 +73,7 @@ void ProxyNodeDialog::buildUi()
 {
     setWindowTitle(QStringLiteral("节点设置"));
     setMinimumWidth(560);
-    setStyleSheet(proxyDialogStyle());
+    applyProxyTheme(this);
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(16, 16, 16, 16);
@@ -442,6 +442,20 @@ void ProxyNodeDialog::accept()
                              QStringLiteral("REALITY 节点必须填写公钥（pbk）。"));
         m_publicKey->setFocus();
         return;
+    }
+    // 26.x 内核只放行内网地址的明文 VLESS/Trojan，公网必须 TLS/REALITY。
+    if ((protocol == ProxyProtocol::Vless || protocol == ProxyProtocol::Trojan)
+        && m_securityType->currentData().toString() == QStringLiteral("none")
+        && !isPrivateAddress(m_address->text().trimmed())) {
+        const auto answer = QMessageBox::question(
+            this, QStringLiteral("明文连接会被内核拒绝"),
+            QStringLiteral("新版 Xray 内核不允许 %1 以明文连接公网地址。\n\n"
+                           "建议把「安全层」改成 TLS 或 REALITY；确定仍要保存这个节点吗？")
+                .arg(proxyProtocolLabel(protocol)));
+        if (answer != QMessageBox::Yes) {
+            m_securityType->setFocus();
+            return;
+        }
     }
     QDialog::accept();
 }

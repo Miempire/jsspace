@@ -33,7 +33,7 @@ public:
 
     /// 生成完整配置（UTF-8 JSON，不含 BOM）。失败时返回空并写入 error。
     static QByteArray buildConfig(const ProxyNode &node, const ProxySettings &settings,
-                                  const QString &logPath, QString *error);
+                                  QString *error);
 
     bool start(const ProxyNode &node, const ProxySettings &settings, QString *error);
     void stop();
@@ -56,8 +56,11 @@ private:
 
     QProcess *m_process = nullptr;
     QString m_configPath;
-    QString m_logPath;
     QString m_versionCache;
+    QString m_lastErrorLine;
+    bool m_starting = false;
+    bool m_failedDuringStart = false;
+    QString m_startMessage;
     qint64 m_pid = 0;
     bool m_stopping = false;
 };

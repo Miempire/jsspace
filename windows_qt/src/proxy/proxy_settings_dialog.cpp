@@ -24,9 +24,11 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTabWidget>
+#include <QTime>
 #include <QUrl>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -81,6 +83,60 @@ QString formatExpire(qint64 seconds)
     return QDateTime::fromSecsSinceEpoch(seconds).toString(QStringLiteral("yyyy-MM-dd"));
 }
 
+/// 传输方式的短标签，表格里一眼能看出节点类型。
+QString networkLabel(const ProxyNode &node)
+{
+    const QString network = node.network.toLower();
+    QString label;
+    if (network.isEmpty() || network == QStringLiteral("tcp")) {
+        label = node.headerType.compare(QStringLiteral("http"), Qt::CaseInsensitive) == 0
+                    ? QStringLiteral("TCP·HTTP")
+                    : QStringLiteral("TCP");
+    } else if (network == QStringLiteral("ws")) {
+        label = QStringLiteral("WS");
+    } else if (network == QStringLiteral("grpc")) {
+        label = QStringLiteral("gRPC");
+    } else if (network == QStringLiteral("httpupgrade")) {
+        label = QStringLiteral("HTTPUpgrade");
+    } else if (network == QStringLiteral("xhttp") || network == QStringLiteral("h2")
+               || network == QStringLiteral("splithttp")) {
+        label = QStringLiteral("XHTTP");
+    } else if (network == QStringLiteral("kcp")) {
+        label = QStringLiteral("mKCP");
+    } else {
+        label = network.toUpper();
+    }
+    return label;
+}
+
+QString securityLabel(const ProxyNode &node)
+{
+    const QString security = node.securityType.toLower();
+    if (security == QStringLiteral("tls")) {
+        return QStringLiteral("TLS");
+    }
+    if (security == QStringLiteral("reality")) {
+        return QStringLiteral("REALITY");
+    }
+    return QStringLiteral("—");
+}
+
+/// 节点来自哪条订阅；手动添加的显示「手动」。
+QString sourceLabel(ProxyStore *store, const ProxyNode &node)
+{
+    if (node.subscriptionId.isEmpty()) {
+        return QStringLiteral("手动");
+    }
+    if (store) {
+        for (const ProxySubscription &subscription : store->subscriptions()) {
+            if (subscription.id == node.subscriptionId) {
+                return subscription.name.isEmpty() ? QStringLiteral("订阅") : subscription.name;
+            }
+        }
+    }
+    return QStringLiteral("订阅");
+}
+
 /// 订阅的添加/编辑小窗口。
 class SubscriptionEditor : public QDialog
 {
@@ -92,7 +148,7 @@ public:
         setWindowTitle(subscription.id.isEmpty() ? QStringLiteral("添加订阅")
                                                  : QStringLiteral("编辑订阅"));
         setMinimumWidth(560);
-        setStyleSheet(proxyDialogStyle());
+        applyProxyTheme(this);
 
         auto *layout = new QVBoxLayout(this);
         layout->setContentsMargins(16, 16, 16, 16);
@@ -181,7 +237,7 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
     , m_service(service)
 {
     setWindowTitle(QStringLiteral("代理设置"));
-    setStyleSheet(proxyDialogStyle());
+    applyProxyTheme(this);
     resize(920, 680);
     setMinimumSize(760, 560);
 
@@ -221,17 +277,12 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
             refreshSubscriptionTable(selectedSubscriptionId());
         });
         connect(m_service, &ProxyService::logLine, this, &ProxySettingsDialog::appendLog);
-        connect(m_service, &ProxyService::errorOccurred, this, [this](const QString &message) {
-            appendLog(QStringLiteral("[错误] ") + message);
-        });
-        connect(m_service, &ProxyService::notice, this, [this](const QString &message) {
-            appendLog(QStringLiteral("[提示] ") + message);
-        });
+        // 事件（启停、切节点、订阅、错误）都通过 logLine 统一进来，这里不重复追加。
         connect(m_service, &ProxyService::subscriptionFinished, this,
-                [this](const QString &, bool ok, const QString &message) {
-                    appendLog((ok ? QStringLiteral("[订阅] ") : QStringLiteral("[订阅失败] "))
-                              + message);
-                    refreshSubscriptionTable(selectedSubscriptionId());
+                [this](const QString &, bool ok, const QString &) {
+                    if (ok) {
+                        refreshSubscriptionTable(selectedSubscriptionId());
+                    }
                 });
         if (m_logView) {
             const QStringList history = m_service->logHistory();
@@ -256,18 +307,28 @@ QWidget *ProxySettingsDialog::buildServerTab()
     m_serverSummary->setWordWrap(true);
     layout->addWidget(m_serverSummary);
 
-    m_serverTable = new QTableWidget(0, 4, page);
-    m_serverTable->setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("协议"),
-                                              QStringLiteral("地址"), QStringLiteral("延迟")});
+    m_serverTable = new QTableWidget(0, 7, page);
+    m_serverTable->setHorizontalHeaderLabels(
+        {QStringLiteral("名称"), QStringLiteral("协议"), QStringLiteral("传输"),
+         QStringLiteral("安全"), QStringLiteral("地址"), QStringLiteral("延迟"),
+         QStringLiteral("来源")});
     m_serverTable->verticalHeader()->setVisible(false);
     m_serverTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_serverTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_serverTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_serverTable->setAlternatingRowColors(true);
-    m_serverTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    m_serverTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    m_serverTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    m_serverTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    m_serverTable->setWordWrap(false);
+    // 列宽按内容撑开；内容超宽时自动出现横向滚动条，不再把列压扁。
+    m_serverTable->setTextElideMode(Qt::ElideNone);
+    m_serverTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_serverTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_serverTable->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    for (int column = 0; column < m_serverTable->columnCount(); ++column) {
+        m_serverTable->horizontalHeader()->setSectionResizeMode(
+            column, QHeaderView::ResizeToContents);
+    }
+    m_serverTable->horizontalHeader()->setMinimumSectionSize(64);
+    m_serverTable->horizontalHeader()->setStretchLastSection(false);
     layout->addWidget(m_serverTable, 1);
 
     auto *row1 = new QHBoxLayout();
@@ -375,7 +436,7 @@ QWidget *ProxySettingsDialog::buildSubscriptionTab()
     connect(updateAllBtn, &QPushButton::clicked, this, [this]() {
         if (m_service) {
             m_service->updateAllSubscriptions();
-            appendLog(QStringLiteral("[提示] 正在更新全部订阅…"));
+            appendNote(QStringLiteral("正在更新全部订阅…"));
         }
     });
     connect(m_subscriptionTable, &QTableWidget::cellDoubleClicked, this,
@@ -496,6 +557,44 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     routingLayout->addWidget(routingHint);
     layout->addWidget(routingGroup);
 
+    // ---- DNS ----
+    auto *dnsGroup = new QGroupBox(QStringLiteral("DNS"), content);
+    auto *dnsLayout = new QVBoxLayout(dnsGroup);
+    dnsLayout->setSpacing(8);
+
+    m_dnsEnabled = new QCheckBox(QStringLiteral("由内核接管 DNS 解析（推荐，带缓存与分流）"), dnsGroup);
+    dnsLayout->addWidget(m_dnsEnabled);
+
+    auto *dnsForm = new QFormLayout();
+    dnsForm->setSpacing(8);
+    m_dnsDomestic = new QLineEdit(dnsGroup);
+    m_dnsDomestic->setPlaceholderText(QStringLiteral("223.5.5.5, 119.29.29.29"));
+    dnsForm->addRow(QStringLiteral("国内域名 DNS"), m_dnsDomestic);
+    m_dnsForeign = new QLineEdit(dnsGroup);
+    m_dnsForeign->setPlaceholderText(
+        QStringLiteral("https://1.1.1.1/dns-query, https://dns.google/dns-query"));
+    dnsForm->addRow(QStringLiteral("其它域名 DNS"), m_dnsForeign);
+    m_dnsStrategy = new QComboBox(dnsGroup);
+    m_dnsStrategy->addItem(QStringLiteral("IPv4 与 IPv6（UseIP）"), QStringLiteral("UseIP"));
+    m_dnsStrategy->addItem(QStringLiteral("仅 IPv4（UseIPv4）"), QStringLiteral("UseIPv4"));
+    m_dnsStrategy->addItem(QStringLiteral("仅 IPv6（UseIPv6）"), QStringLiteral("UseIPv6"));
+    m_dnsStrategy->addItem(QStringLiteral("跟随系统（UseSystem）"), QStringLiteral("UseSystem"));
+    dnsForm->addRow(QStringLiteral("查询策略"), m_dnsStrategy);
+    dnsLayout->addLayout(dnsForm);
+
+    m_dnsViaProxy =
+        new QCheckBox(QStringLiteral("DNS 查询也走代理节点（防污染，解析稍慢）"), dnsGroup);
+    dnsLayout->addWidget(m_dnsViaProxy);
+
+    auto *dnsHint = new QLabel(
+        QStringLiteral("多个地址用逗号分隔；https:// 是 DoH，tcp:// 是 DoT，"
+                       "也可直接写 1.1.1.1 这类明文地址。留空则不改动系统 DNS。"),
+        dnsGroup);
+    dnsHint->setObjectName(QStringLiteral("hint"));
+    dnsHint->setWordWrap(true);
+    dnsLayout->addWidget(dnsHint);
+    layout->addWidget(dnsGroup);
+
     // ---- 其它 ----
     auto *miscGroup = new QGroupBox(QStringLiteral("其它"), content);
     auto *miscLayout = new QVBoxLayout(miscGroup);
@@ -503,11 +602,9 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     m_autoStart = new QCheckBox(QStringLiteral("随客户端启动自动开启代理"), miscGroup);
     m_appProxy = new QCheckBox(QStringLiteral("客户端自身请求也走本地代理"), miscGroup);
     m_subViaProxy = new QCheckBox(QStringLiteral("更新订阅时走本地代理"), miscGroup);
-    m_logAccess = new QCheckBox(QStringLiteral("记录每条连接的访问日志（排查用）"), miscGroup);
     miscLayout->addWidget(m_autoStart);
     miscLayout->addWidget(m_appProxy);
     miscLayout->addWidget(m_subViaProxy);
-    miscLayout->addWidget(m_logAccess);
 
     auto *controlRow = new QHBoxLayout();
     m_toggleButton = new QPushButton(QStringLiteral("启动代理"), miscGroup);
@@ -535,6 +632,12 @@ QWidget *ProxySettingsDialog::buildProxyTab()
                 m_customDirect->setEnabled(m_routingMode->currentData().toString()
                                            == QStringLiteral("custom"));
             });
+    connect(m_dnsEnabled, &QCheckBox::toggled, this, [this](bool on) {
+        m_dnsDomestic->setEnabled(on);
+        m_dnsForeign->setEnabled(on);
+        m_dnsStrategy->setEnabled(on);
+        m_dnsViaProxy->setEnabled(on);
+    });
     connect(m_toggleButton, &QPushButton::clicked, this, &ProxySettingsDialog::toggleCore);
     connect(restartBtn, &QPushButton::clicked, this, &ProxySettingsDialog::restartCore);
     connect(openDirBtn, &QPushButton::clicked, this, &ProxySettingsDialog::openConfigDir);
@@ -550,6 +653,11 @@ QWidget *ProxySettingsDialog::buildLogTab()
     auto *layout = new QVBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
+
+    m_logStatus = new QLabel(page);
+    m_logStatus->setObjectName(QStringLiteral("title"));
+    m_logStatus->setWordWrap(true);
+    layout->addWidget(m_logStatus);
 
     m_coreInfo = new QLabel(page);
     m_coreInfo->setObjectName(QStringLiteral("hint"));
@@ -613,7 +721,7 @@ QWidget *ProxySettingsDialog::buildBottomBar()
         refreshCoreInfo();
         updateStatus();
         m_tabs->setCurrentIndex(3);
-        appendLog(QStringLiteral("[提示] 设置已保存"));
+        appendNote(QStringLiteral("设置已保存"));
     });
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
     return bar;
@@ -655,8 +763,11 @@ void ProxySettingsDialog::refreshServerTable(const QString &selectId)
         auto *protocolItem = new QTableWidgetItem(node.protocolLabel());
         m_serverTable->setItem(i, 1, protocolItem);
 
+        m_serverTable->setItem(i, 2, new QTableWidgetItem(networkLabel(node)));
+        m_serverTable->setItem(i, 3, new QTableWidgetItem(securityLabel(node)));
+
         auto *endpointItem = new QTableWidgetItem(node.endpoint());
-        m_serverTable->setItem(i, 2, endpointItem);
+        m_serverTable->setItem(i, 4, endpointItem);
 
         auto *latencyItem = new QTableWidgetItem(formatLatency(node.latencyMs));
         latencyItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -667,7 +778,11 @@ void ProxySettingsDialog::refreshServerTable(const QString &selectId)
                                                          ? QStringLiteral("#fbbf24")
                                                          : QStringLiteral("#f87171"))));
         }
-        m_serverTable->setItem(i, 3, latencyItem);
+        m_serverTable->setItem(i, 5, latencyItem);
+
+        auto *sourceItem = new QTableWidgetItem(sourceLabel(store, node));
+        sourceItem->setForeground(QColor(QStringLiteral("#7f8ea3")));
+        m_serverTable->setItem(i, 6, sourceItem);
 
         if (node.id == keep) {
             keepRow = i;
@@ -802,10 +917,20 @@ void ProxySettingsDialog::loadSettingsToUi()
     m_customDirect->setPlainText(settings.customDirect);
     m_customDirect->setEnabled(settings.routingMode == QStringLiteral("custom"));
 
+    m_dnsEnabled->setChecked(settings.dnsEnabled);
+    m_dnsDomestic->setText(settings.dnsDomestic);
+    m_dnsForeign->setText(settings.dnsForeign);
+    const int strategyIndex = m_dnsStrategy->findData(settings.dnsQueryStrategy);
+    m_dnsStrategy->setCurrentIndex(strategyIndex >= 0 ? strategyIndex : 0);
+    m_dnsViaProxy->setChecked(settings.dnsViaProxy);
+    m_dnsDomestic->setEnabled(settings.dnsEnabled);
+    m_dnsForeign->setEnabled(settings.dnsEnabled);
+    m_dnsStrategy->setEnabled(settings.dnsEnabled);
+    m_dnsViaProxy->setEnabled(settings.dnsEnabled);
+
     m_autoStart->setChecked(settings.autoStart);
     m_appProxy->setChecked(settings.appProxy);
     m_subViaProxy->setChecked(settings.subscriptionViaProxy);
-    m_logAccess->setChecked(settings.logAccess);
     m_autoUpdateSubs->setChecked(settings.autoUpdateSubscriptions);
 
     updatePortHint();
@@ -849,10 +974,15 @@ void ProxySettingsDialog::saveUiToSettings(bool apply)
     settings.routingMode = m_routingMode->currentData().toString();
     settings.customDirect = m_customDirect->toPlainText();
 
+    settings.dnsEnabled = m_dnsEnabled->isChecked();
+    settings.dnsDomestic = m_dnsDomestic->text().trimmed();
+    settings.dnsForeign = m_dnsForeign->text().trimmed();
+    settings.dnsQueryStrategy = m_dnsStrategy->currentData().toString();
+    settings.dnsViaProxy = m_dnsViaProxy->isChecked();
+
     settings.autoStart = m_autoStart->isChecked();
     settings.appProxy = m_appProxy->isChecked();
     settings.subscriptionViaProxy = m_subViaProxy->isChecked();
-    settings.logAccess = m_logAccess->isChecked();
     settings.autoUpdateSubscriptions = m_autoUpdateSubs->isChecked();
 
     store->setSettings(settings);
@@ -880,6 +1010,9 @@ void ProxySettingsDialog::updateStatus()
         text += QStringLiteral("　当前：未选择节点");
     }
     m_stateLabel->setText(text);
+    if (m_logStatus) {
+        m_logStatus->setText(QStringLiteral("实时日志 · %1").arg(text));
+    }
     if (m_toggleButton) {
         m_toggleButton->setText(running ? QStringLiteral("停止代理")
                                         : QStringLiteral("启动代理"));
@@ -892,6 +1025,16 @@ void ProxySettingsDialog::appendLog(const QString &line)
         return;
     }
     m_logView->appendPlainText(line);
+    // 始终保持滚动条在底部，日志才像「实时」的。
+    if (QScrollBar *bar = m_logView->verticalScrollBar()) {
+        bar->setValue(bar->maximum());
+    }
+}
+
+void ProxySettingsDialog::appendNote(const QString &text)
+{
+    appendLog(QStringLiteral("[%1] %2")
+                  .arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss")), text));
 }
 
 void ProxySettingsDialog::refreshCoreInfo()
@@ -1166,7 +1309,7 @@ void ProxySettingsDialog::testSelected()
         return;
     }
     m_service->testLatency(id);
-    appendLog(QStringLiteral("[提示] 正在测速…"));
+    appendNote(QStringLiteral("正在测速…"));
 }
 
 void ProxySettingsDialog::testAll()
@@ -1175,7 +1318,7 @@ void ProxySettingsDialog::testAll()
         return;
     }
     m_service->testLatencyAll();
-    appendLog(QStringLiteral("[提示] 正在测速全部节点…"));
+    appendNote(QStringLiteral("正在测速全部节点…"));
 }
 
 void ProxySettingsDialog::addSubscription()
@@ -1192,7 +1335,7 @@ void ProxySettingsDialog::addSubscription()
     refreshSubscriptionTable(subscription.id);
     saveUiToSettings(false);
     m_service->updateSubscription(subscription.id);
-    appendLog(QStringLiteral("[提示] 正在拉取订阅…"));
+    appendNote(QStringLiteral("正在拉取订阅…"));
 }
 
 void ProxySettingsDialog::editSubscription()
@@ -1257,7 +1400,7 @@ void ProxySettingsDialog::updateSelectedSubscription()
         return;
     }
     m_service->updateSubscription(id);
-    appendLog(QStringLiteral("[提示] 正在更新订阅…"));
+    appendNote(QStringLiteral("正在更新订阅…"));
 }
 
 void ProxySettingsDialog::toggleCore()

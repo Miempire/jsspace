@@ -109,6 +109,7 @@ void ProxyService::initialize()
                     subscription.lastStatus = message;
                     m_store.upsertSubscription(subscription);
                 }
+                logEvent(QStringLiteral("订阅更新失败：%1").arg(message));
                 emit subscriptionFinished(id, false, message);
             });
 
@@ -118,6 +119,10 @@ void ProxyService::initialize()
     m_updateTimer->start();
 
     const ProxySettings settings = m_store.settings();
+    logEvent(QStringLiteral("代理服务就绪 · 内核 %1 · 节点 %2 个 · 本地端口 %3")
+                 .arg(coreVersion().isEmpty() ? QStringLiteral("未知") : coreVersion())
+                 .arg(m_store.nodes().size())
+                 .arg(settings.httpListenPort()));
     if (settings.autoStart && m_store.activeNode().isValid()) {
         QString error;
         if (!start(&error)) {
@@ -148,9 +153,20 @@ void ProxyService::appendLog(const QString &line)
     }
 }
 
+void ProxyService::logEvent(const QString &message)
+{
+    const QString line = QStringLiteral("[%1] %2")
+                             .arg(QDateTime::currentDateTime().toString(
+                                      QStringLiteral("HH:mm:ss")),
+                                  message);
+    appendLog(line);
+    emit logLine(line);
+}
+
 void ProxyService::fail(const QString &message)
 {
     m_lastError = message;
+    logEvent(QStringLiteral("错误：%1").arg(message));
     emit errorOccurred(message);
 }
 
@@ -223,12 +239,20 @@ bool ProxyService::start(QString *error)
         if (SystemProxy::enable(QStringLiteral("127.0.0.1"), httpPort, settings.bypassList,
                                 &systemError)) {
             m_systemProxyActive = true;
+            logEvent(QStringLiteral("已设置 Windows 系统代理 → 127.0.0.1:%1").arg(httpPort));
             emit systemProxyChanged(true);
         } else {
+            logEvent(QStringLiteral("系统代理设置失败：%1").arg(systemError));
             emit errorOccurred(systemError);
         }
     }
     applyApplicationProxy(settings.appProxy);
+
+    logEvent(QStringLiteral("内核已启动 · %1（%2）· 本地端口 %3%4")
+                 .arg(node.name, node.protocolLabel())
+                 .arg(httpPort)
+                 .arg(settings.mixedMode ? QStringLiteral("（HTTP+SOCKS 混合）")
+                                         : QStringLiteral("（HTTP）")));
 
     emit stateChanged(true);
     emit activeNodeChanged(node.id);
@@ -265,9 +289,11 @@ void ProxyService::stop()
     if (m_systemProxyActive) {
         SystemProxy::restore();
         m_systemProxyActive = false;
+        logEvent(QStringLiteral("已还原 Windows 系统代理"));
         emit systemProxyChanged(false);
     }
     applyApplicationProxy(false);
+    logEvent(QStringLiteral("代理已停止"));
     emit stateChanged(false);
     emit notice(QStringLiteral("代理已停止"));
 }
@@ -292,6 +318,7 @@ void ProxyService::handleCoreStopped(int exitCode, const QString &reason)
     if (m_systemProxyActive) {
         SystemProxy::restore();
         m_systemProxyActive = false;
+        logEvent(QStringLiteral("已还原 Windows 系统代理"));
         emit systemProxyChanged(false);
     }
     applyApplicationProxy(false);
@@ -299,6 +326,7 @@ void ProxyService::handleCoreStopped(int exitCode, const QString &reason)
     if (exitCode != 0) {
         fail(QStringLiteral("%1，请查看日志").arg(reason));
     } else {
+        logEvent(reason);
         emit notice(reason);
     }
 }
@@ -311,6 +339,8 @@ bool ProxyService::setActiveNode(const QString &id, QString *error)
         }
         return false;
     }
+    const ProxyNode node = m_store.activeNode();
+    logEvent(QStringLiteral("切换节点 → %1（%2）").arg(node.name, node.endpoint()));
     emit activeNodeChanged(id);
     if (isRunning()) {
         return restart(error);
@@ -343,6 +373,8 @@ void ProxyService::updateSubscription(const QString &subscriptionId)
     }
     m_inFlight.insert(subscriptionId);
     m_directRetry.remove(subscriptionId);
+    logEvent(QStringLiteral("正在更新订阅：%1")
+                 .arg(subscription.name.isEmpty() ? subscription.url : subscription.name));
     m_fetcher.fetch(subscriptionId, subscription.url, proxyPort);
 }
 
@@ -376,6 +408,7 @@ void ProxyService::handleSubscriptionPayload(const QString &subscriptionId,
                                     : result.errorSummary();
         subscription.lastStatus = message;
         m_store.upsertSubscription(subscription);
+        logEvent(QStringLiteral("订阅更新失败：%1").arg(message));
         emit subscriptionFinished(subscriptionId, false, message);
         return;
     }
@@ -388,6 +421,9 @@ void ProxyService::handleSubscriptionPayload(const QString &subscriptionId,
         subscription.name = QStringLiteral("订阅 %1").arg(m_store.subscriptions().size());
     }
     m_store.upsertSubscription(subscription);
+    logEvent(QStringLiteral("订阅已更新：%1 个节点（%2）")
+                 .arg(count)
+                 .arg(subscription.name.isEmpty() ? QStringLiteral("订阅") : subscription.name));
     emit subscriptionFinished(subscriptionId, true, subscription.lastStatus);
     emit notice(QStringLiteral("订阅已更新：%1 个节点").arg(count));
 }

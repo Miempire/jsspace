@@ -14,6 +14,10 @@ ProxyStore::ProxyStore(QObject *parent)
     m_settings.bypassList = QStringLiteral(
         "<local>;localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;"
         "172.2*;172.30.*;172.31.*;192.168.*;*.local");
+    // 首次运行的 DNS 默认值：国内走明文公共 DNS，其它域名走 DoH。
+    m_settings.dnsDomestic = QStringLiteral("223.5.5.5, 119.29.29.29");
+    m_settings.dnsForeign =
+        QStringLiteral("https://1.1.1.1/dns-query, https://dns.google/dns-query");
 }
 
 QString ProxyStore::filePath()

@@ -20,6 +20,10 @@ ProxyProtocol proxyProtocolFromKey(const QString &key);
 QString proxyProtocolLabel(ProxyProtocol protocol);
 bool isProxyProtocolKey(const QString &key);
 
+/// 地址是否为内网 / 回环 / 局域网域名。
+/// 26.x 内核只允许 VLESS、Trojan 以明文连到这类地址，公网必须走 TLS。
+bool isPrivateAddress(const QString &host);
+
 /// 单个代理节点的完整描述。
 ///
 /// 字段分成三组：
@@ -110,7 +114,13 @@ struct ProxySettings
     int httpPort = 10809;
     bool allowLan = false;      ///< 允许局域网内其它设备连接
     bool udp = true;            ///< 转发 UDP（需要节点支持）
-    bool logAccess = false;     ///< 记录每条连接（排查问题时打开）
+
+    // DNS
+    bool dnsEnabled = true;     ///< 是否由内核接管 DNS 解析
+    QString dnsDomestic;        ///< 国内域名使用的 DNS（逗号/换行分隔）
+    QString dnsForeign;         ///< 其它域名使用的 DNS（DoH/DoT/普通地址）
+    QString dnsQueryStrategy = QStringLiteral("UseIP"); ///< UseIP / UseIPv4 / UseIPv6 / UseSystem
+    bool dnsViaProxy = false;   ///< DNS 查询本身也走代理节点
 
     // 分流
     QString routingMode = QStringLiteral("bypass-lan"); ///< global / bypass-lan / bypass-cn / custom

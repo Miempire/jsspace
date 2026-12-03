@@ -433,11 +433,23 @@ QString XrayCore::resolveCorePath()
 }
 
 QByteArray XrayCore::buildConfig(const ProxyNode &node, const ProxySettings &settings,
-                                 const QString &logPath, QString *error)
+                                 QString *error)
 {
     if (!node.isValid()) {
         if (error) {
             *error = QStringLiteral("没有可用的代理节点，请先导入或添加一个节点");
+        }
+        return QByteArray();
+    }
+
+    // 26.x 内核的安全策略：VLESS / Trojan 只允许以明文连接内网地址，
+    // 公网必须 TLS 或 REALITY。提前拦下来，比让内核启动后秒退更好解释。
+    if ((node.protocol == ProxyProtocol::Vless || node.protocol == ProxyProtocol::Trojan)
+        && node.securityType == QStringLiteral("none") && !isPrivateAddress(node.address)) {
+        if (error) {
+            *error = QStringLiteral("%1 明文连接会被内核拒绝：请把该节点的安全层改成 TLS / "
+                                    "REALITY，或改用 VMess / Shadowsocks 节点。")
+                         .arg(proxyProtocolLabel(node.protocol));
         }
         return QByteArray();
     }
@@ -498,9 +510,11 @@ QByteArray XrayCore::buildConfig(const ProxyNode &node, const ProxySettings &set
     QJsonObject direct;
     direct.insert(QStringLiteral("tag"), QStringLiteral("direct"));
     direct.insert(QStringLiteral("protocol"), QStringLiteral("freedom"));
-    QJsonObject freedomSettings;
-    freedomSettings.insert(QStringLiteral("domainStrategy"), QStringLiteral("UseIP"));
-    direct.insert(QStringLiteral("settings"), freedomSettings);
+    direct.insert(QStringLiteral("settings"), QJsonObject());
+    // 26.x 起 freedom 的域名策略迁移到 sockopt，写在新位置才不会触发弃用警告。
+    QJsonObject sockopt;
+    sockopt.insert(QStringLiteral("domainStrategy"), QStringLiteral("UseIP"));
+    direct.insert(QStringLiteral("sockopt"), sockopt);
     outbounds.append(direct);
 
     QJsonObject block;
@@ -517,6 +531,45 @@ QByteArray XrayCore::buildConfig(const ProxyNode &node, const ProxySettings &set
 
     QStringList directDomains;
     QStringList directIps;
+
+    // DNS 查询由内核自己发起（inboundTag = dns-in），单独给它一条出站规则：
+    // 默认直连（用本地/国内 DNS），开启「DNS 走代理」后改为经节点查询，避免污染。
+    QJsonArray dnsServers;
+    if (settings.dnsEnabled) {
+        auto appendDns = [&dnsServers](const QString &raw, const QString &domainRule) {
+            const QStringList items = raw.split(
+                QRegularExpression(QStringLiteral("[,;\\s]+")), Qt::SkipEmptyParts);
+            for (const QString &item : items) {
+                const QString entry = item.trimmed();
+                if (entry.isEmpty()) {
+                    continue;
+                }
+                QJsonObject server;
+                server.insert(QStringLiteral("address"), entry);
+                if (!domainRule.isEmpty()) {
+                    QJsonArray domains;
+                    domains.append(domainRule);
+                    server.insert(QStringLiteral("domains"), domains);
+                }
+                dnsServers.append(server);
+            }
+        };
+        appendDns(settings.dnsDomestic, QStringLiteral("geosite:cn"));
+        appendDns(settings.dnsForeign, QStringLiteral("geosite:geolocation-!cn"));
+    }
+
+    if (!dnsServers.isEmpty()) {
+        QJsonObject dnsRule;
+        dnsRule.insert(QStringLiteral("type"), QStringLiteral("field"));
+        QJsonArray dnsInboundTags;
+        dnsInboundTags.append(QStringLiteral("dns-in"));
+        dnsRule.insert(QStringLiteral("inboundTag"), dnsInboundTags);
+        dnsRule.insert(QStringLiteral("outboundTag"),
+                       settings.dnsViaProxy ? QStringLiteral("proxy")
+                                            : QStringLiteral("direct"));
+        rules.append(dnsRule);
+        domainStrategy = QStringLiteral("IPIfNonMatch");
+    }
 
     const QString mode = settings.routingMode;
     if (mode != QStringLiteral("global")) {
@@ -542,20 +595,34 @@ QByteArray XrayCore::buildConfig(const ProxyNode &node, const ProxySettings &set
     routing.insert(QStringLiteral("domainStrategy"), domainStrategy);
     routing.insert(QStringLiteral("rules"), rules);
 
+    // 访问日志与错误日志都写到 stdout：界面里能实时看到每条请求、
+    // DNS 查询与分流结果，这正是「实时代理信息」的来源。
     QJsonObject log;
-    log.insert(QStringLiteral("loglevel"),
-               settings.logAccess ? QStringLiteral("info") : QStringLiteral("warning"));
-    if (!logPath.isEmpty()) {
-        // logPath 传的是目录：访问日志与错误日志分开写，避免两个句柄抢同一个文件。
-        log.insert(QStringLiteral("access"), logPath + QStringLiteral("/access.log"));
-        log.insert(QStringLiteral("error"), logPath + QStringLiteral("/error.log"));
-    }
+    log.insert(QStringLiteral("loglevel"), QStringLiteral("info"));
+    log.insert(QStringLiteral("access"), QString());
+    log.insert(QStringLiteral("error"), QString());
 
     QJsonObject root;
     root.insert(QStringLiteral("log"), log);
     root.insert(QStringLiteral("inbounds"), inbounds);
     root.insert(QStringLiteral("outbounds"), outbounds);
     root.insert(QStringLiteral("routing"), routing);
+
+    // DNS 段放在最后统一写入，没配服务器时不生成，保持默认解析行为。
+    if (!dnsServers.isEmpty()) {
+        QString strategy = settings.dnsQueryStrategy.trimmed();
+        const QStringList allowed = {QStringLiteral("UseIP"), QStringLiteral("UseIPv4"),
+                                     QStringLiteral("UseIPv6"), QStringLiteral("UseSystem")};
+        if (!allowed.contains(strategy)) {
+            strategy = QStringLiteral("UseIP");
+        }
+        dnsServers.append(QStringLiteral("localhost"));
+        QJsonObject dns;
+        dns.insert(QStringLiteral("tag"), QStringLiteral("dns-in"));
+        dns.insert(QStringLiteral("queryStrategy"), strategy);
+        dns.insert(QStringLiteral("servers"), dnsServers);
+        root.insert(QStringLiteral("dns"), dns);
+    }
 
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -639,14 +706,13 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
     stop();
 
     m_stopping = false;
+    m_lastErrorLine.clear();
     const QString dir = dataDir();
     QDir().mkpath(dir);
     m_configPath = dir + QStringLiteral("/config.json");
-    m_logPath = dir;
 
     QString buildError;
-    const QByteArray config =
-        buildConfig(node, settings, settings.logAccess ? dir : QString(), &buildError);
+    const QByteArray config = buildConfig(node, settings, &buildError);
     if (config.isEmpty()) {
         if (error) {
             *error = buildError;
@@ -683,7 +749,7 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
     connect(m_process, &QProcess::readyReadStandardError, this, [this]() { drainOutput(true); });
     connect(m_process, &QProcess::readyReadStandardOutput, this, [this]() { drainOutput(false); });
     connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError err) {
-        if (m_stopping) {
+        if (m_stopping || m_starting) {
             return;
         }
         if (err == QProcess::FailedToStart) {
@@ -696,8 +762,15 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
                 handleFinished(exitCode, static_cast<int>(status));
             });
 
+    // 启动阶段先立个标记：此期间内核退出由 start() 自己转述，不再触发 stopped。
+    m_starting = true;
+    m_failedDuringStart = false;
+    m_startMessage.clear();
+    m_lastErrorLine.clear();
+
     m_process->start();
     if (!m_process->waitForStarted(8000)) {
+        m_starting = false;
         const QString message =
             QStringLiteral("内核进程启动超时：%1").arg(m_process->errorString());
         m_process->deleteLater();
@@ -706,9 +779,36 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
         if (error) {
             *error = message;
         }
-        emit failed(message);
         return false;
     }
+
+    // 配置被内核拒绝时进程会立刻退出。这里等一小会儿把它抓出来，
+    // 直接把「VLESS 明文不允许」这类原话交给调用方，而不是先报启动成功。
+    bool exitedEarly = false;
+    if (m_process) {
+        exitedEarly = m_process->waitForFinished(700);
+    }
+    m_starting = false;
+
+    if (exitedEarly || m_failedDuringStart || m_process == nullptr) {
+        QString message = m_startMessage;
+        if (message.isEmpty()) {
+            message = m_lastErrorLine;
+        }
+        if (message.isEmpty()) {
+            message = QStringLiteral("内核启动后被拒绝，请查看日志页的内核输出");
+        }
+        if (m_process) {
+            m_process->deleteLater();
+            m_process = nullptr;
+        }
+        m_pid = 0;
+        if (error) {
+            *error = message;
+        }
+        return false;
+    }
+
     m_pid = static_cast<qint64>(m_process->processId());
     emit started();
     return true;
@@ -749,9 +849,16 @@ void XrayCore::drainOutput(bool standardError)
                                         Qt::SkipEmptyParts);
     for (const QString &line : lines) {
         const QString trimmed = line.trimmed();
-        if (!trimmed.isEmpty()) {
-            emit logLine(trimmed);
+        if (trimmed.isEmpty()) {
+            continue;
         }
+        // 记住内核给出的配置错误，进程异常退出时直接把原话转述给用户。
+        if (trimmed.contains(QLatin1String("Failed to start"))
+            || trimmed.contains(QLatin1String("prohibited"))
+            || trimmed.contains(QLatin1String("invalid"))) {
+            m_lastErrorLine = trimmed;
+        }
+        emit logLine(trimmed);
     }
 }
 
@@ -771,7 +878,16 @@ void XrayCore::handleFinished(int exitCode, int exitStatus)
         emit stopped(exitCode, QStringLiteral("已停止"));
         return;
     }
-    const QString reason = exitCode == 0 ? QStringLiteral("内核已退出")
-                                         : QStringLiteral("内核异常退出（代码 %1）").arg(exitCode);
+    QString reason = exitCode == 0 ? QStringLiteral("内核已退出")
+                                   : QStringLiteral("内核异常退出（代码 %1）").arg(exitCode);
+    if (!m_lastErrorLine.isEmpty()) {
+        reason = m_lastErrorLine;
+    }
+    if (m_starting) {
+        // 启动阶段的退出由 start() 负责转述，这里只记录下来，避免重复报错。
+        m_failedDuringStart = true;
+        m_startMessage = reason;
+        return;
+    }
     emit stopped(exitCode, reason);
 }

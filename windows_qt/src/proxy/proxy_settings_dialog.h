@@ -47,6 +47,8 @@ private:
     void updatePortHint();
     void updateStatus();
     void appendLog(const QString &line);
+    /// 界面自己的提示行，带时间戳后追加到日志窗口。
+    void appendNote(const QString &text);
     void refreshCoreInfo();
 
     // 服务器页
@@ -99,16 +101,21 @@ private:
     QCheckBox *m_restoreOnExit = nullptr;
     QComboBox *m_routingMode = nullptr;
     QPlainTextEdit *m_customDirect = nullptr;
+    QCheckBox *m_dnsEnabled = nullptr;
+    QLineEdit *m_dnsDomestic = nullptr;
+    QLineEdit *m_dnsForeign = nullptr;
+    QComboBox *m_dnsStrategy = nullptr;
+    QCheckBox *m_dnsViaProxy = nullptr;
     QCheckBox *m_autoStart = nullptr;
     QCheckBox *m_appProxy = nullptr;
     QCheckBox *m_subViaProxy = nullptr;
-    QCheckBox *m_logAccess = nullptr;
     QLabel *m_portHint = nullptr;
     QPushButton *m_toggleButton = nullptr;
 
     // 日志页
     QPlainTextEdit *m_logView = nullptr;
     QLabel *m_coreInfo = nullptr;
+    QLabel *m_logStatus = nullptr;
 
     // 底部状态
     QLabel *m_stateLabel = nullptr;

@@ -71,6 +71,64 @@ bool isProxyProtocolKey(const QString &key)
            || lower == QStringLiteral("socks5") || lower == QStringLiteral("http");
 }
 
+bool isPrivateAddress(const QString &host)
+{
+    QString value = host.trimmed().toLower();
+    if (value.isEmpty()) {
+        return false;
+    }
+    if (value == QStringLiteral("localhost") || value.endsWith(QStringLiteral(".localhost"))
+        || value.endsWith(QStringLiteral(".local")) || value.endsWith(QStringLiteral(".lan"))
+        || value.endsWith(QStringLiteral(".internal"))
+        || value.endsWith(QStringLiteral(".home.arpa"))) {
+        return true;
+    }
+    if (value.startsWith(QLatin1Char('[')) && value.endsWith(QLatin1Char(']'))) {
+        value = value.mid(1, value.size() - 2);
+    }
+
+    // IPv4
+    const QStringList parts = value.split(QLatin1Char('.'));
+    if (parts.size() == 4) {
+        int octets[4] = {0, 0, 0, 0};
+        for (int i = 0; i < 4; ++i) {
+            bool ok = false;
+            octets[i] = parts.at(i).toInt(&ok);
+            if (!ok || octets[i] < 0 || octets[i] > 255) {
+                return false;
+            }
+        }
+        if (octets[0] == 10 || octets[0] == 127) {
+            return true;
+        }
+        if (octets[0] == 192 && octets[1] == 168) {
+            return true;
+        }
+        if (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) {
+            return true;
+        }
+        if (octets[0] == 169 && octets[1] == 254) {
+            return true;
+        }
+        if (octets[0] == 100 && octets[1] >= 64 && octets[1] <= 127) {
+            return true;
+        }
+        return false;
+    }
+
+    // IPv6
+    if (value.contains(QLatin1Char(':'))) {
+        if (value == QStringLiteral("::1") || value == QStringLiteral("0:0:0:0:0:0:0:1")) {
+            return true;
+        }
+        return value.startsWith(QLatin1String("fc")) || value.startsWith(QLatin1String("fd"))
+               || value.startsWith(QLatin1String("fe80"));
+    }
+
+    // 域名一律按公网处理，与内核的判定保持一致。
+    return false;
+}
+
 QString ProxyNode::endpoint() const
 {
     if (address.contains(QLatin1Char(':')) && !address.startsWith(QLatin1Char('['))) {
@@ -235,7 +293,11 @@ QJsonObject ProxySettings::toJson() const
     object.insert(QStringLiteral("httpPort"), httpPort);
     object.insert(QStringLiteral("allowLan"), allowLan);
     object.insert(QStringLiteral("udp"), udp);
-    object.insert(QStringLiteral("logAccess"), logAccess);
+    object.insert(QStringLiteral("dnsEnabled"), dnsEnabled);
+    putString(object, "dnsDomestic", dnsDomestic);
+    putString(object, "dnsForeign", dnsForeign);
+    putString(object, "dnsQueryStrategy", dnsQueryStrategy);
+    object.insert(QStringLiteral("dnsViaProxy"), dnsViaProxy);
     object.insert(QStringLiteral("routingMode"), routingMode);
     putString(object, "customDirect", customDirect);
     object.insert(QStringLiteral("enableSystemProxy"), enableSystemProxy);
@@ -258,7 +320,22 @@ ProxySettings ProxySettings::fromJson(const QJsonObject &object)
     settings.httpPort = object.value(QStringLiteral("httpPort")).toInt(10809);
     settings.allowLan = object.value(QStringLiteral("allowLan")).toBool(false);
     settings.udp = object.value(QStringLiteral("udp")).toBool(true);
-    settings.logAccess = object.value(QStringLiteral("logAccess")).toBool(false);
+    settings.dnsEnabled = object.value(QStringLiteral("dnsEnabled")).toBool(true);
+    settings.dnsDomestic = readString(object, "dnsDomestic");
+    settings.dnsForeign = readString(object, "dnsForeign");
+    settings.dnsQueryStrategy = readString(object, "dnsQueryStrategy");
+    if (settings.dnsQueryStrategy.isEmpty()) {
+        settings.dnsQueryStrategy = QStringLiteral("UseIP");
+    }
+    settings.dnsViaProxy = object.value(QStringLiteral("dnsViaProxy")).toBool(false);
+    // 老版本配置文件里没有 DNS 段，首次读取时补上默认值。
+    if (!object.contains(QStringLiteral("dnsDomestic"))) {
+        settings.dnsDomestic = QStringLiteral("223.5.5.5, 119.29.29.29");
+    }
+    if (!object.contains(QStringLiteral("dnsForeign"))) {
+        settings.dnsForeign =
+            QStringLiteral("https://1.1.1.1/dns-query, https://dns.google/dns-query");
+    }
     settings.routingMode = readString(object, "routingMode");
     if (settings.routingMode.isEmpty()) {
         settings.routingMode = QStringLiteral("bypass-lan");
