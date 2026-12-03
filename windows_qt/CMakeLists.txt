@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.1.15.1 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.1.15.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -67,8 +67,8 @@ if(WIN32)
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,1,15,1
- PRODUCTVERSION 1,1,15,1
+ FILEVERSION 1,1,15,2
+ PRODUCTVERSION 1,1,15,2
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -81,12 +81,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.1.15.1"
+            VALUE "FileVersion", "1.1.15.2"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.1.15.1"
+            VALUE "ProductVersion", "1.1.15.2"
         END
     END
     BLOCK "VarFileInfo"
