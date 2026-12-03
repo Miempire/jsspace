@@ -258,6 +258,7 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
     refreshSubscriptionTable();
     refreshCoreInfo();
     updateStatus();
+    updateLatencyButtons();
 
     if (m_service) {
         connect(m_service, &ProxyService::stateChanged, this, [this](bool) { updateStatus(); });
@@ -284,6 +285,18 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
                         refreshSubscriptionTable(selectedSubscriptionId());
                     }
                 });
+        // 测速结果只改对应那一格，不重排表格。
+        connect(m_service, &ProxyService::latencyMeasured, this,
+                [this](const QString &nodeId, qint64 milliseconds) {
+                    updateLatencyCell(nodeId, milliseconds);
+                });
+        connect(m_service, &ProxyService::latencyBatchFinished, this, [this]() {
+            m_latencyTotal = 0;
+            m_latencyDone = 0;
+            updateLatencyButtons();
+            refreshServerTable(selectedNodeId());
+            appendNote(QStringLiteral("测速完成"));
+        });
         if (m_logView) {
             const QStringList history = m_service->logHistory();
             if (!history.isEmpty()) {
@@ -329,6 +342,10 @@ QWidget *ProxySettingsDialog::buildServerTab()
     }
     m_serverTable->horizontalHeader()->setMinimumSectionSize(64);
     m_serverTable->horizontalHeader()->setStretchLastSection(false);
+    // 延迟列固定宽度：测速时文本在「—」和「123 ms」之间跳，
+    // 若用 ResizeToContents 会每次都重算整列宽度，行多时非常卡。
+    m_serverTable->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Fixed);
+    m_serverTable->setColumnWidth(5, 92);
     layout->addWidget(m_serverTable, 1);
 
     auto *row1 = new QHBoxLayout();
@@ -338,15 +355,15 @@ QWidget *ProxySettingsDialog::buildServerTab()
     auto *removeBtn = new QPushButton(QStringLiteral("删除"), page);
     removeBtn->setObjectName(QStringLiteral("danger"));
     auto *currentBtn = new QPushButton(QStringLiteral("设为当前"), page);
-    auto *testBtn = new QPushButton(QStringLiteral("测速"), page);
-    auto *testAllBtn = new QPushButton(QStringLiteral("全部测速"), page);
+    m_testButton = new QPushButton(QStringLiteral("测速"), page);
+    m_testAllButton = new QPushButton(QStringLiteral("全部测速"), page);
     row1->addWidget(addBtn);
     row1->addWidget(editBtn);
     row1->addWidget(removeBtn);
     row1->addWidget(currentBtn);
     row1->addSpacing(12);
-    row1->addWidget(testBtn);
-    row1->addWidget(testAllBtn);
+    row1->addWidget(m_testButton);
+    row1->addWidget(m_testAllButton);
     row1->addStretch(1);
     layout->addLayout(row1);
 
@@ -366,8 +383,8 @@ QWidget *ProxySettingsDialog::buildServerTab()
     connect(editBtn, &QPushButton::clicked, this, &ProxySettingsDialog::editServer);
     connect(removeBtn, &QPushButton::clicked, this, &ProxySettingsDialog::removeServer);
     connect(currentBtn, &QPushButton::clicked, this, &ProxySettingsDialog::setCurrentServer);
-    connect(testBtn, &QPushButton::clicked, this, &ProxySettingsDialog::testSelected);
-    connect(testAllBtn, &QPushButton::clicked, this, &ProxySettingsDialog::testAll);
+    connect(m_testButton, &QPushButton::clicked, this, &ProxySettingsDialog::testSelected);
+    connect(m_testAllButton, &QPushButton::clicked, this, &ProxySettingsDialog::testAll);
     connect(importBtn, &QPushButton::clicked, this, &ProxySettingsDialog::importLinks);
     connect(importFileBtn, &QPushButton::clicked, this, &ProxySettingsDialog::importFile);
     connect(clipboardBtn, &QPushButton::clicked, this, &ProxySettingsDialog::importClipboard);
@@ -1299,6 +1316,54 @@ void ProxySettingsDialog::exportLinks()
                              QStringLiteral("已导出 %1 条链接到：\n%2").arg(links.size()).arg(path));
 }
 
+void ProxySettingsDialog::updateLatencyCell(const QString &nodeId, qint64 milliseconds)
+{
+    if (!m_serverTable || nodeId.isEmpty()) {
+        return;
+    }
+    for (int row = 0; row < m_serverTable->rowCount(); ++row) {
+        const QTableWidgetItem *nameItem = m_serverTable->item(row, 0);
+        if (!nameItem || nameItem->data(Qt::UserRole).toString() != nodeId) {
+            continue;
+        }
+        QTableWidgetItem *latencyItem = m_serverTable->item(row, 5);
+        if (!latencyItem) {
+            latencyItem = new QTableWidgetItem;
+            m_serverTable->setItem(row, 5, latencyItem);
+        }
+        latencyItem->setText(formatLatency(milliseconds));
+        latencyItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        latencyItem->setForeground(QColor(milliseconds < 0
+                                              ? QStringLiteral("#5b6b82")
+                                              : (milliseconds < 200
+                                                     ? QStringLiteral("#34d399")
+                                                     : (milliseconds < 600
+                                                            ? QStringLiteral("#fbbf24")
+                                                            : QStringLiteral("#f87171")))));
+        if (m_latencyTotal > 0) {
+            ++m_latencyDone;
+            if (m_serverSummary) {
+                m_serverSummary->setText(
+                    QStringLiteral("测速中 %1/%2 …（结果会逐个填入延迟列）")
+                        .arg(qMin(m_latencyDone, m_latencyTotal))
+                        .arg(m_latencyTotal));
+            }
+        }
+        return;
+    }
+}
+
+void ProxySettingsDialog::updateLatencyButtons()
+{
+    const bool busy = m_service && m_service->latencyBusy();
+    if (m_testButton) {
+        m_testButton->setEnabled(!busy);
+    }
+    if (m_testAllButton) {
+        m_testAllButton->setEnabled(!busy);
+    }
+}
+
 void ProxySettingsDialog::testSelected()
 {
     if (!m_service) {
@@ -1306,9 +1371,13 @@ void ProxySettingsDialog::testSelected()
     }
     const QString id = selectedNodeId();
     if (id.isEmpty()) {
+        appendNote(QStringLiteral("请先选中一个节点再测速"));
         return;
     }
+    m_latencyTotal = 1;
+    m_latencyDone = 0;
     m_service->testLatency(id);
+    updateLatencyButtons();
     appendNote(QStringLiteral("正在测速…"));
 }
 
@@ -1317,8 +1386,16 @@ void ProxySettingsDialog::testAll()
     if (!m_service) {
         return;
     }
+    const int count = static_cast<int>(m_service->store()->nodes().size());
+    if (count == 0) {
+        appendNote(QStringLiteral("还没有节点可以测速"));
+        return;
+    }
+    m_latencyTotal = count;
+    m_latencyDone = 0;
     m_service->testLatencyAll();
-    appendNote(QStringLiteral("正在测速全部节点…"));
+    updateLatencyButtons();
+    appendNote(QStringLiteral("正在测速 %1 个节点（并发 %2）…").arg(count).arg(8));
 }
 
 void ProxySettingsDialog::addSubscription()

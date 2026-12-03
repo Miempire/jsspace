@@ -42,6 +42,9 @@ private:
 
     void refreshServerTable(const QString &selectId = QString());
     void refreshSubscriptionTable(const QString &selectId = QString());
+    /// 只刷新某一行的延迟单元格，测速时不再整表重建。
+    void updateLatencyCell(const QString &nodeId, qint64 milliseconds);
+    void updateLatencyButtons();
     void loadSettingsToUi();
     void saveUiToSettings(bool apply);
     void updatePortHint();
@@ -83,6 +86,11 @@ private:
     // 服务器页
     QTableWidget *m_serverTable = nullptr;
     QLabel *m_serverSummary = nullptr;
+    QPushButton *m_testButton = nullptr;
+    QPushButton *m_testAllButton = nullptr;
+    /// 本轮测速的进度，用于在汇总行显示「测速中 3/20」。
+    int m_latencyTotal = 0;
+    int m_latencyDone = 0;
 
     // 订阅页
     QTableWidget *m_subscriptionTable = nullptr;

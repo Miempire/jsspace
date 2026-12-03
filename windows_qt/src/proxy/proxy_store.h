@@ -37,6 +37,10 @@ public:
     ProxyNode activeNode() const;
     bool setActiveNode(const QString &id);
 
+    /// 只更新内存里的延迟值：不落盘、不发 nodesChanged。
+    /// 测速每隔几十毫秒就有一个结果，落盘和整表重建会把界面拖死。
+    void setNodeLatency(const QString &id, qint64 milliseconds);
+
     int upsertSubscription(const ProxySubscription &subscription);
     void removeSubscription(const QString &id);
     ProxySubscription subscriptionById(const QString &id) const;

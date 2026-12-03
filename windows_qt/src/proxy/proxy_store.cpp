@@ -176,6 +176,16 @@ ProxyNode ProxyStore::activeNode() const
     return nodeById(m_settings.activeNodeId);
 }
 
+void ProxyStore::setNodeLatency(const QString &id, qint64 milliseconds)
+{
+    for (ProxyNode &node : m_nodes) {
+        if (node.id == id) {
+            node.latencyMs = milliseconds;
+            return;
+        }
+    }
+}
+
 bool ProxyStore::setActiveNode(const QString &id)
 {
     if (id == m_settings.activeNodeId) {

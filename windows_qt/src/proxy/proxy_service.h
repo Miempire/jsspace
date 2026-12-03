@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QQueue>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -57,8 +58,10 @@ public:
     }
 
     // ---- 测速 ----
+    /// 加入测速队列：并发上限内立即开始，其余排队，界面线程始终不被阻塞。
     void testLatency(const QString &nodeId);
     void testLatencyAll();
+    bool latencyBusy() const { return m_latencyActive > 0 || !m_latencyQueue.isEmpty(); }
 
     /// 端口是否可用（用于启动前检查，避免内核因端口占用直接退出）。
     static bool portAvailable(int port);
@@ -73,6 +76,8 @@ signals:
     void notice(const QString &message);
     void subscriptionFinished(const QString &subscriptionId, bool ok, const QString &message);
     void latencyMeasured(const QString &nodeId, qint64 milliseconds);
+    /// 一批测速全部结束（用于恢复按钮状态）。
+    void latencyBatchFinished();
 
 private:
     void applyApplicationProxy(bool on);
@@ -85,6 +90,11 @@ private:
     void handleSubscriptionPayload(const QString &subscriptionId, const QByteArray &payload,
                                    const QByteArray &userInfo);
 
+    // 测速队列
+    void enqueueLatency(const QString &nodeId);
+    void pumpLatency();
+    void finishLatency(const QString &nodeId, qint64 milliseconds);
+
     ProxyStore m_store;
     XrayCore m_core;
     SubscriptionFetcher m_fetcher;
@@ -92,6 +102,10 @@ private:
     QStringList m_log;
     QSet<QString> m_inFlight;
     QSet<QString> m_directRetry;
+    QQueue<QString> m_latencyQueue;
+    QSet<QString> m_latencyPending;
+    int m_latencyActive = 0;
+    int m_latencyRemaining = 0;
     bool m_systemProxyActive = false;
     bool m_initialized = false;
     QString m_lastError;

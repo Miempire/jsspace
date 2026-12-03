@@ -1,6 +1,7 @@
 #include "proxy_service.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QNetworkProxy>
 #include <QTcpServer>
@@ -8,11 +9,91 @@
 #include <QTimer>
 
 #include <functional>
+#include <utility>
 
 #include "proxy_link.h"
 #include "system_proxy.h"
 
 namespace {
+
+/// 同时进行的测速连接数。太多会把 DNS 线程池和路由表挤爆，太少又慢。
+constexpr int kLatencyParallel = 8;
+/// 单次测速的总超时（含 DNS 解析）。
+constexpr int kLatencyTimeoutMs = 6000;
+
+/// 一次 TCP 握手测速。
+///
+/// 两个关键点：
+///  1. 必须 `NoProxy` —— QTcpSocket 默认用 DefaultProxy，会走
+///     QNetworkProxy::setApplicationProxy() 设的本地代理，等于让节点
+///     「经自己」连自己，既不准又容易挂住；
+///  2. 全程异步 + 看门狗定时器，永远不阻塞界面线程。
+class LatencyProbe : public QObject
+{
+public:
+    LatencyProbe(QString nodeId, QString host, quint16 port, QObject *parent)
+        : QObject(parent)
+        , m_nodeId(std::move(nodeId))
+        , m_host(std::move(host))
+        , m_port(port)
+    {
+    }
+
+    void start(int timeoutMs, std::function<void(const QString &, qint64)> onFinished)
+    {
+        m_onFinished = std::move(onFinished);
+        m_clock.start();
+
+        m_watchdog = new QTimer(this);
+        m_watchdog->setSingleShot(true);
+        connect(m_watchdog, &QTimer::timeout, this, [this]() { complete(-1); });
+        m_watchdog->start(timeoutMs);
+
+        m_socket = new QTcpSocket(this);
+        m_socket->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+        connect(m_socket, &QTcpSocket::connected, this,
+                [this]() { complete(m_clock.elapsed()); });
+        connect(m_socket, &QTcpSocket::errorOccurred, this,
+                [this](QAbstractSocket::SocketError) { complete(-1); });
+        m_socket->connectToHost(m_host, m_port);
+    }
+
+private:
+    void complete(qint64 milliseconds)
+    {
+        if (m_finished) {
+            return;
+        }
+        m_finished = true;
+        if (m_watchdog) {
+            m_watchdog->stop();
+            m_watchdog->disconnect(this);
+        }
+        if (m_socket) {
+            m_socket->disconnect(this);
+            m_socket->abort();
+            m_socket->deleteLater();
+            m_socket = nullptr;
+        }
+        // 先取出回调再 deleteLater，避免回调里再碰这个对象。
+        auto callback = std::move(m_onFinished);
+        m_onFinished = nullptr;
+        const QString nodeId = m_nodeId;
+        deleteLater();
+        if (callback) {
+            callback(nodeId, milliseconds);
+        }
+    }
+
+    QString m_nodeId;
+    QString m_host;
+    quint16 m_port = 0;
+    QElapsedTimer m_clock;
+    QTimer *m_watchdog = nullptr;
+    QTcpSocket *m_socket = nullptr;
+    bool m_finished = false;
+    std::function<void(const QString &, qint64)> m_onFinished;
+};
 
 /// 解析订阅响应头里的 subscription-userinfo：upload=..; download=..; total=..; expire=..
 void parseUserInfo(const QByteArray &header, ProxySubscription *subscription)
@@ -454,50 +535,74 @@ void ProxyService::checkAutoUpdate()
 
 void ProxyService::testLatency(const QString &nodeId)
 {
-    const ProxyNode node = m_store.nodeById(nodeId);
-    if (!node.isValid()) {
-        return;
-    }
-
-    auto *socket = new QTcpSocket(this);
-    auto *timer = new QTimer(this);
-    timer->setSingleShot(true);
-    timer->setInterval(5000);
-    const qint64 start = QDateTime::currentMSecsSinceEpoch();
-
-    // 用 std::function 保存回调：它可以在 const lambda 里被调用，
-    // 也方便同时给 connected / error / timeout 三个信号使用。
-    const std::function<void(bool)> finish = [this, socket, timer, nodeId, start](bool ok) {
-        socket->disconnect(this);
-        timer->disconnect(this);
-        timer->stop();
-        socket->abort();
-        socket->deleteLater();
-        timer->deleteLater();
-        const qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - start;
-        const qint64 value = ok ? elapsed : -1;
-        ProxyNode current = m_store.nodeById(nodeId);
-        if (current.isValid()) {
-            current.latencyMs = value;
-            m_store.upsertNode(current);
-        }
-        emit latencyMeasured(nodeId, value);
-    };
-
-    connect(socket, &QTcpSocket::connected, this, [finish]() { finish(true); });
-    connect(socket, &QTcpSocket::errorOccurred, this, [finish](QAbstractSocket::SocketError) {
-        finish(false);
-    });
-    connect(timer, &QTimer::timeout, this, [finish]() { finish(false); });
-
-    timer->start();
-    socket->connectToHost(node.address, static_cast<quint16>(node.port));
+    enqueueLatency(nodeId);
 }
 
 void ProxyService::testLatencyAll()
 {
     const QList<ProxyNode> nodes = m_store.nodes();
     for (const ProxyNode &node : nodes) {
-        testLatency(node.id);
+        enqueueLatency(node.id);
+    }
+}
+
+void ProxyService::enqueueLatency(const QString &nodeId)
+{
+    const ProxyNode node = m_store.nodeById(nodeId);
+    if (!node.isValid()) {
+        return;
+    }
+    // 已经在队列或进行中的不重复排队，避免连点按钮把队列灌爆。
+    if (m_latencyPending.contains(nodeId)) {
+        return;
+    }
+    m_latencyPending.insert(nodeId);
+    m_latencyQueue.enqueue(nodeId);
+    ++m_latencyRemaining;
+    pumpLatency();
+}
+
+void ProxyService::pumpLatency()
+{
+    while (m_latencyActive < kLatencyParallel && !m_latencyQueue.isEmpty()) {
+        const QString nodeId = m_latencyQueue.dequeue();
+        const ProxyNode node = m_store.nodeById(nodeId);
+        if (!node.isValid()) {
+            m_latencyPending.remove(nodeId);
+            if (m_latencyRemaining > 0) {
+                --m_latencyRemaining;
+            }
+            continue;
+        }
+        ++m_latencyActive;
+        auto *probe = new LatencyProbe(nodeId, node.address,
+                                       static_cast<quint16>(node.port), this);
+        probe->start(kLatencyTimeoutMs,
+                     [this](const QString &id, qint64 milliseconds) {
+                         finishLatency(id, milliseconds);
+                     });
+    }
+}
+
+void ProxyService::finishLatency(const QString &nodeId, qint64 milliseconds)
+{
+    if (m_latencyActive > 0) {
+        --m_latencyActive;
+    }
+    m_latencyPending.remove(nodeId);
+    if (m_latencyRemaining > 0) {
+        --m_latencyRemaining;
+    }
+
+    // 只改内存、不落盘、不发 nodesChanged：避免每个结果都重写
+    // profiles.json 并整表重建，正是之前「测速卡死」的另一半原因。
+    m_store.setNodeLatency(nodeId, milliseconds);
+    emit latencyMeasured(nodeId, milliseconds);
+
+    // 有空位就继续下一个。
+    pumpLatency();
+
+    if (m_latencyRemaining == 0 && m_latencyActive == 0 && m_latencyQueue.isEmpty()) {
+        emit latencyBatchFinished();
     }
 }
