@@ -22,6 +22,9 @@ windows_qt/build-win/
 build-win/
 dist/
 
+# 代理内核（体积大，构建时由 CMake 从本地目录复制、CI 从 Release 下载）
+XrayCores/
+
 # 通用
 .DS_Store
 Thumbs.db

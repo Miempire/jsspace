@@ -1,0 +1,115 @@
+#pragma once
+
+#include <QDialog>
+#include <QString>
+
+#include "proxy_node.h"
+
+class QCheckBox;
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class QPushButton;
+class QSpinBox;
+class QTableWidget;
+class QTabWidget;
+class ProxyService;
+
+/// 托盘菜单「代理设置」打开的设置窗口。
+///
+/// 四页：
+///  1. 服务器：节点列表、导入导出、测速、切换当前节点；
+///  2. 订阅：订阅地址管理、拉取与流量信息；
+///  3. 代理：本地端口、分流、Windows 系统代理、启动行为；
+///  4. 日志：内核输出，方便排查连不上的问题。
+class ProxySettingsDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit ProxySettingsDialog(ProxyService *service, QWidget *parent = nullptr);
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
+    QWidget *buildServerTab();
+    QWidget *buildSubscriptionTab();
+    QWidget *buildProxyTab();
+    QWidget *buildLogTab();
+    QWidget *buildBottomBar();
+
+    void refreshServerTable(const QString &selectId = QString());
+    void refreshSubscriptionTable(const QString &selectId = QString());
+    void loadSettingsToUi();
+    void saveUiToSettings(bool apply);
+    void updatePortHint();
+    void updateStatus();
+    void appendLog(const QString &line);
+    void refreshCoreInfo();
+
+    // 服务器页
+    void addServer();
+    void editServer();
+    void removeServer();
+    void setCurrentServer();
+    void importLinks();
+    void importFile();
+    void importClipboard();
+    void exportLinks();
+    void testSelected();
+    void testAll();
+
+    // 订阅页
+    void addSubscription();
+    void editSubscription();
+    void removeSubscription();
+    void updateSelectedSubscription();
+
+    // 其它
+    void toggleCore();
+    void restartCore();
+    void openConfigDir();
+
+    QString selectedNodeId() const;
+    QString selectedSubscriptionId() const;
+
+    ProxyService *m_service = nullptr;
+    QTabWidget *m_tabs = nullptr;
+
+    // 服务器页
+    QTableWidget *m_serverTable = nullptr;
+    QLabel *m_serverSummary = nullptr;
+
+    // 订阅页
+    QTableWidget *m_subscriptionTable = nullptr;
+    QCheckBox *m_autoUpdateSubs = nullptr;
+    QLabel *m_subscriptionSummary = nullptr;
+
+    // 设置页
+    QCheckBox *m_mixedMode = nullptr;
+    QSpinBox *m_mixedPort = nullptr;
+    QSpinBox *m_socksPort = nullptr;
+    QSpinBox *m_httpPort = nullptr;
+    QCheckBox *m_allowLan = nullptr;
+    QCheckBox *m_udp = nullptr;
+    QCheckBox *m_enableSystemProxy = nullptr;
+    QLineEdit *m_bypassList = nullptr;
+    QCheckBox *m_restoreOnExit = nullptr;
+    QComboBox *m_routingMode = nullptr;
+    QPlainTextEdit *m_customDirect = nullptr;
+    QCheckBox *m_autoStart = nullptr;
+    QCheckBox *m_appProxy = nullptr;
+    QCheckBox *m_subViaProxy = nullptr;
+    QCheckBox *m_logAccess = nullptr;
+    QLabel *m_portHint = nullptr;
+    QPushButton *m_toggleButton = nullptr;
+
+    // 日志页
+    QPlainTextEdit *m_logView = nullptr;
+    QLabel *m_coreInfo = nullptr;
+
+    // 底部状态
+    QLabel *m_stateLabel = nullptr;
+};

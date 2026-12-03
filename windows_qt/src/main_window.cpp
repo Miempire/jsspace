@@ -2,6 +2,9 @@
 
 #include "media_session.h"
 #include "notifier.h"
+#include "proxy/proxy_service.h"
+#include "proxy/proxy_settings_dialog.h"
+#include "proxy/xray_core.h"
 #include "tools.h"
 #include "video_player.h"
 
@@ -527,7 +530,31 @@ MainWindow::MainWindow(QWidget *parent)
     buildWebView();
     buildBottomBar();
     buildShell();
+
+    // 代理服务要在托盘菜单之前创建，菜单里会引用它的状态。
+    m_proxy = new ProxyService(this);
+    connect(m_proxy, &ProxyService::stateChanged, this, [this](bool) { refreshProxyMenu(); });
+    connect(m_proxy, &ProxyService::systemProxyChanged, this,
+            [this](bool) { refreshProxyMenu(); });
+    connect(m_proxy, &ProxyService::activeNodeChanged, this,
+            [this](const QString &) { refreshProxyMenu(); });
+    connect(m_proxy, &ProxyService::notice, this, [this](const QString &message) {
+        if (m_tray && m_tray->isVisible()) {
+            m_tray->showMessage(QStringLiteral("代理"), message, QSystemTrayIcon::Information,
+                                2500);
+        }
+    });
+    connect(m_proxy, &ProxyService::errorOccurred, this, [this](const QString &message) {
+        if (m_tray && m_tray->isVisible()) {
+            m_tray->showMessage(QStringLiteral("代理"), message, QSystemTrayIcon::Warning, 4000);
+        }
+    });
+
     buildNotifications();
+
+    // 载入节点与设置，按设置决定是否自动拉起内核、自动更新订阅。
+    m_proxy->initialize();
+    refreshProxyMenu();
 
     // 系统媒体控制：把音乐/视频的标题与作者同步到音量浮层和媒体键提示。
     m_mediaSession = new MediaSession(this);
@@ -1321,6 +1348,9 @@ void MainWindow::buildTrayMenu()
     m_trayBackAction = menu->addAction(QStringLiteral("返回上一页"));
     connect(m_trayBackAction, &QAction::triggered, m_view, &QWebEngineView::back);
 
+    // 代理子菜单：状态、开关、系统代理与节点快切。
+    buildProxyMenu();
+
     // 工具子菜单：图片压缩、编码转换，以及上传/导入入口。
     QMenu *toolsMenu = menu->addMenu(QStringLiteral("工具"));
     QAction *compressAction = toolsMenu->addAction(QStringLiteral("图片压缩…"));
@@ -1407,11 +1437,16 @@ void MainWindow::buildTrayMenu()
     QAction *quitAction = menu->addAction(QStringLiteral("退出"));
     connect(quitAction, &QAction::triggered, this, [this]() {
         m_forceQuit = true;
+        // 退出前还原系统代理，避免把整机网络留在死端口上。
+        if (m_proxy) {
+            m_proxy->shutdown();
+        }
         qApp->quit();
     });
 
     // 展开时刷新动态项：返回可用性、当前曲目、开机自启状态。
     connect(menu, &QMenu::aboutToShow, this, [this]() {
+        refreshProxyMenu();
         if (m_trayBackAction) {
             m_trayBackAction->setEnabled(m_view->history()->canGoBack());
         }
@@ -1439,6 +1474,148 @@ void MainWindow::buildTrayMenu()
     });
 
     m_tray->setContextMenu(menu);
+}
+
+/// 构建托盘里的「代理」子菜单。
+///
+/// 只放高频操作：看状态、开关内核、开关系统代理、秒切节点。
+/// 全部配置都收进「代理设置…」窗口，避免托盘菜单过长。
+void MainWindow::buildProxyMenu()
+{
+    if (!m_proxy || !m_trayMenu) {
+        return;
+    }
+
+    m_proxyMenu = m_trayMenu->addMenu(QStringLiteral("代理"));
+    // 子菜单是独立对象，把托盘菜单的深色样式带过去（选择器改成通用 QMenu）。
+    m_proxyMenu->setStyleSheet(
+        m_trayMenu->styleSheet().replace(QStringLiteral("QMenu#trayMenu"),
+                                         QStringLiteral("QMenu")));
+
+    m_proxyStatusAction = m_proxyMenu->addAction(QStringLiteral("内核未运行"));
+    m_proxyStatusAction->setEnabled(false);
+
+    m_proxyToggleAction = m_proxyMenu->addAction(QStringLiteral("启动代理"));
+    connect(m_proxyToggleAction, &QAction::triggered, this, [this]() {
+        if (!m_proxy) {
+            return;
+        }
+        if (m_proxy->isRunning()) {
+            m_proxy->stop();
+        } else {
+            QString error;
+            if (!m_proxy->start(&error) && m_tray) {
+                m_tray->showMessage(QStringLiteral("代理"), error, QSystemTrayIcon::Warning, 4000);
+            }
+        }
+        refreshProxyMenu();
+    });
+
+    m_proxySystemAction = m_proxyMenu->addAction(QStringLiteral("设置 Windows 系统代理"));
+    m_proxySystemAction->setCheckable(true);
+    connect(m_proxySystemAction, &QAction::toggled, this, [this](bool on) {
+        if (!m_proxy) {
+            return;
+        }
+        ProxySettings settings = m_proxy->store()->settings();
+        if (settings.enableSystemProxy == on) {
+            return;
+        }
+        settings.enableSystemProxy = on;
+        m_proxy->store()->setSettings(settings);
+        m_proxy->applySettings();
+        refreshProxyMenu();
+    });
+
+    m_proxyNodesMenu = m_proxyMenu->addMenu(QStringLiteral("切换节点"));
+    m_proxyNodesMenu->setStyleSheet(m_proxyMenu->styleSheet());
+
+    m_proxyMenu->addSeparator();
+    QAction *settingsAction = m_proxyMenu->addAction(QStringLiteral("代理设置…"));
+    connect(settingsAction, &QAction::triggered, this, &MainWindow::openProxySettings);
+}
+
+/// 按当前内核/系统代理/节点状态刷新子菜单。
+void MainWindow::refreshProxyMenu()
+{
+    if (!m_proxy || !m_proxyMenu) {
+        return;
+    }
+    const bool running = m_proxy->isRunning();
+    const bool systemProxy = m_proxy->systemProxyActive();
+    const ProxyNode active = m_proxy->store()->activeNode();
+
+    if (m_proxyStatusAction) {
+        m_proxyStatusAction->setText(
+            running ? QStringLiteral("内核运行中 · %1")
+                          .arg(systemProxy ? QStringLiteral("系统代理已开")
+                                           : QStringLiteral("系统代理未开"))
+                    : QStringLiteral("内核未运行"));
+    }
+    if (m_proxyToggleAction) {
+        m_proxyToggleAction->setText(running ? QStringLiteral("停止代理")
+                                             : QStringLiteral("启动代理"));
+    }
+    if (m_proxySystemAction) {
+        const QSignalBlocker blocker(m_proxySystemAction);
+        m_proxySystemAction->setChecked(m_proxy->store()->settings().enableSystemProxy);
+        m_proxySystemAction->setEnabled(true);
+    }
+
+    if (m_proxyNodesMenu) {
+        m_proxyNodesMenu->clear();
+        const QList<ProxyNode> nodes = m_proxy->store()->nodes();
+        if (nodes.isEmpty()) {
+            QAction *empty = m_proxyNodesMenu->addAction(
+                QStringLiteral("还没有节点，请在「代理设置…」里导入"));
+            empty->setEnabled(false);
+        } else {
+            int shown = 0;
+            for (const ProxyNode &node : nodes) {
+                if (shown >= 30) {
+                    QAction *more = m_proxyNodesMenu->addAction(
+                        QStringLiteral("更多节点请在代理设置里切换"));
+                    more->setEnabled(false);
+                    break;
+                }
+                ++shown;
+                QString label = node.name;
+                if (!node.name.contains(node.address, Qt::CaseInsensitive)) {
+                    label = QStringLiteral("%1 · %2").arg(node.name, node.endpoint());
+                }
+                QAction *action = m_proxyNodesMenu->addAction(label);
+                action->setCheckable(true);
+                action->setChecked(!active.id.isEmpty() && node.id == active.id);
+                const QString nodeId = node.id;
+                connect(action, &QAction::triggered, this, [this, nodeId]() {
+                    if (!m_proxy) {
+                        return;
+                    }
+                    QString error;
+                    if (!m_proxy->setActiveNode(nodeId, &error) && m_tray) {
+                        m_tray->showMessage(QStringLiteral("代理"), error,
+                                            QSystemTrayIcon::Warning, 4000);
+                    }
+                    refreshProxyMenu();
+                });
+            }
+        }
+    }
+
+    if (m_tray) {
+        m_tray->setToolTip(running ? QStringLiteral("静水空间 · 代理已开启")
+                                   : QStringLiteral("静水空间"));
+    }
+}
+
+void MainWindow::openProxySettings()
+{
+    if (!m_proxy) {
+        return;
+    }
+    ProxySettingsDialog dialog(m_proxy, this);
+    dialog.exec();
+    refreshProxyMenu();
 }
 
 WebDropView::WebDropView(QWidget *parent)

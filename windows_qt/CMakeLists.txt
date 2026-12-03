@@ -27,6 +27,27 @@ set(APP_SOURCES
     src/tools.cpp
     src/video_player.h
     src/video_player.cpp
+    # ---- 代理（Xray 内核 / 系统代理 / 订阅 / 设置界面）----
+    src/proxy/proxy_node.h
+    src/proxy/proxy_node.cpp
+    src/proxy/proxy_link.h
+    src/proxy/proxy_link.cpp
+    src/proxy/xray_core.h
+    src/proxy/xray_core.cpp
+    src/proxy/system_proxy.h
+    src/proxy/system_proxy.cpp
+    src/proxy/proxy_store.h
+    src/proxy/proxy_store.cpp
+    src/proxy/subscription_fetcher.h
+    src/proxy/subscription_fetcher.cpp
+    src/proxy/proxy_service.h
+    src/proxy/proxy_service.cpp
+    src/proxy/proxy_ui.h
+    src/proxy/proxy_ui.cpp
+    src/proxy/server_edit_dialog.h
+    src/proxy/server_edit_dialog.cpp
+    src/proxy/proxy_settings_dialog.h
+    src/proxy/proxy_settings_dialog.cpp
 )
 
 if(WIN32)
@@ -92,6 +113,36 @@ target_link_libraries(JSSpaceClient PRIVATE
 if(WIN32)
     # 深色标题栏
     target_link_libraries(JSSpaceClient PRIVATE dwmapi)
+    # 系统代理需要 WinINET 的 InternetSetOption 刷新浏览器设置
+    target_link_libraries(JSSpaceClient PRIVATE wininet)
+
+    # ---------------------------------------------------------- Xray 内核
+    # 两套内核随包分发，运行时按系统原生架构挑一个（见 XrayCore::targetArchitecture）。
+    set(JSSPACE_XRAY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../XrayCores")
+    set(JSSPACE_XRAY_FILES xray.exe geoip.dat geosite.dat wintun.dll)
+    foreach(_pair "x64=Xray-windows-64" "arm64=Xray-windows-arm64-v8a")
+        string(REPLACE "=" ";" _parts "${_pair}")
+        list(GET _parts 0 _arch)
+        list(GET _parts 1 _dir)
+        set(_xray_src "${JSSPACE_XRAY_ROOT}/${_dir}")
+        if(EXISTS "${_xray_src}/xray.exe")
+            message(STATUS "打包 Xray 内核（${_arch}）：${_xray_src}")
+            add_custom_command(TARGET JSSpaceClient POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory
+                        "$<TARGET_FILE_DIR:JSSpaceClient>/xray/${_arch}")
+            foreach(_file IN LISTS JSSPACE_XRAY_FILES)
+                if(EXISTS "${_xray_src}/${_file}")
+                    add_custom_command(TARGET JSSpaceClient POST_BUILD
+                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                                "${_xray_src}/${_file}"
+                                "$<TARGET_FILE_DIR:JSSpaceClient>/xray/${_arch}/${_file}"
+                        COMMENT "复制内核文件 ${_arch}/${_file}")
+                endif()
+            endforeach()
+        else()
+            message(WARNING "未找到 Xray 内核：${_xray_src}（${_arch} 架构的代理功能不可用）")
+        endif()
+    endforeach()
 
     # 系统媒体控制（SMTC）依赖 Windows SDK 的 ABI/WRL 头文件。
     set(_smtc_sdk "")

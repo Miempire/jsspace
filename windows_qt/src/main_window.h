@@ -36,6 +36,7 @@ class QWebEngineProfile;
 class MediaSession;
 class Notifier;
 class PlayerBridge;
+class ProxyService;
 class VideoPlayerDialog;
 
 /// 支持把本地网页文件拖入窗口，交给主窗口导入「我的网页」。
@@ -104,6 +105,10 @@ private:
     void importHtmlFromPath(const QString &path);
     void applyPendingImport();
 
+    void buildProxyMenu();
+    void refreshProxyMenu();
+    void openProxySettings();
+
     QWebEngineProfile *m_profile = nullptr;
     QWebEngineView *m_view = nullptr;
     QProgressBar *m_progress = nullptr;
@@ -129,6 +134,12 @@ private:
     QAction *m_trayNextAction = nullptr;
     QAction *m_trayDndAction = nullptr;
     QAction *m_trayAutoStartAction = nullptr;
+    ProxyService *m_proxy = nullptr;
+    QMenu *m_proxyMenu = nullptr;
+    QAction *m_proxyStatusAction = nullptr;
+    QAction *m_proxyToggleAction = nullptr;
+    QAction *m_proxySystemAction = nullptr;
+    QMenu *m_proxyNodesMenu = nullptr;
     QWebChannel *m_channel = nullptr;
     MediaSession *m_mediaSession = nullptr;
     Notifier *m_notifier = nullptr;

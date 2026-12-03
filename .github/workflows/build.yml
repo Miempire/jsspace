@@ -14,6 +14,8 @@ permissions:
 env:
   FLUTTER_VERSION: '3.50.1'
   QT_VERSION: '6.8.3'
+  # 随包分发的 Xray 内核版本，x64 与 arm64 两套都会下载
+  XRAY_VERSION: 'v26.11.9'
   JSSPACE_SERVER_URL: 'https://jsspace.xyz:8443'
 
 jobs:
@@ -284,6 +286,35 @@ jobs:
         with:
           arch: x64
 
+      - name: 下载 Xray 内核
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\xray.log"
+          New-Item -ItemType Directory -Force "XrayCores" | Out-Null
+          $targets = @(
+            @{ Name = "Xray-windows-64";         Asset = "Xray-windows-64.zip" },
+            @{ Name = "Xray-windows-arm64-v8a";  Asset = "Xray-windows-arm64-v8a.zip" }
+          )
+          foreach ($target in $targets) {
+            $dest = "XrayCores/$($target.Name)"
+            if (Test-Path "$dest/xray.exe") {
+              Write-Output "已存在内核：$dest" | Tee-Object -FilePath $log -Append
+              continue
+            }
+            $url = "https://github.com/XTLS/Xray-core/releases/download/$env:XRAY_VERSION/$($target.Asset)"
+            Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+            $zip = "XrayCores/$($target.Asset)"
+            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+            Expand-Archive -Path $zip -DestinationPath $dest -Force
+            Remove-Item $zip -Force
+          }
+          Get-ChildItem "XrayCores" -Recurse -Filter xray.exe |
+            Select-Object FullName, Length | Format-Table -AutoSize |
+            Tee-Object -FilePath $log -Append
+          if (-not (Test-Path "XrayCores/Xray-windows-64/xray.exe")) { throw "Xray x64 内核下载失败" }
+          if (-not (Test-Path "XrayCores/Xray-windows-arm64-v8a/xray.exe")) { throw "Xray arm64 内核下载失败" }
+
       - name: 编译
         shell: pwsh
         run: |
@@ -301,6 +332,14 @@ jobs:
           $log = "$env:GITHUB_WORKSPACE\logs\windows-x64.log"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
+          # 内核目录（x64 + arm64 两套）由 CMake 复制到构建目录，这里同步进 dist
+          if (Test-Path "build-win/xray") {
+            Copy-Item "build-win/xray" "dist/xray" -Recurse -Force
+            Get-ChildItem "dist/xray" -Recurse | Select-Object FullName, Length |
+              Format-Table -AutoSize | Tee-Object -FilePath $log -Append
+          } else {
+            throw "构建产物缺少 xray 目录，代理功能不可用"
+          }
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-x64.zip -Force
@@ -321,7 +360,7 @@ jobs:
           if (Test-Path $lang) { $args += "/DChineseLanguage" }
           & $iscc @args *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item "dist\JSSpace-windows-x64-setup.exe" | Format-List
+          Get-Item "dist\JSSpace-windows-setup.exe" | Format-List
 
       - name: 失败时回传日志
         if: always()
@@ -342,7 +381,7 @@ jobs:
           name: windows-x64
           path: |
             JSSpace-windows-x64.zip
-            dist/JSSpace-windows-x64-setup.exe
+            dist/JSSpace-windows-setup.exe
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
@@ -369,9 +408,13 @@ jobs:
           $lines = @(
             'Windows ARM64 说明',
             '===================',
-            'Qt 6.8.3 未提供 Windows ARM64 版本的 WebEngine 模块，因此本包使用 x64 构建结果。',
-            '在 Windows 11 ARM64 设备上可直接运行（系统自带 x64 模拟层），功能与 x64 版完全一致。',
-            '也可以下载 Release 中的 JSSpace-windows-x64-setup.exe 安装包安装到本机。'
+            'Qt 6.8.3 未提供 Windows ARM64 版本的 WebEngine 模块，因此客户端外壳使用 x64 构建结果，'
+            '在 Windows 11 ARM64 设备上由系统自带的 x64 模拟层直接运行。',
+            '',
+            '代理内核不分架构：安装包内同时带有 xray\x64 与 xray\arm64 两套内核，',
+            '启动时按系统原生架构自动选择，在 ARM64 设备上运行的是原生 ARM64 内核，性能与 x64 版一致。',
+            '',
+            '也可以下载 Release 中的 JSSpace-windows-setup.exe 安装包安装到本机。'
           )
           Set-Content -Path "ARM64-说明.txt" -Value $lines -Encoding UTF8
           Compress-Archive -Path "JSSpace-windows-arm64.zip", "ARM64-说明.txt" -DestinationPath "JSSpace-windows-arm64-bundle.zip" -Force

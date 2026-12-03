@@ -17,13 +17,14 @@ DefaultDirName={autopf}\JSSpace
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist
-OutputBaseFilename=JSSpace-windows-x64-setup
+OutputBaseFilename=JSSpace-windows-setup
 SetupIconFile=..\resources\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
-Compression=lzma2
+Compression=lzma2/ultra64
+; 安装包内包含 x64 与 arm64 两套代理内核，ARM64 设备由系统模拟层运行客户端外壳
+ArchitecturesAllowed=x64compatible
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
