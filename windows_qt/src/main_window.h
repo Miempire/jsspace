@@ -11,10 +11,12 @@
 #include <QUrl>
 
 class QAction;
+class QKeyEvent;
 class QLabel;
 class QMenu;
 class QProgressBar;
 class QPushButton;
+class QShortcut;
 class QSlider;
 class QSystemTrayIcon;
 class QTimer;
@@ -23,6 +25,7 @@ class QWebChannel;
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
 class QWebEngineView;
+class MediaSession;
 class Notifier;
 class PlayerBridge;
 class VideoPlayerDialog;
@@ -36,6 +39,7 @@ public:
     ~MainWindow() override;
 
 protected:
+    void keyPressEvent(QKeyEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
 
 private:
@@ -79,8 +83,10 @@ private:
     QSlider *m_musicSeek = nullptr;
     QSlider *m_musicVolume = nullptr;
     QTimer *m_musicTimer = nullptr;
+    QShortcut *m_escShortcut = nullptr;
     bool m_musicSeeking = false;
     bool m_musicDismissed = false;
+    bool m_videoMediaActive = false;
     QSystemTrayIcon *m_tray = nullptr;
     QMenu *m_trayMenu = nullptr;
     QAction *m_trayBackAction = nullptr;
@@ -92,6 +98,7 @@ private:
     QAction *m_trayDndAction = nullptr;
     QAction *m_trayAutoStartAction = nullptr;
     QWebChannel *m_channel = nullptr;
+    MediaSession *m_mediaSession = nullptr;
     Notifier *m_notifier = nullptr;
     PlayerBridge *m_playerBridge = nullptr;
     VideoPlayerDialog *m_videoPlayer = nullptr;

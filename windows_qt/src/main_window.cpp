@@ -1,5 +1,6 @@
 #include "main_window.h"
 
+#include "media_session.h"
 #include "notifier.h"
 #include "video_player.h"
 
@@ -20,6 +21,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLinearGradient>
@@ -31,6 +33,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStandardPaths>
@@ -62,6 +65,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
+constexpr char kAppVersion[] = "1.1.0";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -218,13 +222,41 @@ const char *kMusicBridgeScript = R"JS(
     });
   }, true);
 
+  // 站点视频通常也会带作者信息，优先取常见的作者节点。
+  function authorName() {
+    var node = document.querySelector('.watch-author, .video-author, .uploader, .author');
+    if (node) return text(node);
+    var meta = document.querySelector('meta[name="author"], meta[property="article:author"]');
+    return meta ? (meta.getAttribute('content') || '').trim() : '';
+  }
+
   api.state = function () {
     if (!items.length) scan();
     var el = active();
-    if (!el) return JSON.stringify({ active: false, count: items.length });
+    if (!el) {
+      // 没有音频时检测网页内联视频，保证视频也能进入系统媒体控制。
+      var videos = document.querySelectorAll('video');
+      for (var v = 0; v < videos.length; v++) {
+        var video = videos[v];
+        if (video.paused || video.ended || !video.readyState) continue;
+        var head = document.querySelector('.watch-title, .page-head h1, h1');
+        return JSON.stringify({
+          active: true,
+          kind: 'video',
+          title: head ? text(head) : (document.title || '视频'),
+          artist: authorName(),
+          playing: true,
+          currentTime: video.currentTime || 0,
+          duration: isFinite(video.duration) ? video.duration : 0,
+          volume: typeof video.volume === 'number' ? video.volume : 1
+        });
+      }
+      return JSON.stringify({ active: false, count: items.length });
+    }
     var item = items[current];
     return JSON.stringify({
       active: true,
+      kind: 'music',
       count: items.length,
       index: current,
       title: item.title,
@@ -304,12 +336,18 @@ const char *kVideoBridgeScript = R"JS(
 
     var titleNode = document.querySelector('.watch-title, .page-head h1, h1');
     var title = titleNode ? (titleNode.textContent || '').trim() : (document.title || '');
+    var authorNode = document.querySelector('.watch-author, .video-author, .uploader, .author');
+    var artist = authorNode ? (authorNode.textContent || '').trim() : '';
+    if (!artist) {
+      var meta = document.querySelector('meta[name="author"], meta[property="article:author"]');
+      artist = meta ? (meta.getAttribute('content') || '').trim() : '';
+    }
     if (video) {
       window.__jsspaceWebVideo = video;
       try { video.pause(); } catch (e) {}
     }
     if (window.jsSpaceVideo) {
-      window.jsSpaceVideo({ url: absolute(src), title: title });
+      window.jsSpaceVideo({ url: absolute(src), title: title, artist: artist });
     }
   }
 
@@ -393,6 +431,29 @@ QString snapshotKey(const QUrl &url)
     return QString::fromLatin1(
         QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Md5).toHex());
 }
+
+/// Windows 开机自启项的注册表路径。
+const char *kRunKey = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+/// 自启命令附带 --tray，登录后只驻留托盘，不弹出主窗口。
+QString autoStartCommand()
+{
+    const QString exe =
+        QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    return QStringLiteral("\"%1\" --tray").arg(exe);
+}
+
+/// 首次运行时默认写入开机自启；用户之后关闭则不再自动写回。
+void ensureAutoStartDefault()
+{
+    QSettings settings;
+    if (settings.value(QStringLiteral("autostart/initialized"), false).toBool()) {
+        return;
+    }
+    settings.setValue(QStringLiteral("autostart/initialized"), true);
+    QSettings runKey(QString::fromLatin1(kRunKey), QSettings::NativeFormat);
+    runKey.setValue(QStringLiteral("JSSpace"), autoStartCommand());
+}
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -416,12 +477,44 @@ MainWindow::MainWindow(QWidget *parent)
     // 保留 Chrome 特征以兼容站点脚本，同时附带客户端标识供服务端识别。
     m_profile->setHttpUserAgent(QStringLiteral(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.0"));
+        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.1.0"));
 
     buildWebView();
     buildBottomBar();
     buildShell();
     buildNotifications();
+
+    // 系统媒体控制：把音乐/视频的标题与作者同步到音量浮层和媒体键提示。
+    m_mediaSession = new MediaSession(this);
+    m_mediaSession->initialize(reinterpret_cast<void *>(winId()));
+    connect(m_mediaSession, &MediaSession::toggleRequested, this, [this]() {
+        if (m_videoMediaActive && m_videoPlayer) {
+            m_videoPlayer->togglePlayback();
+        } else {
+            runMusic(QStringLiteral("toggle()"));
+        }
+    });
+    connect(m_mediaSession, &MediaSession::nextRequested, this,
+            [this]() { runMusic(QStringLiteral("next(1)")); });
+    connect(m_mediaSession, &MediaSession::previousRequested, this,
+            [this]() { runMusic(QStringLiteral("next(-1)")); });
+
+    // F11 切换全屏，Esc 仅在全屏时生效，避免影响网页自身的按键。
+    auto *fullScreenShortcut = new QShortcut(QKeySequence(Qt::Key_F11), this);
+    fullScreenShortcut->setContext(Qt::ApplicationShortcut);
+    connect(fullScreenShortcut, &QShortcut::activated, this,
+            [this]() { setFullScreenMode(!isFullScreen()); });
+    m_escShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    m_escShortcut->setContext(Qt::ApplicationShortcut);
+    m_escShortcut->setEnabled(false);
+    connect(m_escShortcut, &QShortcut::activated, this, [this]() {
+        if (isFullScreen()) {
+            setFullScreenMode(false);
+        }
+    });
+
+    // 首次启动默认开启开机自启（仅托盘启动）。
+    ensureAutoStartDefault();
 
     QSettings settings;
     const QByteArray geometry = settings.value(QStringLiteral("window/geometry")).toByteArray();
@@ -485,6 +578,9 @@ void MainWindow::buildWebView()
         m_progress->show();
         // 换页后网页音频会随页面销毁，同时收起原生播放条。
         m_musicDismissed = false;
+        if (!m_videoMediaActive && m_mediaSession) {
+            m_mediaSession->update(QString(), QString(), false, false, false);
+        }
         if (m_musicBar) {
             m_musicBar->hide();
         }
@@ -761,7 +857,9 @@ void MainWindow::buildShell()
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
 
-    auto *foot = new QLabel(QStringLiteral("静水空间客户端 · v1.0"), m_sidebar);
+    auto *foot = new QLabel(
+        QStringLiteral("静水空间客户端 · v%1").arg(QString::fromLatin1(kAppVersion)),
+        m_sidebar);
     foot->setObjectName(QStringLiteral("foot"));
     foot->setAlignment(Qt::AlignCenter);
     side->addWidget(foot);
@@ -1185,17 +1283,13 @@ void MainWindow::buildTrayMenu()
     m_trayAutoStartAction = menu->addAction(QStringLiteral("开机自动启动"));
     m_trayAutoStartAction->setCheckable(true);
     connect(m_trayAutoStartAction, &QAction::toggled, this, [](bool on) {
-        QSettings runKey(
-            QStringLiteral(
-                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-            QSettings::NativeFormat);
+        QSettings runKey(QString::fromLatin1(kRunKey), QSettings::NativeFormat);
         if (on) {
-            const QString exe =
-                QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
-            runKey.setValue(QStringLiteral("JSSpace"), QStringLiteral("\"%1\"").arg(exe));
+            runKey.setValue(QStringLiteral("JSSpace"), autoStartCommand());
         } else {
             runKey.remove(QStringLiteral("JSSpace"));
         }
+        QSettings().setValue(QStringLiteral("autostart/initialized"), true);
     });
 
     menu->addSeparator();
@@ -1209,10 +1303,11 @@ void MainWindow::buildTrayMenu()
     connect(aboutAction, &QAction::triggered, this, [this]() {
         QMessageBox::about(
             this, QStringLiteral("关于静水空间"),
-            QStringLiteral("静水空间桌面客户端\n\n"
+            QStringLiteral("静水空间桌面客户端 v%1\n\n"
                            "基于 Qt WebEngine 构建，可直接访问 jsspace.xyz 站点，"
                            "支持网页通知、下载与音乐播放。\n"
-                           "断网时会自动还原最近一次缓存的页面。"));
+                           "断网时会自动还原最近一次缓存的页面。")
+                .arg(QString::fromLatin1(kAppVersion)));
     });
 
     menu->addSeparator();
@@ -1245,15 +1340,10 @@ void MainWindow::buildTrayMenu()
                                           ? QStringLiteral("暂停播放")
                                           : QStringLiteral("继续播放"));
         }
-        QSettings runKey(
-            QStringLiteral(
-                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-            QSettings::NativeFormat);
-        const QString expected = QStringLiteral("\"%1\"").arg(
-            QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+        QSettings runKey(QString::fromLatin1(kRunKey), QSettings::NativeFormat);
         const QSignalBlocker blocker(m_trayAutoStartAction);
         m_trayAutoStartAction->setChecked(
-            runKey.value(QStringLiteral("JSSpace")).toString() == expected);
+            runKey.value(QStringLiteral("JSSpace")).toString() == autoStartCommand());
     });
 
     m_tray->setContextMenu(menu);
@@ -1343,8 +1433,18 @@ void MainWindow::playNativeVideo(const QString &payload)
                     "setTimeout(function(){window.__jsspaceVideoResume=false;},1500);})();"));
             }
         });
+        // 原生视频播放时把标题与作者交给系统媒体控制面板。
+        connect(m_videoPlayer, &VideoPlayerDialog::mediaStateChanged, this,
+                [this](const QString &title, const QString &artist, bool playing,
+                       bool active) {
+                    m_videoMediaActive = active;
+                    if (m_mediaSession) {
+                        m_mediaSession->update(title, artist, playing, active, true);
+                    }
+                });
     }
-    m_videoPlayer->play(url, obj.value(QStringLiteral("title")).toString());
+    m_videoPlayer->play(url, obj.value(QStringLiteral("title")).toString(),
+                        obj.value(QStringLiteral("artist")).toString());
 }
 
 void MainWindow::runMusic(const QString &call)
@@ -1370,6 +1470,9 @@ void MainWindow::pollMusicState()
             const QString json = value.toString();
             if (json.isEmpty()) {
                 m_musicDismissed = false;
+                if (!m_videoMediaActive && m_mediaSession) {
+                    m_mediaSession->update(QString(), QString(), false, false, false);
+                }
                 m_musicBar->hide();
                 return;
             }
@@ -1387,13 +1490,37 @@ void MainWindow::applyMusicState(const QJsonObject &state)
     if (!m_musicBar) {
         return;
     }
-    if (!state.value(QStringLiteral("active")).toBool()) {
+    const bool active = state.value(QStringLiteral("active")).toBool();
+    if (!active) {
+        // 原生视频播放期间由视频播放器接管系统媒体控制，避免被音乐轮询清空。
+        if (!m_videoMediaActive && m_mediaSession) {
+            m_mediaSession->update(QString(), QString(), false, false, false);
+        }
         m_musicDismissed = false;
         m_musicBar->hide();
         return;
     }
 
     const bool playing = state.value(QStringLiteral("playing")).toBool();
+    const QString title = state.value(QStringLiteral("title")).toString();
+    const QString artist = state.value(QStringLiteral("artist")).toString();
+    const bool video = state.value(QStringLiteral("kind")).toString()
+                       == QStringLiteral("video");
+
+    // 网页内联视频只同步到系统媒体控制，不占用底部音乐条。
+    if (video) {
+        if (!m_videoMediaActive && m_mediaSession) {
+            m_mediaSession->update(title, artist, playing, true, true);
+        }
+        m_musicDismissed = false;
+        m_musicBar->hide();
+        return;
+    }
+
+    if (!m_videoMediaActive && m_mediaSession) {
+        m_mediaSession->update(title, artist, playing, true, false);
+    }
+
     // 用户主动关闭后保持隐藏，直到网页里重新开始播放。
     if (m_musicDismissed) {
         if (!playing) {
@@ -1404,8 +1531,8 @@ void MainWindow::applyMusicState(const QJsonObject &state)
     }
     m_musicBar->show();
 
-    m_musicTitle->setText(state.value(QStringLiteral("title")).toString());
-    m_musicArtist->setText(state.value(QStringLiteral("artist")).toString());
+    m_musicTitle->setText(title);
+    m_musicArtist->setText(artist);
     m_musicPlay->setText(playing ? QStringLiteral("⏸") : QStringLiteral("▶"));
 
     const double duration = state.value(QStringLiteral("duration")).toDouble();
@@ -1602,21 +1729,25 @@ bool MainWindow::showCachedPage(const QUrl &url)
 
 void MainWindow::setFullScreenMode(bool on)
 {
+    if (m_escShortcut) {
+        m_escShortcut->setEnabled(on);
+    }
     if (on) {
-        m_windowedGeometry = geometry();
+        if (!isFullScreen()) {
+            m_windowedGeometry = geometry();
+        }
+        // 不再改动窗口标志位，避免重建原生窗口后出现无法退出的独占全屏。
         if (m_sidebar) {
             m_sidebar->hide();
         }
         statusBar()->hide();
-        setWindowFlags(windowFlags() | Qt::Window);
-        QWidget::showFullScreen();
+        showFullScreen();
     } else {
-        setWindowFlags(windowFlags() & ~Qt::Window);
         if (m_sidebar) {
             m_sidebar->show();
         }
         statusBar()->show();
-        QWidget::showNormal();
+        showNormal();
         if (m_windowedGeometry.isValid()) {
             setGeometry(m_windowedGeometry);
         }
@@ -1628,6 +1759,22 @@ void MainWindow::showFromTray()
     showNormal();
     raise();
     activateWindow();
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    // 快捷键未命中时兜底：F11 切换全屏，Esc 退出全屏。
+    if (event->key() == Qt::Key_F11) {
+        setFullScreenMode(!isFullScreen());
+        event->accept();
+        return;
+    }
+    if (event->key() == Qt::Key_Escape && isFullScreen()) {
+        setFullScreenMode(false);
+        event->accept();
+        return;
+    }
+    QMainWindow::keyPressEvent(event);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

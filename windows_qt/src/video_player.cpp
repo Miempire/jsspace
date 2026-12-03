@@ -170,6 +170,8 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
                 m_playButton->setText(state == QMediaPlayer::PlayingState
                                           ? QStringLiteral("⏸")
                                           : QStringLiteral("▶"));
+                emit mediaStateChanged(m_mediaTitle, m_mediaArtist,
+                                       state == QMediaPlayer::PlayingState, true);
             });
     connect(m_player, &QMediaPlayer::errorOccurred, this,
             [this](QMediaPlayer::Error error, const QString &message) {
@@ -191,15 +193,19 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
                 emit playFailed();
                 hide();
                 m_player->stop();
+                // stop() 会再触发一次播放状态变更，这里最后统一标记为结束。
+                emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
             });
     connect(this, &QDialog::finished, this, [this](int) {
         m_player->stop();
+        emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
     });
 }
 
 VideoPlayerDialog::~VideoPlayerDialog() = default;
 
-void VideoPlayerDialog::play(const QUrl &url, const QString &title)
+void VideoPlayerDialog::play(const QUrl &url, const QString &title,
+                             const QString &artist)
 {
     if (!url.isValid()) {
         return;
@@ -207,6 +213,8 @@ void VideoPlayerDialog::play(const QUrl &url, const QString &title)
     const QString shown = title.isEmpty() ? QStringLiteral("视频播放") : title;
     setWindowTitle(shown);
     m_title->setText(shown);
+    m_mediaTitle = shown;
+    m_mediaArtist = artist;
 
     if (m_url == url && m_player->source() == url
         && m_player->playbackState() != QMediaPlayer::StoppedState) {
@@ -224,11 +232,22 @@ void VideoPlayerDialog::play(const QUrl &url, const QString &title)
     show();
     raise();
     activateWindow();
+    emit mediaStateChanged(m_mediaTitle, m_mediaArtist, true, true);
 }
 
 void VideoPlayerDialog::stopPlayback()
 {
     m_player->stop();
+    emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
+}
+
+void VideoPlayerDialog::togglePlayback()
+{
+    if (m_player->playbackState() == QMediaPlayer::PlayingState) {
+        m_player->pause();
+    } else if (m_player->source().isValid()) {
+        m_player->play();
+    }
 }
 
 QUrl VideoPlayerDialog::directFileUrl(const QUrl &url)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QString>
 #include <QUrl>
 
 class QAudioOutput;
@@ -19,11 +20,16 @@ public:
     explicit VideoPlayerDialog(QWidget *parent = nullptr);
     ~VideoPlayerDialog() override;
 
-    void play(const QUrl &url, const QString &title);
+    void play(const QUrl &url, const QString &title,
+              const QString &artist = QString());
     void stopPlayback();
+    /// 供系统媒体键切换播放/暂停。
+    void togglePlayback();
 
 signals:
     void playFailed();
+    void mediaStateChanged(const QString &title, const QString &artist, bool playing,
+                           bool active);
 
 private:
     static QUrl directFileUrl(const QUrl &url);
@@ -37,6 +43,8 @@ private:
     QSlider *m_seek = nullptr;
     QSlider *m_volume = nullptr;
     QUrl m_url;
+    QString m_mediaTitle;
+    QString m_mediaArtist;
     bool m_seeking = false;
     bool m_fallbackTried = false;
 };

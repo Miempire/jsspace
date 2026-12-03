@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QCoreApplication>
+#include <QString>
+#include <QStringList>
 #include <QStyleFactory>
 
 #include "main_window.h"
@@ -11,6 +13,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.1.0"));
 
     // 视频与 3D 兼容：启用 GPU 光栅化、硬件解码，并允许自动播放。
     QByteArray chromium = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
@@ -39,7 +42,10 @@ int main(int argc, char *argv[])
     QApplication::setQuitOnLastWindowClosed(false);
 
     MainWindow window;
-    window.show();
+    // 开机自启时附带 --tray，登录后只驻留托盘，不弹出主窗口。
+    if (!QCoreApplication::arguments().contains(QStringLiteral("--tray"))) {
+        window.show();
+    }
 
     return app.exec();
 }
