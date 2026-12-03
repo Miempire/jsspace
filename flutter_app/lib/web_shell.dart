@@ -36,6 +36,7 @@ class _ShellTab {
 const List<_ShellTab> _tabs = <_ShellTab>[
   _ShellTab('文章', Icons.article_outlined, '/Posts'),
   _ShellTab('视频', Icons.play_circle_outline, '/Videos'),
+  _ShellTab('音乐', Icons.music_note_outlined, '/Music'),
   _ShellTab('我的', Icons.person_outline, '', local: true),
 ];
 
