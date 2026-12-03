@@ -2,15 +2,9 @@
 
 #include <QMetaObject>
 
-#include <cstdint>
-#include <string>
-#include <type_traits>
-
-// 仅在 CMake 找到 Windows SDK 的 C++/WinRT 头文件并链接 WindowsApp 时启用 SMTC。
-#if defined(_WIN32) && defined(JSSPACE_HAS_SMTC) && defined(__has_include)
-#if __has_include(<winrt/Windows.Media.h>)
+// Windows SDK 提供 ABI 头文件且 CMake 已链接 WindowsApp 时启用 SMTC。
+#if defined(_WIN32) && defined(JSSPACE_HAS_SMTC)
 #define JSSPACE_SMTC_READY 1
-#endif
 #endif
 
 #ifdef JSSPACE_SMTC_READY
@@ -19,8 +13,16 @@
 #endif
 #include <windows.h>
 
-#include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Media.h>
+#include <roapi.h>
+#include <wrl.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
+#include <wrl/wrappers/hstring.h>
+
+#include <windows.media.h>
+#include <systemmediatransportcontrolsinterop.h>
+
+using Microsoft::WRL::ComPtr;
 #endif
 
 struct MediaSession::Impl
@@ -32,31 +34,10 @@ struct MediaSession::Impl
     QString storedTitle;
     QString storedArtist;
 #ifdef JSSPACE_SMTC_READY
-    winrt::Windows::Media::SystemMediaTransportControls controls{nullptr};
-    winrt::event_token buttonToken{};
+    ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> controls;
+    ::EventRegistrationToken buttonToken{};
 #endif
 };
-
-#ifdef JSSPACE_SMTC_READY
-namespace {
-
-/// 不同版本 SDK 对 HWND 的投影类型略有差异，这里按可调用性自动适配。
-template <typename Interop>
-auto smtcForWindow(Interop const &interop, HWND hwnd)
-{
-    using Fn = decltype(&Interop::GetForWindow);
-    if constexpr (std::is_invocable_v<Fn, Interop, HWND>) {
-        return interop.GetForWindow(hwnd);
-    } else if constexpr (std::is_invocable_v<Fn, Interop, void *>) {
-        return interop.GetForWindow(reinterpret_cast<void *>(hwnd));
-    } else {
-        return interop.GetForWindow(static_cast<std::uint64_t>(
-            reinterpret_cast<std::uintptr_t>(hwnd)));
-    }
-}
-
-} // namespace
-#endif
 
 MediaSession::MediaSession(QObject *parent)
     : QObject(parent)
@@ -67,14 +48,17 @@ MediaSession::MediaSession(QObject *parent)
 MediaSession::~MediaSession()
 {
 #ifdef JSSPACE_SMTC_READY
-    if (m_impl && m_impl->ready) {
+    if (m_impl && m_impl->controls) {
         try {
-            m_impl->controls.ButtonPressed(m_impl->buttonToken);
-            m_impl->controls.PlaybackStatus(
-                winrt::Windows::Media::MediaPlaybackStatus::Closed);
-            auto updater = m_impl->controls.DisplayUpdater();
-            updater.ClearAll();
-            updater.Update();
+            m_impl->controls->remove_ButtonPressed(m_impl->buttonToken);
+            m_impl->controls->put_PlaybackStatus(
+                ABI::Windows::Media::MediaPlaybackStatus_Closed);
+            ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater>
+                updater;
+            if (SUCCEEDED(m_impl->controls->get_DisplayUpdater(&updater)) && updater) {
+                updater->ClearAll();
+                updater->Update();
+            }
         } catch (...) {
             // 退出阶段系统接口不可用时忽略，避免影响关闭流程。
         }
@@ -88,47 +72,62 @@ void MediaSession::initialize(void *nativeHandle)
     if (!nativeHandle || m_impl->ready) {
         return;
     }
-    // C++/WinRT 要求线程已初始化 COM；主线程通常已是 STA，重复初始化会被忽略。
-    try {
-        winrt::init_apartment(winrt::apartment_type::single_threaded);
-    } catch (...) {
+    // WinRT 需要线程初始化 COM；同模式重复初始化会返回 S_FALSE。
+    const HRESULT init = RoInitialize(RO_INIT_SINGLETHREADED);
+    if (FAILED(init) && init != RPC_E_CHANGED_MODE) {
+        return;
     }
     try {
-        const auto interop = winrt::get_activation_factory<
-            winrt::Windows::Media::SystemMediaTransportControls,
-            winrt::Windows::Media::ISystemMediaTransportControlsInterop>();
-        auto controls = smtcForWindow(interop, reinterpret_cast<HWND>(nativeHandle));
-        if (!controls) {
+        Microsoft::WRL::Wrappers::HStringReference className(
+            L"Windows.Media.SystemMediaTransportControls");
+        ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsInterop> interop;
+        HRESULT hr = RoGetActivationFactory(
+            className.Get(), IID_PPV_ARGS(&interop));
+        if (FAILED(hr) || !interop) {
             return;
         }
-        controls.IsEnabled(true);
-        controls.IsPlayEnabled(true);
-        controls.IsPauseEnabled(true);
-        controls.IsNextEnabled(true);
-        controls.IsPreviousEnabled(true);
-        controls.PlaybackStatus(winrt::Windows::Media::MediaPlaybackStatus::Closed);
-        m_impl->controls = controls;
+        ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> controls;
+        hr = interop->GetForWindow(reinterpret_cast<HWND>(nativeHandle),
+                                   IID_PPV_ARGS(&controls));
+        if (FAILED(hr) || !controls) {
+            return;
+        }
+        controls->put_IsEnabled(TRUE);
+        controls->put_IsPlayEnabled(TRUE);
+        controls->put_IsPauseEnabled(TRUE);
+        controls->put_IsNextEnabled(TRUE);
+        controls->put_IsPreviousEnabled(TRUE);
+        controls->put_PlaybackStatus(ABI::Windows::Media::MediaPlaybackStatus_Closed);
+
         // 系统媒体键回调用 WinRT 线程触发，统一切回 Qt 主线程处理。
-        m_impl->buttonToken = m_impl->controls.ButtonPressed(
-            [this](winrt::Windows::Media::SystemMediaTransportControls const &,
-                   winrt::Windows::Media::
-                       SystemMediaTransportControlsButtonPressedEventArgs const &args) {
-                const auto button = args.Button();
+        auto handler = Microsoft::WRL::Callback<
+            ABI::Windows::Media::ISystemMediaTransportControlsButtonPressedEventHandler>(
+            [this](ABI::Windows::Media::ISystemMediaTransportControls *,
+                   ABI::Windows::Media::
+                       ISystemMediaTransportControlsButtonPressedEventArgs *args)
+                -> HRESULT {
+                ABI::Windows::Media::SystemMediaTransportControlsButton button{};
+                if (!args || FAILED(args->get_Button(&button))) {
+                    return S_OK;
+                }
                 QMetaObject::invokeMethod(
                     this,
                     [this, button]() {
-                        using Button =
-                            winrt::Windows::Media::SystemMediaTransportControlsButton;
                         switch (button) {
-                        case Button::Play:
-                        case Button::Pause:
-                        case Button::Stop:
+                        case ABI::Windows::Media::
+                            SystemMediaTransportControlsButton_Play:
+                        case ABI::Windows::Media::
+                            SystemMediaTransportControlsButton_Pause:
+                        case ABI::Windows::Media::
+                            SystemMediaTransportControlsButton_Stop:
                             emit toggleRequested();
                             break;
-                        case Button::Next:
+                        case ABI::Windows::Media::
+                            SystemMediaTransportControlsButton_Next:
                             emit nextRequested();
                             break;
-                        case Button::Previous:
+                        case ABI::Windows::Media::
+                            SystemMediaTransportControlsButton_Previous:
                             emit previousRequested();
                             break;
                         default:
@@ -136,7 +135,16 @@ void MediaSession::initialize(void *nativeHandle)
                         }
                     },
                     Qt::QueuedConnection);
+                return S_OK;
             });
+        if (!handler) {
+            return;
+        }
+        hr = controls->add_ButtonPressed(handler.Get(), &m_impl->buttonToken);
+        if (FAILED(hr)) {
+            return;
+        }
+        m_impl->controls = controls;
         m_impl->ready = true;
     } catch (...) {
         m_impl->ready = false;
@@ -150,7 +158,7 @@ void MediaSession::update(const QString &title, const QString &artist, bool play
                           bool active, bool video)
 {
 #ifdef JSSPACE_SMTC_READY
-    if (!m_impl->ready) {
+    if (!m_impl->ready || !m_impl->controls) {
         return;
     }
     // 播放进度每 700ms 轮询一次，元数据未变时无需重复提交。
@@ -166,31 +174,42 @@ void MediaSession::update(const QString &title, const QString &artist, bool play
     m_impl->storedArtist = artist;
 
     try {
-        using namespace winrt::Windows::Media;
-        auto updater = m_impl->controls.DisplayUpdater();
-        if (!active) {
-            m_impl->controls.PlaybackStatus(MediaPlaybackStatus::Closed);
-            updater.ClearAll();
-            updater.Update();
+        ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater>
+            updater;
+        if (FAILED(m_impl->controls->get_DisplayUpdater(&updater)) || !updater) {
             return;
         }
-        const winrt::hstring htitle(title.toStdWString());
-        const winrt::hstring hartist(artist.toStdWString());
-        if (video) {
-            updater.Type(MediaPlaybackType::Video);
-            auto props = updater.VideoProperties();
-            props.Title(htitle);
-            // 视频没有独立的作者字段，作者放在副标题里展示。
-            props.Subtitle(hartist);
-        } else {
-            updater.Type(MediaPlaybackType::Music);
-            auto props = updater.MusicProperties();
-            props.Title(htitle);
-            props.Artist(hartist);
+        if (!active) {
+            m_impl->controls->put_PlaybackStatus(
+                ABI::Windows::Media::MediaPlaybackStatus_Closed);
+            updater->ClearAll();
+            updater->Update();
+            return;
         }
-        updater.Update();
-        m_impl->controls.PlaybackStatus(playing ? MediaPlaybackStatus::Playing
-                                                : MediaPlaybackStatus::Paused);
+        Microsoft::WRL::Wrappers::HString htitle;
+        Microsoft::WRL::Wrappers::HString hartist;
+        htitle.Set(title.toStdWString().c_str());
+        hartist.Set(artist.toStdWString().c_str());
+        if (video) {
+            updater->put_Type(ABI::Windows::Media::MediaPlaybackType_Video);
+            ComPtr<ABI::Windows::Media::IVideoDisplayProperties> props;
+            if (SUCCEEDED(updater->get_VideoProperties(&props)) && props) {
+                props->put_Title(htitle.Get());
+                // 视频没有独立的作者字段，作者放在副标题里展示。
+                props->put_Subtitle(hartist.Get());
+            }
+        } else {
+            updater->put_Type(ABI::Windows::Media::MediaPlaybackType_Music);
+            ComPtr<ABI::Windows::Media::IMusicDisplayProperties> props;
+            if (SUCCEEDED(updater->get_MusicProperties(&props)) && props) {
+                props->put_Title(htitle.Get());
+                props->put_Artist(hartist.Get());
+            }
+        }
+        updater->Update();
+        m_impl->controls->put_PlaybackStatus(
+            playing ? ABI::Windows::Media::MediaPlaybackStatus_Playing
+                    : ABI::Windows::Media::MediaPlaybackStatus_Paused);
     } catch (...) {
         // 系统媒体控制不可用时静默降级，不影响客户端其它功能。
     }
