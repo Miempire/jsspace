@@ -13,7 +13,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.1.5"));
 
     // 视频与 3D 兼容：启用 GPU 光栅化、硬件解码，并允许自动播放。
     QByteArray chromium = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");

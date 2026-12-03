@@ -75,7 +75,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.1.0";
+constexpr char kAppVersion[] = "1.1.5";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -495,7 +495,7 @@ MainWindow::MainWindow(QWidget *parent)
     // 保留 Chrome 特征以兼容站点脚本，同时附带客户端标识供服务端识别。
     m_profile->setHttpUserAgent(QStringLiteral(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.1.0"));
+        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.1.5"));
 
     // 原生上传复用网页的登录 Cookie，避免用户重复登录。
     m_network = new QNetworkAccessManager(this);
