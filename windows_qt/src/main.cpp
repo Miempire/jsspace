@@ -18,8 +18,18 @@ int main(int argc, char *argv[])
         chromium += " --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
                     " --enable-accelerated-video-decode"
                     " --autoplay-policy=no-user-gesture-required";
-        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", chromium.trimmed());
     }
+    // 站内页面会调用第三方与局域网接口，客户端放宽同源/跨域限制，
+    // 避免部分接口被 CORS、混合内容或私有网络访问策略拦截后显示不可达。
+    if (!chromium.contains("--disable-web-security")) {
+        chromium += " --disable-web-security --disable-site-isolation-trials"
+                    " --allow-running-insecure-content"
+                    " --disable-features=IsolateOrigins,site-per-process,"
+                    "BlockInsecurePrivateNetworkRequests,"
+                    "PrivateNetworkAccessSendPreflights,"
+                    "PrivateNetworkAccessRespectPreflightResults";
+    }
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", chromium.trimmed());
 
     QApplication app(argc, argv);
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。

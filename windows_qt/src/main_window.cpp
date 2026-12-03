@@ -431,6 +431,10 @@ void MainWindow::buildWebView()
     webSettings->setAttribute(QWebEngineSettings::Accelerated2dCanvasEnabled, true);
     webSettings->setAttribute(QWebEngineSettings::ScreenCaptureEnabled, true);
     webSettings->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard, true);
+    // 部分页面混用 HTTP 接口或本地资源，客户端放宽限制，避免接口被判为不可达。
+    webSettings->setAttribute(QWebEngineSettings::AllowRunningInsecureContent, true);
+    webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
+    webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
 
     m_view = new QWebEngineView(this);
     m_view->setPage(page);
