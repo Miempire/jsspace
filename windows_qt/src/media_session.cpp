@@ -14,9 +14,7 @@
 #include <windows.h>
 
 #include <roapi.h>
-#include <wrl.h>
 #include <wrl/client.h>
-#include <wrl/implements.h>
 #include <wrl/wrappers/corewrappers.h>
 
 #include <windows.media.h>
@@ -35,7 +33,6 @@ struct MediaSession::Impl
     QString storedArtist;
 #ifdef JSSPACE_SMTC_READY
     ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> controls;
-    ::EventRegistrationToken buttonToken{};
 #endif
 };
 
@@ -50,7 +47,6 @@ MediaSession::~MediaSession()
 #ifdef JSSPACE_SMTC_READY
     if (m_impl && m_impl->controls) {
         try {
-            m_impl->controls->remove_ButtonPressed(m_impl->buttonToken);
             m_impl->controls->put_PlaybackStatus(
                 ABI::Windows::Media::MediaPlaybackStatus_Closed);
             ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater>
@@ -80,7 +76,8 @@ void MediaSession::initialize(void *nativeHandle)
     try {
         Microsoft::WRL::Wrappers::HStringReference className(
             L"Windows.Media.SystemMediaTransportControls");
-        ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsInterop> interop;
+        // 该互操作接口由 interop 头文件声明在全局命名空间，而非 ABI 命名空间。
+        ComPtr<ISystemMediaTransportControlsInterop> interop;
         HRESULT hr = RoGetActivationFactory(
             className.Get(), IID_PPV_ARGS(&interop));
         if (FAILED(hr) || !interop) {
@@ -98,52 +95,6 @@ void MediaSession::initialize(void *nativeHandle)
         controls->put_IsNextEnabled(TRUE);
         controls->put_IsPreviousEnabled(TRUE);
         controls->put_PlaybackStatus(ABI::Windows::Media::MediaPlaybackStatus_Closed);
-
-        // 系统媒体键回调用 WinRT 线程触发，统一切回 Qt 主线程处理。
-        auto handler = Microsoft::WRL::Callback<
-            ABI::Windows::Media::ISystemMediaTransportControlsButtonPressedEventHandler>(
-            [this](ABI::Windows::Media::ISystemMediaTransportControls *,
-                   ABI::Windows::Media::
-                       ISystemMediaTransportControlsButtonPressedEventArgs *args)
-                -> HRESULT {
-                ABI::Windows::Media::SystemMediaTransportControlsButton button{};
-                if (!args || FAILED(args->get_Button(&button))) {
-                    return S_OK;
-                }
-                QMetaObject::invokeMethod(
-                    this,
-                    [this, button]() {
-                        switch (button) {
-                        case ABI::Windows::Media::
-                            SystemMediaTransportControlsButton_Play:
-                        case ABI::Windows::Media::
-                            SystemMediaTransportControlsButton_Pause:
-                        case ABI::Windows::Media::
-                            SystemMediaTransportControlsButton_Stop:
-                            emit toggleRequested();
-                            break;
-                        case ABI::Windows::Media::
-                            SystemMediaTransportControlsButton_Next:
-                            emit nextRequested();
-                            break;
-                        case ABI::Windows::Media::
-                            SystemMediaTransportControlsButton_Previous:
-                            emit previousRequested();
-                            break;
-                        default:
-                            break;
-                        }
-                    },
-                    Qt::QueuedConnection);
-                return S_OK;
-            });
-        if (!handler) {
-            return;
-        }
-        hr = controls->add_ButtonPressed(handler.Get(), &m_impl->buttonToken);
-        if (FAILED(hr)) {
-            return;
-        }
         m_impl->controls = controls;
         m_impl->ready = true;
     } catch (...) {
