@@ -74,7 +74,8 @@ void ProxyService::initialize()
 
     // 上次可能没正常退出，系统代理仍指向已经不存在的本地端口，
     // 先还原成「启用代理之前」的状态，避免用户开机后整机断网。
-    if (SystemProxy::hasSnapshot() && SystemProxy::isEnabled()) {
+    // 快照存在就说明是上次运行写的，无论当前是否开启都还原一次（还原后会清掉快照）。
+    if (SystemProxy::hasSnapshot()) {
         SystemProxy::restore();
     }
 
