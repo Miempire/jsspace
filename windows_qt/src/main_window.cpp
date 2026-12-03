@@ -2,9 +2,19 @@
 
 #include "media_session.h"
 #include "notifier.h"
+#include "tools.h"
 #include "video_player.h"
 
 #include <QAction>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QHttpMultiPart>
+#include <QMimeData>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QWebEngineCookieStore>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -432,6 +442,14 @@ QString snapshotKey(const QUrl &url)
         QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Md5).toHex());
 }
 
+/// 判断是否为可导入「我的网页」的网页文件。
+bool isHtmlFile(const QString &path)
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    return suffix == QStringLiteral("html") || suffix == QStringLiteral("htm")
+           || suffix == QStringLiteral("xhtml");
+}
+
 /// Windows 开机自启项的注册表路径。
 const char *kRunKey = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
@@ -478,6 +496,33 @@ MainWindow::MainWindow(QWidget *parent)
     m_profile->setHttpUserAgent(QStringLiteral(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.1.0"));
+
+    // 原生上传复用网页的登录 Cookie，避免用户重复登录。
+    m_network = new QNetworkAccessManager(this);
+    QWebEngineCookieStore *cookieStore = m_profile->cookieStore();
+    connect(cookieStore, &QWebEngineCookieStore::cookieAdded, this,
+            [this](const QNetworkCookie &cookie) {
+                for (int i = 0; i < m_cookies.size(); ++i) {
+                    if (m_cookies[i].name() == cookie.name()
+                        && m_cookies[i].domain() == cookie.domain()
+                        && m_cookies[i].path() == cookie.path()) {
+                        m_cookies[i] = cookie;
+                        return;
+                    }
+                }
+                m_cookies.append(cookie);
+            });
+    connect(cookieStore, &QWebEngineCookieStore::cookieRemoved, this,
+            [this](const QNetworkCookie &cookie) {
+                for (int i = m_cookies.size() - 1; i >= 0; --i) {
+                    if (m_cookies[i].name() == cookie.name()
+                        && m_cookies[i].domain() == cookie.domain()
+                        && m_cookies[i].path() == cookie.path()) {
+                        m_cookies.removeAt(i);
+                    }
+                }
+            });
+    cookieStore->loadAllCookies();
 
     buildWebView();
     buildBottomBar();
@@ -550,8 +595,21 @@ void MainWindow::buildWebView()
     webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
     webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
 
-    m_view = new QWebEngineView(this);
+    auto *view = new WebDropView(this);
+    view->filesDropped = [this](const QStringList &paths) {
+        for (const QString &path : paths) {
+            if (isHtmlFile(path)) {
+                importHtmlFromPath(path);
+                return;
+            }
+        }
+    };
+    m_view = view;
     m_view->setPage(page);
+    // 右键菜单替换为原生菜单，额外提供上传与工具入口。
+    m_view->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_view, &QWidget::customContextMenuRequested, this,
+            &MainWindow::showViewContextMenu);
 
     // 新窗口请求直接在同一个视图内打开，保持单窗口体验。
     connect(page, &QWebEnginePage::newWindowRequested, this,
@@ -598,6 +656,18 @@ void MainWindow::buildWebView()
             refreshShell();
             // 记录页面快照，断网时可以还原出上次看到的界面。
             savePageSnapshot(m_view->url());
+            // 携带了待导入的网页文件时，等「我的网页」加载完成后填入表单。
+            if (m_pendingImportActive) {
+                if (m_view->url().path().compare(QStringLiteral("/Mine"), Qt::CaseInsensitive) == 0) {
+                    applyPendingImport();
+                } else {
+                    m_pendingImportActive = false;
+                    m_pendingImport = QJsonObject();
+                    QMessageBox::information(
+                        this, QStringLiteral("导入网页"),
+                        QStringLiteral("打开「我的网页」需要登录，请登录后重新导入。"));
+                }
+            }
         } else if (!m_showingError) {
             m_showingError = true;
             // 优先回放本地快照，没有快照时才显示错误页。
@@ -1251,6 +1321,28 @@ void MainWindow::buildTrayMenu()
     m_trayBackAction = menu->addAction(QStringLiteral("返回上一页"));
     connect(m_trayBackAction, &QAction::triggered, m_view, &QWebEngineView::back);
 
+    // 工具子菜单：图片压缩、编码转换，以及上传/导入入口。
+    QMenu *toolsMenu = menu->addMenu(QStringLiteral("工具"));
+    QAction *compressAction = toolsMenu->addAction(QStringLiteral("图片压缩…"));
+    connect(compressAction, &QAction::triggered, this, [this]() {
+        ImageCompressDialog dialog(this);
+        dialog.exec();
+    });
+    QAction *encodingAction = toolsMenu->addAction(QStringLiteral("编码转换…"));
+    connect(encodingAction, &QAction::triggered, this, [this]() {
+        EncodingToolDialog dialog(this);
+        dialog.exec();
+    });
+    toolsMenu->addSeparator();
+    QAction *uploadImageAction = toolsMenu->addAction(QStringLiteral("上传图片资源…"));
+    connect(uploadImageAction, &QAction::triggered, this,
+            [this]() { uploadMediaFile(QStringLiteral("image")); });
+    QAction *uploadVideoAction = toolsMenu->addAction(QStringLiteral("上传视频资源…"));
+    connect(uploadVideoAction, &QAction::triggered, this,
+            [this]() { uploadMediaFile(QStringLiteral("video")); });
+    QAction *importPageAction = toolsMenu->addAction(QStringLiteral("导入网页文件到「我的网页」…"));
+    connect(importPageAction, &QAction::triggered, this, &MainWindow::importHtmlFile);
+
     menu->addSeparator();
 
     m_trayMusicTitle = menu->addAction(QStringLiteral("正在播放"));
@@ -1347,6 +1439,316 @@ void MainWindow::buildTrayMenu()
     });
 
     m_tray->setContextMenu(menu);
+}
+
+WebDropView::WebDropView(QWidget *parent)
+    : QWebEngineView(parent)
+{
+    setAcceptDrops(true);
+}
+
+void WebDropView::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData() && event->mimeData()->hasUrls()) {
+        for (const QUrl &url : event->mimeData()->urls()) {
+            if (url.isLocalFile() && isHtmlFile(url.toLocalFile())) {
+                event->acceptProposedAction();
+                return;
+            }
+        }
+    }
+    QWebEngineView::dragEnterEvent(event);
+}
+
+void WebDropView::dropEvent(QDropEvent *event)
+{
+    if (event->mimeData() && event->mimeData()->hasUrls()) {
+        QStringList paths;
+        for (const QUrl &url : event->mimeData()->urls()) {
+            if (url.isLocalFile() && isHtmlFile(url.toLocalFile())) {
+                paths << url.toLocalFile();
+            }
+        }
+        if (!paths.isEmpty()) {
+            event->acceptProposedAction();
+            if (filesDropped) {
+                filesDropped(paths);
+            }
+            return;
+        }
+    }
+    QWebEngineView::dropEvent(event);
+}
+
+void MainWindow::showViewContextMenu(const QPoint &pos)
+{
+    QMenu menu(this);
+    if (QWebEnginePage *page = m_view->page()) {
+        menu.addAction(page->action(QWebEnginePage::Back));
+        menu.addAction(page->action(QWebEnginePage::Forward));
+        menu.addAction(page->action(QWebEnginePage::Reload));
+        menu.addSeparator();
+        menu.addAction(page->action(QWebEnginePage::Copy));
+        menu.addAction(page->action(QWebEnginePage::SelectAll));
+        menu.addSeparator();
+    }
+
+    QAction *uploadImage = menu.addAction(QStringLiteral("上传图片到图片资源…"));
+    QAction *uploadVideo = menu.addAction(QStringLiteral("上传视频到视频资源…"));
+    QAction *importPage = menu.addAction(QStringLiteral("导入网页文件到「我的网页」…"));
+    menu.addSeparator();
+    QAction *compress = menu.addAction(QStringLiteral("图片压缩…"));
+    QAction *encoding = menu.addAction(QStringLiteral("编码转换…"));
+
+    QAction *chosen = menu.exec(m_view->mapToGlobal(pos));
+    if (!chosen) {
+        return;
+    }
+    if (chosen == uploadImage) {
+        uploadMediaFile(QStringLiteral("image"));
+    } else if (chosen == uploadVideo) {
+        uploadMediaFile(QStringLiteral("video"));
+    } else if (chosen == importPage) {
+        importHtmlFile();
+    } else if (chosen == compress) {
+        ImageCompressDialog dialog(this);
+        dialog.exec();
+    } else if (chosen == encoding) {
+        EncodingToolDialog dialog(this);
+        dialog.exec();
+    }
+}
+
+QString MainWindow::cookieHeaderFor(const QUrl &url) const
+{
+    QStringList parts;
+    const QString host = url.host();
+    for (const QNetworkCookie &cookie : m_cookies) {
+        if (cookie.isSecure() && url.scheme() != QStringLiteral("https")) {
+            continue;
+        }
+        QString domain = cookie.domain();
+        if (domain.startsWith(QLatin1Char('.'))) {
+            domain = domain.mid(1);
+        }
+        if (!domain.isEmpty() && host != domain
+            && !host.endsWith(QStringLiteral(".") + domain)) {
+            continue;
+        }
+        parts << QString::fromLatin1(cookie.toRawForm(QNetworkCookie::NameAndValueOnly));
+    }
+    return parts.join(QStringLiteral("; "));
+}
+
+void MainWindow::uploadMediaFile(const QString &kind)
+{
+    const bool video = kind == QStringLiteral("video");
+    const QString path = QFileDialog::getOpenFileName(
+        this, video ? QStringLiteral("选择要上传的视频") : QStringLiteral("选择要上传的图片"),
+        QString(),
+        video ? QStringLiteral("视频文件 (*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.flv)")
+              : QStringLiteral("图片文件 (*.jpg *.jpeg *.png *.gif *.webp *.bmp *.avif)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    startMediaUpload(path, video);
+}
+
+void MainWindow::startMediaUpload(const QString &path, bool video)
+{
+    if (!m_network || !m_view || !m_view->page()) {
+        return;
+    }
+    const QUrl base = m_view->url().isEmpty() ? m_homeUrl : m_view->url();
+    const QUrl endpoint = base.resolved(QUrl(QStringLiteral("/api/media/upload")));
+    const QString fileName = QFileInfo(path).fileName();
+
+    statusBar()->showMessage(QStringLiteral("正在读取登录状态…"));
+    m_view->page()->runJavaScript(
+        QStringLiteral("(function(){var m=document.querySelector('meta[name=\"csrf-token\"]');"
+                       "return m?m.content:'';})()"),
+        [this, path, video, endpoint, fileName](const QVariant &token) {
+            const QString csrf = token.toString();
+            if (csrf.isEmpty()) {
+                statusBar()->clearMessage();
+                QMessageBox::warning(
+                    this, QStringLiteral("上传失败"),
+                    QStringLiteral("没有找到登录凭证，请先在客户端中登录网站再上传。"));
+                return;
+            }
+            sendMediaUpload(path, video, endpoint, fileName, csrf);
+        });
+}
+
+void MainWindow::sendMediaUpload(const QString &path, bool video, const QUrl &endpoint,
+                                 const QString &fileName, const QString &csrf)
+{
+    auto *file = new QFile(path);
+    if (!file->open(QIODevice::ReadOnly)) {
+        delete file;
+        QMessageBox::warning(this, QStringLiteral("上传失败"),
+                             QStringLiteral("无法读取文件：%1").arg(path));
+        return;
+    }
+
+    auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    auto addField = [multi](const QString &name, const QString &value) {
+        QHttpPart part;
+        part.setHeader(QNetworkRequest::ContentDispositionHeader,
+                       QStringLiteral("form-data; name=\"%1\"").arg(name));
+        part.setBody(value.toUtf8());
+        multi->append(part);
+    };
+    addField(QStringLiteral("name"), QFileInfo(fileName).completeBaseName());
+    addField(QStringLiteral("preset"), QStringLiteral("standard"));
+    addField(QStringLiteral("transcode"), video ? QStringLiteral("1") : QStringLiteral("0"));
+
+    QHttpPart filePart;
+    filePart.setHeader(QNetworkRequest::ContentDispositionHeader,
+                       QStringLiteral("form-data; name=\"file\"; filename=\"%1\"").arg(fileName));
+    filePart.setHeader(QNetworkRequest::ContentTypeHeader,
+                       QStringLiteral("application/octet-stream"));
+    filePart.setBodyDevice(file);
+    file->setParent(multi);
+    multi->append(filePart);
+
+    QNetworkRequest request(endpoint);
+    request.setHeader(QNetworkRequest::ContentTypeHeader,
+                      QStringLiteral("multipart/form-data; boundary=%1")
+                          .arg(QString::fromLatin1(multi->boundary())));
+    request.setRawHeader("X-CSRF-TOKEN", csrf.toUtf8());
+    request.setRawHeader("Cookie", cookieHeaderFor(endpoint).toUtf8());
+    request.setRawHeader("X-Requested-With", "XMLHttpRequest");
+
+    QNetworkReply *reply = m_network->post(request, multi);
+    multi->setParent(reply);
+
+    const QString label = video ? QStringLiteral("视频") : QStringLiteral("图片");
+    connect(reply, &QNetworkReply::uploadProgress, this,
+            [this, label](qint64 sent, qint64 total) {
+                if (total > 0) {
+                    statusBar()->showMessage(
+                        QStringLiteral("正在上传%1… %2%").arg(label).arg(sent * 100 / total));
+                }
+            });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, label, fileName]() {
+        reply->deleteLater();
+        statusBar()->clearMessage();
+        const QJsonObject result = QJsonDocument::fromJson(reply->readAll()).object();
+        const QString error = result.value(QStringLiteral("error")).toString();
+        if (reply->error() != QNetworkReply::NoError || !error.isEmpty()
+            || result.value(QStringLiteral("id")).toString().isEmpty()) {
+            QMessageBox::warning(this, QStringLiteral("上传失败"),
+                                 error.isEmpty() ? reply->errorString() : error);
+            return;
+        }
+        const QString name = result.value(QStringLiteral("name")).toString(fileName);
+        statusBar()->showMessage(QStringLiteral("%1「%2」上传完成").arg(label, name), 6000);
+        if (m_tray) {
+            m_tray->showMessage(QStringLiteral("上传完成"),
+                                QStringLiteral("%1「%2」已上传到服务器").arg(label, name),
+                                QSystemTrayIcon::Information, 4000);
+        }
+    });
+}
+
+void MainWindow::importHtmlFile()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("选择要导入的网页文件"), QString(),
+        QStringLiteral("网页文件 (*.html *.htm *.xhtml);;所有文件 (*.*)"));
+    if (!path.isEmpty()) {
+        importHtmlFromPath(path);
+    }
+}
+
+void MainWindow::importHtmlFromPath(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, QStringLiteral("导入失败"),
+                             QStringLiteral("无法读取文件：%1").arg(path));
+        return;
+    }
+    const QByteArray raw = file.readAll();
+    file.close();
+
+    // 未声明编码的旧网页常见 GBK，UTF-8 解码出现替换字符时回退 GBK。
+    QString html = QString::fromUtf8(raw);
+    if (html.contains(QChar(0xFFFD))) {
+        html = decodeGbkBytes(raw);
+    }
+    QString title;
+    static const QRegularExpression titlePattern(
+        QStringLiteral("<title[^>]*>(.*?)</title>"),
+        QRegularExpression::CaseInsensitiveOption
+            | QRegularExpression::DotMatchesEverythingOption);
+    const auto match = titlePattern.match(html);
+    if (match.hasMatch()) {
+        title = match.captured(1).simplified();
+    }
+    if (title.isEmpty()) {
+        title = QFileInfo(path).completeBaseName();
+    }
+    if (html.size() > 100000) {
+        QMessageBox::warning(
+            this, QStringLiteral("导入失败"),
+            QStringLiteral("网页内容超过 10 万字符，无法导入「我的网页」。"));
+        return;
+    }
+
+    m_pendingImport = QJsonObject{{QStringLiteral("title"), title},
+                                  {QStringLiteral("html"), html}};
+    m_pendingImportActive = true;
+
+    if (m_view->url().path().compare(QStringLiteral("/Mine"), Qt::CaseInsensitive) == 0) {
+        applyPendingImport();
+    } else {
+        navigateTo(m_homeUrl.resolved(QUrl(QStringLiteral("/Mine"))));
+        statusBar()->showMessage(QStringLiteral("正在打开「我的网页」…"), 4000);
+    }
+}
+
+void MainWindow::applyPendingImport()
+{
+    if (!m_pendingImportActive || !m_view || !m_view->page()) {
+        return;
+    }
+    const QByteArray data = QJsonDocument(m_pendingImport).toJson(QJsonDocument::Compact);
+    const QString script =
+        QStringLiteral(R"JS(
+(function (data) {
+  var title = document.querySelector('[name="Title"]');
+  var html = document.querySelector('[name="Html"]');
+  if (!title || !html) { return 'noform'; }
+  title.value = data.title;
+  html.value = data.html;
+  var slug = document.querySelector('[name="Slug"]');
+  if (slug) { slug.value = data.slug || ''; }
+  var summary = document.querySelector('[name="Summary"]');
+  if (summary) { summary.value = data.summary || ''; }
+  ['input', 'change'].forEach(function (ev) {
+    title.dispatchEvent(new Event(ev, { bubbles: true }));
+    html.dispatchEvent(new Event(ev, { bubbles: true }));
+  });
+  var form = title.closest('form');
+  if (form) { form.scrollIntoView({ block: 'center' }); }
+  return 'ok';
+})(%1);)JS")
+            .arg(QString::fromUtf8(data));
+
+    m_pendingImportActive = false;
+    m_pendingImport = QJsonObject();
+    m_view->page()->runJavaScript(script, [this](const QVariant &result) {
+        if (result.toString() == QStringLiteral("ok")) {
+            statusBar()->showMessage(
+                QStringLiteral("网页内容已填入，确认无误后点击「提交网页」保存"), 8000);
+        } else {
+            QMessageBox::information(
+                this, QStringLiteral("导入网页"),
+                QStringLiteral("没有找到「我的网页」的编辑表单，请确认已登录并有新建页面权限。"));
+        }
+    });
 }
 
 void MainWindow::injectNotificationBridge()

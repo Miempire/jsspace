@@ -6,14 +6,23 @@
 #include <QJsonObject>
 #include <QList>
 #include <QMainWindow>
+#include <QNetworkCookie>
+#include <QPoint>
 #include <QRect>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
+#include <QWebEngineView>
+
+#include <functional>
 
 class QAction;
+class QDragEnterEvent;
+class QDropEvent;
 class QKeyEvent;
 class QLabel;
 class QMenu;
+class QNetworkAccessManager;
 class QProgressBar;
 class QPushButton;
 class QShortcut;
@@ -24,11 +33,25 @@ class QVBoxLayout;
 class QWebChannel;
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
-class QWebEngineView;
 class MediaSession;
 class Notifier;
 class PlayerBridge;
 class VideoPlayerDialog;
+
+/// 支持把本地网页文件拖入窗口，交给主窗口导入「我的网页」。
+class WebDropView : public QWebEngineView
+{
+    Q_OBJECT
+
+public:
+    explicit WebDropView(QWidget *parent = nullptr);
+
+    std::function<void(const QStringList &)> filesDropped;
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+};
 
 class MainWindow : public QMainWindow
 {
@@ -71,6 +94,15 @@ private:
     void handleDownload(QWebEngineDownloadRequest *download);
     void showLoadError();
     void setFullScreenMode(bool on);
+    void showViewContextMenu(const QPoint &pos);
+    void uploadMediaFile(const QString &kind);
+    void startMediaUpload(const QString &path, bool video);
+    void sendMediaUpload(const QString &path, bool video, const QUrl &endpoint,
+                         const QString &fileName, const QString &csrf);
+    QString cookieHeaderFor(const QUrl &url) const;
+    void importHtmlFile();
+    void importHtmlFromPath(const QString &path);
+    void applyPendingImport();
 
     QWebEngineProfile *m_profile = nullptr;
     QWebEngineView *m_view = nullptr;
@@ -120,4 +152,8 @@ private:
     QRect m_windowedGeometry;
     bool m_showingError = false;
     bool m_forceQuit = false;
+    QNetworkAccessManager *m_network = nullptr;
+    QList<QNetworkCookie> m_cookies;
+    QJsonObject m_pendingImport;
+    bool m_pendingImportActive = false;
 };

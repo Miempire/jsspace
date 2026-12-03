@@ -11,7 +11,7 @@ if(MSVC)
     add_compile_options(/utf-8 /MP)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets Network)
 
 qt_standard_project_setup()
 
@@ -23,6 +23,8 @@ set(APP_SOURCES
     src/media_session.cpp
     src/notifier.h
     src/notifier.cpp
+    src/tools.h
+    src/tools.cpp
     src/video_player.h
     src/video_player.cpp
 )
@@ -84,6 +86,7 @@ target_link_libraries(JSSpaceClient PRIVATE
     Qt6::WebEngineWidgets
     Qt6::Multimedia
     Qt6::MultimediaWidgets
+    Qt6::Network
 )
 
 if(WIN32)
