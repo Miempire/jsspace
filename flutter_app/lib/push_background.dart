@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'android_keepalive.dart';
 import 'notifications.dart';
 import 'web_shell.dart' show kServerUrl;
 
@@ -91,6 +92,22 @@ class PushBackground {
       }
     } catch (_) {
       // 未登录或 Cookie 不可读时保持静默。
+    }
+    await syncKeepAlive();
+  }
+
+  /// 根据登录态与通知开关启停 Android 前台保活服务。
+  static Future<void> syncKeepAlive() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool(NotificationPrefs.enabledKey) ?? true;
+    final cookie = prefs.getString(cookieKey) ?? '';
+    if (enabled && cookie.isNotEmpty) {
+      await AndroidKeepAlive.start(kServerUrl);
+    } else {
+      await AndroidKeepAlive.stop();
     }
   }
 }

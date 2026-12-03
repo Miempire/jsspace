@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'notifications.dart';
+import 'push_background.dart';
 
 /// 通知设置页：控制是否接收通知，以及提示音与震动；可立即拉取推送。
 class NotificationSettingsPage extends StatefulWidget {
@@ -55,6 +56,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         _vibrate = value;
       }
     });
+    if (key == NotificationPrefs.enabledKey) {
+      // 关闭通知时同时停止前台保活服务，避免无意义的耗电。
+      await PushBackground.syncKeepAlive();
+    }
   }
 
   Future<void> _checkNow() async {
@@ -169,8 +174,9 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
-              '应用在前台时每 45 秒自动检查一次；退到后台后由系统按周期调度，'
-              '部分手机在省电模式下可能延迟或暂停。通知内容来自站点推送中心。',
+              '应用在前台时每 45 秒检查一次；登录后会启动前台保活服务，'
+              '通知栏显示常驻提示，并在后台每 20 秒检查一次推送。'
+              '部分手机仍需在系统设置中允许自启动与忽略电池优化。通知内容来自站点推送中心。',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.6,

@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'android_keepalive.dart';
 import 'downloads.dart';
 import 'main.dart' show scaffoldMessengerKey;
 import 'music_player.dart';
@@ -280,16 +281,23 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    AppNotifications.init(onOpenUrl: (url) {
-      final target = _base.resolve(url).toString();
-      if (_controller == null) {
-        _pendingLaunchUrl = target;
-        return;
-      }
-      _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
-    });
+    AppNotifications.init(onOpenUrl: _openUrlFromNotification);
+    AndroidKeepAlive.init(onOpenUrl: _openUrlFromNotification);
     _startPushPolling();
     _restoreUser();
+  }
+
+  /// 通知点击或后台推送携带的站内链接，交给当前 WebView 打开。
+  void _openUrlFromNotification(String url) {
+    if (url.isEmpty) {
+      return;
+    }
+    final target = _base.resolve(url).toString();
+    if (_controller == null) {
+      _pendingLaunchUrl = target;
+      return;
+    }
+    _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
   }
 
   /// 断网启动时先展示上次保存的账号信息，避免「我的」页只剩未登录。
