@@ -59,7 +59,11 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     });
   }
 
-  final AudioPlayer _player = AudioPlayer();
+  // just_audio 默认在带 headers 时走本地明文代理（http://127.0.0.1:端口），
+  // Android 网络安全策略会拒绝该明文请求，ExoPlayer 会报
+  // Cleartext HTTP traffic to 127.0.0.1 not permitted。
+  // 改为关闭代理，让 ExoPlayer 直接携带请求头访问媒体地址。
+  final AudioPlayer _player = AudioPlayer(useProxyForRequestHeaders: false);
   List<MusicTrack> _tracks = const <MusicTrack>[];
   String _signature = '';
   String _cookieHeader = '';
