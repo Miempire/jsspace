@@ -212,11 +212,12 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
                     refreshServerTable();
                     updateStatus();
                 });
-        connect(m_service, &ProxyService::nodesChanged, this, [this]() {
+        // 节点与订阅的增删改由存储层发出信号，界面据此刷新表格。
+        connect(m_service->store(), &ProxyStore::nodesChanged, this, [this]() {
             refreshServerTable(selectedNodeId());
             updateStatus();
         });
-        connect(m_service, &ProxyService::subscriptionsChanged, this, [this]() {
+        connect(m_service->store(), &ProxyStore::subscriptionsChanged, this, [this]() {
             refreshSubscriptionTable(selectedSubscriptionId());
         });
         connect(m_service, &ProxyService::logLine, this, &ProxySettingsDialog::appendLog);
@@ -820,7 +821,8 @@ void ProxySettingsDialog::updatePortHint()
     m_socksPort->setEnabled(!mixed);
     m_httpPort->setEnabled(!mixed);
     m_portHint->setText(QStringLiteral("系统代理与浏览器将连接到 127.0.0.1:%1（%2）")
-                            .arg(mixed ? m_mixedPort->value() : m_httpPort->value(),
+                            .arg(QString::number(mixed ? m_mixedPort->value()
+                                                       : m_httpPort->value()),
                                  mixed ? QStringLiteral("HTTP + SOCKS 混合")
                                        : QStringLiteral("HTTP 独立端口")));
 }
