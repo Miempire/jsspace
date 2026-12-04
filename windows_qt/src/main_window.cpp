@@ -334,23 +334,10 @@ const char *kVideoBridgeScript = R"JS(
   if (window.__jsspaceVideoHook) return;
   window.__jsspaceVideoHook = true;
 
-  // 探测 WebEngine 能否解码常见的 H.264 + AAC（官方 Qt 构建通常不带专有编解码器）。
-  function webCanPlay() {
-    try {
-      var probe = document.createElement('video');
-      var mp4 = probe.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
-      if (mp4 === 'probably' || mp4 === 'maybe') return true;
-      var webm = probe.canPlayType('video/webm; codecs="vp9"');
-      if (webm === 'probably' || webm === 'maybe') return true;
-      return !!(window.MediaSource && MediaSource.isTypeSupported
-        && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'));
-    } catch (e) {
-      return false;
-    }
-  }
-
-  // 能解码时保留网页播放，避免原生软解在低带宽下卡顿；不能解码时全部接管。
-  var nativeOnly = !webCanPlay();
+  // MDK 原生播放器支持 HLS/MP4 且为硬件解码，视频统一交给客户端播放。
+  // WebEngine 的 canPlayType 对缺少编解码器的 Qt 构建也常返回 "maybe"，
+  // 探测通过后真正解码才报错，因此不能再靠探测结果决定是否接管。
+  var nativeOnly = true;
 
   function absolute(href) {
     try { return new URL(href, location.href).href; } catch (e) { return href || ''; }
@@ -740,8 +727,8 @@ void MainWindow::buildWebView()
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
             injectMusicBridge();
-            // 网页能解码时仍由 hls.js 播放（码率自适应更流畅）；
-            // 官方 Qt WebEngine 缺少 H.264/AAC 等专有编解码器时，桥接脚本会自动把视频交给原生播放器。
+            // 视频统一交给 MDK 原生播放器（支持 HLS/MP4 硬解）；
+            // 原生播放失败时桥接脚本再回退到网页播放。
             injectVideoBridge();
             refreshShell();
             // 记录页面快照，断网时可以还原出上次看到的界面。
