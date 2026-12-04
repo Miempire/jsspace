@@ -1,0 +1,541 @@
+QT_ROOT_DIR=D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64
+-- The CXX compiler identification is MSVC 19.52.37029.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found WrapAtomic: TRUE
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+CMake Warning (deprecated) at D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:103 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- 打包 Xray 内核（x64）：D:/a/jsspace/jsspace/windows_qt/../XrayCores/Xray-windows-64
+-- 打包 Xray 内核（arm64）：D:/a/jsspace/jsspace/windows_qt/../XrayCores/Xray-windows-arm64-v8a
+-- 启用 MDK 视频内核（x64）：D:/a/jsspace/jsspace/windows_qt/mdk-sdk/mdk-sdk
+-- 启用 Windows 系统媒体控制 (SMTC): C:\Program Files (x86)\Windows Kits\10\/Include/10.0.26100.0
+-- Configuring done (11.5s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/a/jsspace/jsspace/build-win
+[1/23] Running qmlimportscanner for JSSpaceClient
+[2/23] Automatic MOC and UIC for target JSSpaceClient
+[3/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\main.cpp.obj
+[4/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\notifier.cpp.obj
+[5/23] Building CXX object CMakeFiles\JSSpaceClient.dir\JSSpaceClient_autogen\mocs_compilation.cpp.obj
+[6/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\video_player.cpp.obj
+[7/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_node.cpp.obj
+[8/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\tools.cpp.obj
+[9/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\mdk_video_widget.cpp.obj
+[10/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\system_proxy.cpp.obj
+[11/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\main_window.cpp.obj
+[12/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_link.cpp.obj
+[13/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_store.cpp.obj
+[14/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\media_session.cpp.obj
+[15/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\subscription_fetcher.cpp.obj
+[16/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\xray_core.cpp.obj
+[17/23] Building RC object CMakeFiles\JSSpaceClient.dir\app.rc.res
+[18/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_service.cpp.obj
+[19/23] Building RC object CMakeFiles\JSSpaceClient.dir\version.rc.res
+[20/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_ui.cpp.obj
+[21/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\server_edit_dialog.cpp.obj
+[22/23] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_settings_dialog.cpp.obj
+[23/23] Linking CXX executable JSSpace.exe; 复制内核文件 x64/xray.exe; 复制内核文件 x64/geoip.dat; 复制内核文件 x64/geosite.dat; 复制内核文件 x64/wintun.dll; 复制内核文件 arm64/xray.exe; 复制内核文件 arm64/geoip.dat; 复制内核文件 arm64/geosite.dat; 复制内核文件 arm64/wintun.dll; 复制 MDK 运行库 ffmpeg-9.dll; 复制 MDK 运行库 libass.dll; 复制 MDK 运行库 mdk-braw.dll; 复制 MDK 运行库 mdk-nvjp2k.dll; 复制 MDK 运行库 mdk-r3d.dll; 复制 MDK 运行库 mdk.dll
+
+FullName                                         Length
+--------                                         ------
+D:\a\jsspace\jsspace\dist\xray\arm64             
+D:\a\jsspace\jsspace\dist\xray\x64               
+D:\a\jsspace\jsspace\dist\xray\arm64\geoip.dat   2950563
+D:\a\jsspace\jsspace\dist\xray\arm64\geosite.dat 7760982
+D:\a\jsspace\jsspace\dist\xray\arm64\wintun.dll  222488
+D:\a\jsspace\jsspace\dist\xray\arm64\xray.exe    31987200
+D:\a\jsspace\jsspace\dist\xray\x64\geoip.dat     2950563
+D:\a\jsspace\jsspace\dist\xray\x64\geosite.dat   7760982
+D:\a\jsspace\jsspace\dist\xray\x64\wintun.dll    427552
+D:\a\jsspace\jsspace\dist\xray\x64\xray.exe      34864640
+
+D:\a\jsspace\jsspace\dist\JSSpace.exe 64 bit, release executable [QML]
+Adding in plugin type generic for module: Qt6Gui
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type position for module: Qt6Positioning
+Warning: Cannot determine dependencies of D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\plugins\position\qtposition_nmea.dll: Unable to find dependent libraries of D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\bin\Qt6SerialPort.dll :Cannot open 'D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/bin/Qt6SerialPort.dll': The system cannot find the file specified.
+Adding in plugin type qmltooling for module: Qt6Qml
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6Svg Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+Updating Qt6Core.dll.
+Updating Qt6Gui.dll.
+Updating Qt6Network.dll.
+Updating Qt6OpenGL.dll.
+Updating Qt6OpenGLWidgets.dll.
+Updating Qt6Positioning.dll.
+Updating Qt6PrintSupport.dll.
+Updating Qt6Qml.dll.
+Updating Qt6QmlMeta.dll.
+Updating Qt6QmlModels.dll.
+Updating Qt6QmlWorkerScript.dll.
+Updating Qt6Quick.dll.
+Updating Qt6QuickWidgets.dll.
+Updating Qt6Svg.dll.
+Updating Qt6WebChannel.dll.
+Updating Qt6WebEngineCore.dll.
+Updating Qt6WebEngineWidgets.dll.
+Updating Qt6Widgets.dll.
+Updating opengl32sw.dll.
+Updating d3dcompiler_47.dll.
+Updating dxcompiler.dll.
+Updating dxil.dll.
+Updating vc_redist.x64.exe.
+Creating directory D:/a/jsspace/jsspace/dist/generic.
+Updating qtuiotouchplugin.dll.
+Creating directory D:/a/jsspace/jsspace/dist/iconengines.
+Updating qsvgicon.dll.
+Creating directory D:/a/jsspace/jsspace/dist/imageformats.
+Updating qgif.dll.
+Updating qico.dll.
+Updating qjpeg.dll.
+Updating qsvg.dll.
+Creating directory D:/a/jsspace/jsspace/dist/networkinformation.
+Updating qnetworklistmanager.dll.
+Creating directory D:/a/jsspace/jsspace/dist/platforms.
+Updating qwindows.dll.
+Creating directory D:/a/jsspace/jsspace/dist/position.
+Updating qtposition_nmea.dll.
+Updating qtposition_positionpoll.dll.
+Updating qtposition_winrt.dll.
+Creating directory D:/a/jsspace/jsspace/dist/qmltooling.
+Updating qmldbg_debugger.dll.
+Updating qmldbg_inspector.dll.
+Updating qmldbg_local.dll.
+Updating qmldbg_messages.dll.
+Updating qmldbg_native.dll.
+Updating qmldbg_nativedebugger.dll.
+Updating qmldbg_preview.dll.
+Updating qmldbg_profiler.dll.
+Updating qmldbg_quickprofiler.dll.
+Updating qmldbg_server.dll.
+Updating qmldbg_tcp.dll.
+Creating directory D:/a/jsspace/jsspace/dist/styles.
+Updating qmodernwindowsstyle.dll.
+Creating directory D:/a/jsspace/jsspace/dist/tls.
+Updating qcertonlybackend.dll.
+Updating qschannelbackend.dll.
+Creating dist\qml...
+Creating dist\translations...
+Creating qt_ar.qm...
+Creating qt_bg.qm...
+Creating qt_ca.qm...
+Creating qt_cs.qm...
+Creating qt_da.qm...
+Creating qt_de.qm...
+Creating qt_en.qm...
+Creating qt_es.qm...
+Creating qt_fa.qm...
+Creating qt_fi.qm...
+Creating qt_fr.qm...
+Creating qt_gd.qm...
+Creating qt_he.qm...
+Creating qt_hr.qm...
+Creating qt_hu.qm...
+Creating qt_it.qm...
+Creating qt_ja.qm...
+Creating qt_ka.qm...
+Creating qt_ko.qm...
+Creating qt_lg.qm...
+Creating qt_lv.qm...
+Creating qt_nl.qm...
+Warning: Cannot determine dependencies of D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\plugins\position\qtposition_nmea.dll: Unable to find dependent libraries of D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\bin\Qt6SerialPort.dll :Cannot open 'D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/bin/Qt6SerialPort.dll': The system cannot find the file specified.
+Creating qt_nn.qm...
+Creating qt_pl.qm...
+Creating qt_pt_BR.qm...
+Creating qt_ru.qm...
+Creating qt_sk.qm...
+Creating qt_tr.qm...
+Creating qt_uk.qm...
+Creating qt_zh_CN.qm...
+Creating qt_zh_TW.qm...
+Deploying: QtWebEngineProcess...
+Updating QtWebEngineProcess.exe.
+D:\a\jsspace\jsspace\dist\JSSpace.exe 64 bit, release executable [QML]
+Adding in plugin type generic for module: Qt6Gui
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type position for module: Qt6Positioning
+Adding in plugin type qmltooling for module: Qt6Qml
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Positioning Qt6PrintSupport Qt6Qml Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickWidgets Qt6Svg Qt6WebChannel Qt6WebEngineCore Qt6WebEngineWidgets Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6OpenGL.dll is up to date.
+Qt6OpenGLWidgets.dll is up to date.
+Qt6Positioning.dll is up to date.
+Qt6PrintSupport.dll is up to date.
+Qt6Qml.dll is up to date.
+Qt6QmlMeta.dll is up to date.
+Qt6QmlModels.dll is up to date.
+Qt6QmlWorkerScript.dll is up to date.
+Qt6Quick.dll is up to date.
+Qt6QuickWidgets.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6WebChannel.dll is up to date.
+Qt6WebEngineCore.dll is up to date.
+Qt6WebEngineWidgets.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qtposition_nmea.dll is up to date.
+qtposition_positionpoll.dll is up to date.
+qtposition_winrt.dll is up to date.
+qmldbg_debugger.dll is up to date.
+qmldbg_inspector.dll is up to date.
+qmldbg_local.dll is up to date.
+qmldbg_messages.dll is up to date.
+qmldbg_native.dll is up to date.
+qmldbg_nativedebugger.dll is up to date.
+qmldbg_preview.dll is up to date.
+qmldbg_profiler.dll is up to date.
+qmldbg_quickprofiler.dll is up to date.
+qmldbg_server.dll is up to date.
+qmldbg_tcp.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+Creating dist\resources...
+Updating icudtl.dat.
+Updating qtwebengine_devtools_resources.pak.
+Updating qtwebengine_resources.pak.
+Updating qtwebengine_resources_100p.pak.
+Updating qtwebengine_resources_200p.pak.
+Updating v8_context_snapshot.bin.
+Creating dist/translations/qtwebengine_locales.
+Updating am.pak.
+Updating ar.pak.
+Updating bg.pak.
+Updating bn.pak.
+Updating ca.pak.
+Updating cs.pak.
+Updating da.pak.
+Updating de.pak.
+Updating el.pak.
+Updating en-GB.pak.
+Updating en-US.pak.
+Updating es-419.pak.
+Updating es.pak.
+Updating et.pak.
+Updating fa.pak.
+Updating fi.pak.
+Updating fil.pak.
+Updating fr.pak.
+Updating gu.pak.
+Updating he.pak.
+Updating hi.pak.
+Updating hr.pak.
+Updating hu.pak.
+Updating id.pak.
+Updating it.pak.
+Updating ja.pak.
+Updating kn.pak.
+Updating ko.pak.
+Updating lt.pak.
+Updating lv.pak.
+Updating ml.pak.
+Updating mr.pak.
+Updating ms.pak.
+Updating nb.pak.
+Updating nl.pak.
+Updating pl.pak.
+Updating pt-BR.pak.
+Updating pt-PT.pak.
+Updating ro.pak.
+Updating ru.pak.
+Updating sk.pak.
+Updating sl.pak.
+Updating sr.pak.
+Updating sv.pak.
+Updating sw.pak.
+Updating ta.pak.
+Updating te.pak.
+Updating th.pak.
+Updating tr.pak.
+Updating uk.pak.
+Updating vi.pak.
+Updating zh-CN.pak.
+Updating zh-TW.pak.
+Chocolatey v2.7.5
+Installing the following packages:
+innosetup
+By installing, you accept licenses for the packages.
+InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+
+Chocolatey installed 0/1 packages. 
+ See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+
+Warnings:
+ - InnoSetup - InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+Inno Setup 6 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 6.7.1
+Non-commercial use only
+
+Preprocessing
+   Reading file: C:\Program Files (x86)\Inno Setup 6\ISPPBuiltins.iss
+Parsing [Setup] section, line 11
+Parsing [Setup] section, line 12
+Parsing [Setup] section, line 13
+Parsing [Setup] section, line 14
+Parsing [Setup] section, line 15
+Parsing [Setup] section, line 16
+Parsing [Setup] section, line 17
+Parsing [Setup] section, line 18
+Parsing [Setup] section, line 19
+Parsing [Setup] section, line 20
+Parsing [Setup] section, line 21
+Parsing [Setup] section, line 22
+Parsing [Setup] section, line 23
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Parsing [Setup] section, line 27
+Parsing [Setup] section, line 28
+Parsing [Setup] section, line 29
+Parsing [Setup] section, line 30
+Parsing [Setup] section, line 31
+Parsing [Setup] section, line 32
+Parsing [Setup] section, line 33
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Default.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Default.isl
+   Messages in script file
+Reading [Code] section
+Parsing [Tasks] section, line 41
+Parsing [Icons] section, line 48
+Parsing [Icons] section, line 49
+Parsing [Run] section, line 52
+Parsing [Files] section, line 45
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\d3dcompiler_47.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\dxcompiler.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\dxil.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\ffmpeg-9.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\JSSpace.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\libass.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-braw.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-nvjp2k.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-r3d.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\opengl32sw.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Core.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Gui.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Network.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6OpenGL.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6OpenGLWidgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Positioning.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6PrintSupport.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Qml.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6QmlMeta.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6QmlModels.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6QmlWorkerScript.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Quick.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6QuickWidgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Svg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6WebChannel.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6WebEngineCore.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6WebEngineWidgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Widgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\QtWebEngineProcess.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\vc_redist.x64.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\generic\qtuiotouchplugin.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\iconengines\qsvgicon.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qgif.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qico.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qjpeg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qsvg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\networkinformation\qnetworklistmanager.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\platforms\qwindows.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\position\qtposition_nmea.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\position\qtposition_positionpoll.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\position\qtposition_winrt.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_debugger.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_inspector.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_local.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_messages.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_native.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_nativedebugger.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_preview.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_profiler.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_quickprofiler.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_server.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\qmltooling\qmldbg_tcp.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\icudtl.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\qtwebengine_devtools_resources.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\qtwebengine_resources.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\qtwebengine_resources_100p.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\qtwebengine_resources_200p.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources\v8_context_snapshot.bin
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\styles\qmodernwindowsstyle.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\tls\qcertonlybackend.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\tls\qschannelbackend.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ar.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_bg.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ca.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_cs.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_da.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_de.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_en.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_es.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fa.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fi.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_gd.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_he.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_hr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_hu.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_it.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ja.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ka.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ko.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_lg.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_lv.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_nl.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_nn.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_pl.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_pt_BR.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ru.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_sk.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_tr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_uk.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_zh_CN.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_zh_TW.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\am.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ar.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\bg.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\bn.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ca.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\cs.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\da.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\de.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\el.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\en-GB.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\en-US.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\es-419.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\es.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\et.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\fa.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\fi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\fil.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\fr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\gu.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\he.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\hi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\hr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\hu.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\id.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\it.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ja.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\kn.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ko.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\lt.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\lv.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ml.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\mr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ms.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\nb.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\nl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\pl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\pt-BR.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\pt-PT.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ro.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ru.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\sk.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\sl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\sr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\sv.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\sw.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\ta.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\te.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\th.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\tr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\uk.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\vi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\zh-CN.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qtwebengine_locales\zh-TW.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\geoip.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\geosite.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\wintun.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\xray.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\geoip.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\geosite.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\wintun.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\xray.exe
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+   Updating manifest (Setup.exe)
+
+
+Successful compile (162.438 sec). Resulting Setup program filename is:
+D:\a\jsspace\jsspace\dist\JSSpace-windows-setup.exe

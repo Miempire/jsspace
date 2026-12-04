@@ -1,0 +1,280 @@
+Flutter 3.50.1 • channel stable • https://github.com/flutter/flutter.git
+Framework • revision ae9b586f34 (2 weeks ago) • 2026-11-18 17:01:07 -0800
+Engine • hash 51379e6df48ea8ee7205623b90fe66491cad8df3 (revision 4d35714800) (16 days ago) • 2026-11-18 01:50:07.000Z
+Tools • Dart 3.14.0 • DevTools 2.61.0
+Flutter is deprecating support for Intel-based Macs. A future version of Flutter will require an Apple Silicon Mac to build applications.
+Recreating project ....
+  jsspace_client.iml (created)
+  .gitignore (created)
+  macos/Runner.xcworkspace/contents.xcworkspacedata (created)
+  macos/Runner.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist (created)
+  macos/RunnerTests/RunnerTests.swift (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_32.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_16.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_64.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_128.png (created)
+  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png (created)
+  macos/Runner/DebugProfile.entitlements (created)
+  macos/Runner/Base.lproj/MainMenu.xib (created)
+  macos/Runner/MainFlutterWindow.swift (created)
+  macos/Runner/Configs/Debug.xcconfig (created)
+  macos/Runner/Configs/Release.xcconfig (created)
+  macos/Runner/Configs/Warnings.xcconfig (created)
+  macos/Runner/Configs/AppInfo.xcconfig (created)
+  macos/Runner/AppDelegate.swift (created)
+  macos/Runner/Info.plist (created)
+  macos/Runner/Release.entitlements (created)
+  macos/Runner.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist (created)
+  macos/Runner.xcodeproj/project.pbxproj (created)
+  macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme (created)
+  macos/Flutter/Flutter-Debug.xcconfig (created)
+  macos/Flutter/Flutter-Release.xcconfig (created)
+  macos/.gitignore (created)
+  README.md (created)
+  .idea/runConfigurations/main_dart.xml (created)
+  .idea/libraries/Dart_SDK.xml (created)
+  .idea/libraries/KotlinJavaRuntime.xml (created)
+  .idea/modules.xml (created)
+  .idea/workspace.xml (created)
+  test/widget_test.dart (created)
+Got dependencies.
+Upgrading analysis_options.yaml to exclude build and platform directories.
+Wrote 36 files.
+
+All done!
+You can find general documentation for Flutter at: https://docs.flutter.dev/
+Detailed API documentation is available at: https://api.flutter.dev/
+If you prefer video documentation, consider: https://www.youtube.com/c/flutterdev
+
+In order to run your application, type:
+
+  $ flutter run
+
+Your application code is in ./lib/main.dart.
+
+Resolving dependencies...
+Downloading packages...
+  audio_session 0.1.25 (0.2.4 available)
+  cli_util 0.4.2 (0.6.2 available)
+  dbus 0.7.15 (0.8.1 available)
+  flutter_lints 5.0.0 (6.0.0 available)
+  flutter_local_notifications 19.5.0 (23.0.4 available)
+  flutter_local_notifications_linux 6.0.0 (9.0.0 available)
+  flutter_local_notifications_platform_interface 9.1.0 (13.0.0 available)
+  flutter_local_notifications_windows 1.0.3 (4.0.1 available)
+  just_audio 0.9.46 (0.10.6 available)
+  lints 5.1.1 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  open_filex 4.7.0 (5.0.0 available)
+  timezone 0.10.1 (0.11.2 available)
+  vector_math 2.4.3 (2.4.4 available)
+  xml 6.6.1 (7.2.0 available)
+Got dependencies!
+15 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+  ════════════════════════════════════════════
+     FLUTTER LAUNCHER ICONS (v0.14.4)                               
+  ════════════════════════════════════════════
+  
+Creating Icons for MacOS...
+⚠️Requirements failed for platform MacOS. Skipped
+
+✓ Successfully generated launcher icons
+Updating minimum macOS deployment target to 12.0.
+Upgrading Podfile
+The following plugins do not support Swift Package Manager for macos:
+  - flutter_inappwebview_macos
+This will become an error in a future version of Flutter. Please contact the plugin maintainers to request Swift Package Manager adoption.
+Running pod install...                                              4.8s
+Building macOS application...                                   
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/FlutterWebViewController.swift:131:21: warning: value 'wId' was defined but never used; consider replacing with boolean test
+        else if let wId = windowId {
+                ~~~~^~~~~~
+                                   != nil
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppBrowser/InAppBrowserWebViewController.swift:103:16: warning: value 'wId' was defined but never used; consider replacing with boolean test
+        if let wId = windowId {
+           ~~~~^~~~~~
+                              != nil
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:147:25: warning: 'clearCache' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            if settings.clearCache {
+                        ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:148:17: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+                clearCache()
+                ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:172:39: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            configuration.preferences.javaScriptEnabled = settings.javaScriptEnabled
+                                      ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:682:63: warning: 'clearCache' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+        if newSettingsMap["clearCache"] != nil && newSettings.clearCache {
+                                                              ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:683:13: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            clearCache()
+            ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:687:39: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            configuration.preferences.javaScriptEnabled = newSettings.javaScriptEnabled
+                                      ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:2210:38: warning: 'onFindResultReceived(activeMatchOrdinal:numberOfMatches:isDoneCounting:)' is deprecated: Use FindInteractionChannelDelegate.onFindResultReceived instead.
+            webView.channelDelegate?.onFindResultReceived(activeMatchOrdinal: activeMatchOrdinal, numberOfMatches: numberOfMatches, isDoneCounting: isDoneCounting)
+                                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:2474:38: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+        if configuration.preferences.javaScriptEnabled {
+                                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebViewSettings.swift:92:75: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            realSettings["javaScriptEnabled"] = configuration.preferences.javaScriptEnabled
+                                                                          ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/PrintJob/PrintJobChannelDelegate.swift:20:13: warning: initialization of immutable value 'arguments' was never used; consider replacing with assignment to '_' or removing it
+        let arguments = call.arguments as? NSDictionary
+        ~~~~^~~~~~~~~
+        _
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/PrintJob/PrintJobSettings.swift:207:13: warning: variable 'realOptions' was never mutated; consider changing to 'let' constant
+        var realOptions: [String: Any?] = toMap()
+        ~~~ ^
+        let
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLCredential.swift:14:25: warning: comparing non-optional value of type '[Any]' to 'nil' always returns true
+        if certificates != nil {
+           ~~~~~~~~~~~~ ^  ~~~
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:18:38: warning: 'SecTrustEvaluate' was deprecated in macOS 10.15: renamed to 'SecTrustEvaluateWithError(_:_:)'
+        let secTrustEvaluateStatus = SecTrustEvaluate(serverTrust, &secResult);
+                                     ^
+        let secTrustEvaluateStatus = SecTrustEvaluate(serverTrust, &secResult);
+                                     ^~~~~~~~~~~~~~~~
+                                     SecTrustEvaluateWithError
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:20:77: warning: 'SecTrustGetCertificateAtIndex' was deprecated in macOS 12.0: renamed to 'SecTrustCopyCertificateChain(_:)'
+        if secTrustEvaluateStatus == errSecSuccess, let serverCertificate = SecTrustGetCertificateAtIndex(serverTrust, 0) {
+                                                                            ^
+        if secTrustEvaluateStatus == errSecSuccess, let serverCertificate = SecTrustGetCertificateAtIndex(serverTrust, 0) {
+                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                                                            SecTrustCopyCertificateChain
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:40:9: warning: 'SecTrustEvaluate' was deprecated in macOS 10.15: renamed to 'SecTrustEvaluateWithError(_:_:)'
+        SecTrustEvaluate(serverTrust, &secResult);
+        ^
+        SecTrustEvaluate(serverTrust, &secResult);
+        ^~~~~~~~~~~~~~~~
+        SecTrustEvaluateWithError
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebMessage/WebMessageChannelChannelDelegate.swift:43:21: warning: variable 'message' was never mutated; consider changing to 'let' constant
+                var message = WebMessage.fromMap(map: arguments!["message"] as! [String: Any?])
+                ~~~ ^
+                let
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebViewChannelDelegate.swift:259:22: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            webView?.clearCache()
+                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebViewChannelDelegate.swift:483:21: warning: variable 'message' was never mutated; consider changing to 'let' constant
+                var message = WebMessage.fromMap(map: arguments!["message"] as! [String: Any?])
+                ~~~ ^
+                let
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/FlutterWebViewController.swift:131:21: warning: value 'wId' was defined but never used; consider replacing with boolean test
+        else if let wId = windowId {
+                ~~~~^~~~~~
+                                   != nil
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppBrowser/InAppBrowserWebViewController.swift:103:16: warning: value 'wId' was defined but never used; consider replacing with boolean test
+        if let wId = windowId {
+           ~~~~^~~~~~
+                              != nil
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:147:25: warning: 'clearCache' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            if settings.clearCache {
+                        ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:148:17: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+                clearCache()
+                ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:172:39: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            configuration.preferences.javaScriptEnabled = settings.javaScriptEnabled
+                                      ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:682:63: warning: 'clearCache' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+        if newSettingsMap["clearCache"] != nil && newSettings.clearCache {
+                                                              ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:683:13: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            clearCache()
+            ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:687:39: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            configuration.preferences.javaScriptEnabled = newSettings.javaScriptEnabled
+                                      ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:2210:38: warning: 'onFindResultReceived(activeMatchOrdinal:numberOfMatches:isDoneCounting:)' is deprecated: Use FindInteractionChannelDelegate.onFindResultReceived instead.
+            webView.channelDelegate?.onFindResultReceived(activeMatchOrdinal: activeMatchOrdinal, numberOfMatches: numberOfMatches, isDoneCounting: isDoneCounting)
+                                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebView.swift:2474:38: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+        if configuration.preferences.javaScriptEnabled {
+                                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/InAppWebViewSettings.swift:92:75: warning: 'javaScriptEnabled' was deprecated in macOS 11.0: Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis
+            realSettings["javaScriptEnabled"] = configuration.preferences.javaScriptEnabled
+                                                                          ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/PrintJob/PrintJobChannelDelegate.swift:20:13: warning: initialization of immutable value 'arguments' was never used; consider replacing with assignment to '_' or removing it
+        let arguments = call.arguments as? NSDictionary
+        ~~~~^~~~~~~~~
+        _
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/PrintJob/PrintJobSettings.swift:207:13: warning: variable 'realOptions' was never mutated; consider changing to 'let' constant
+        var realOptions: [String: Any?] = toMap()
+        ~~~ ^
+        let
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLCredential.swift:14:25: warning: comparing non-optional value of type '[Any]' to 'nil' always returns true
+        if certificates != nil {
+           ~~~~~~~~~~~~ ^  ~~~
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:18:38: warning: 'SecTrustEvaluate' was deprecated in macOS 10.15: renamed to 'SecTrustEvaluateWithError(_:_:)'
+        let secTrustEvaluateStatus = SecTrustEvaluate(serverTrust, &secResult);
+                                     ^
+        let secTrustEvaluateStatus = SecTrustEvaluate(serverTrust, &secResult);
+                                     ^~~~~~~~~~~~~~~~
+                                     SecTrustEvaluateWithError
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:20:77: warning: 'SecTrustGetCertificateAtIndex' was deprecated in macOS 12.0: renamed to 'SecTrustCopyCertificateChain(_:)'
+        if secTrustEvaluateStatus == errSecSuccess, let serverCertificate = SecTrustGetCertificateAtIndex(serverTrust, 0) {
+                                                                            ^
+        if secTrustEvaluateStatus == errSecSuccess, let serverCertificate = SecTrustGetCertificateAtIndex(serverTrust, 0) {
+                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                                                                            SecTrustCopyCertificateChain
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/Types/URLProtectionSpace.swift:40:9: warning: 'SecTrustEvaluate' was deprecated in macOS 10.15: renamed to 'SecTrustEvaluateWithError(_:_:)'
+        SecTrustEvaluate(serverTrust, &secResult);
+        ^
+        SecTrustEvaluate(serverTrust, &secResult);
+        ^~~~~~~~~~~~~~~~
+        SecTrustEvaluateWithError
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebMessage/WebMessageChannelChannelDelegate.swift:43:21: warning: variable 'message' was never mutated; consider changing to 'let' constant
+                var message = WebMessage.fromMap(map: arguments!["message"] as! [String: Any?])
+                ~~~ ^
+                let
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebViewChannelDelegate.swift:259:22: warning: 'clearCache()' is deprecated: Use InAppWebViewManager.clearAllCache instead.
+            webView?.clearCache()
+                     ^
+/Users/runner/.pub-cache/hosted/pub.dev/flutter_inappwebview_macos-1.1.2/macos/Classes/InAppWebView/WebViewChannelDelegate.swift:483:21: warning: variable 'message' was never mutated; consider changing to 'let' constant
+                var message = WebMessage.fromMap(map: arguments!["message"] as! [String: Any?])
+                ~~~ ^
+                let
+warning: Run script build phase 'Run Script' will be run during every build because it does not specify any outputs. To address this issue, either add output dependencies to the script phase, or configure it to run in every build by unchecking "Based on dependency analysis" in the script phase. (in target 'Flutter Assemble' from project 'Runner')
+✓ Built build/macos/Build/Products/Release/静水空间.app (50.7MB)
+静水空间.app
+静水空间.app.dSYM
+静水空间.swiftmodule
+App.framework
+App.framework.dSYM
+audio_service.o
+audio_session.o
+flutter_inappwebview_macos
+flutter_local_notifications_flutter_local_notifications.bundle
+flutter_local_notifications.o
+flutter_local_notifications.swiftmodule
+FlutterFramework.o
+FlutterFramework.swiftmodule
+FlutterGeneratedPluginSwiftPackage.o
+FlutterGeneratedPluginSwiftPackage.swiftmodule
+FlutterMacOS
+FlutterMacOS.framework
+FlutterMacOS.framework.dSYM
+just_audio.o
+native_assets
+objective_c.framework.dSYM
+OrderedSet
+PackageFrameworks
+Pods_Runner.framework
+shared_preferences_foundation_shared_preferences_foundation.bundle
+shared_preferences_foundation.o
+shared_preferences_foundation.swiftmodule
+sqflite_darwin_sqflite_darwin.bundle
+sqflite_darwin.o
+url_launcher_macos_url_launcher_macos.bundle
+url_launcher_macos.o
+url_launcher_macos.swiftmodule
+workmanager_apple_workmanager_apple.bundle
+workmanager_apple.o
+workmanager_apple.swiftmodule
+build/macos/Build/Products/Release/静水空间.app: replacing existing signature

@@ -1,0 +1,80 @@
+下载 https://github.com/wang-bin/mdk-sdk/releases/download/v0.40.1/mdk-sdk-windows-x64-vs2026.7z
+
+7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+
+Scanning the drive for archives:
+1 file, 15145623 bytes (15 MiB)
+
+Extracting archive: mdk-sdk.7z
+--
+Path = mdk-sdk.7z
+Type = 7z
+Physical Size = 15145623
+Headers Size = 1170
+Method = LZMA2:96m
+Solid = +
+Blocks = 1
+
+Everything is Ok
+
+Folders: 12
+Files: 48
+Size:       74972780
+Compressed: 15145623
+
+FullName                                                                  Length
+--------                                                                  ------
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk                           
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin                       
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\build                     
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\doc                       
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include                   
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\lib                       
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\get.js                    482
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\install.bat               16549
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\mdk.pri                   1514
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\README.md                 7216
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\uninstall.bat             2888
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64                   
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\ao.exe            18432
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\aplay.exe         69632
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\audiodec.exe      24064
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\color.exe         16896
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\d3d11tex.exe      20480
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\DecodeFps.exe     24064
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\ffmpeg-9.dll      12837888
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\framereader.exe   74240
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\glfwplay.exe      307200
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\libass.dll        1921024
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-braw.dll      111104
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-braw.pdb      2871296
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-nvjp2k.dll    248320
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-nvjp2k.pdb    2347008
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-r3d.dll       141312
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk-r3d.pdb       2912256
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk.dll           2702336
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\mdk.pdb           46239744
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\multiplayers.exe  210944
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\multiwindows.exe  195584
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\packetio.exe      28672
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\pixfmt_glue.exe   471040
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\PlaylistAsOne.exe 267776
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\Thumbnail.exe     67584
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\transcode.exe     82432
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\bin\x64\window.exe        78848
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\build\native              
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\build\native\MDK.targets  3382
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\doc\Changelog.md          96541
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk               
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\c             
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\AudioFrame.h  5498
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\global.h      16443
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\MediaInfo.h   6521
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\Player.h      53866
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\RenderAPI.h   12508
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\include\mdk\VideoFrame.h  12070
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\lib\cmake                 
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\lib\x64                   
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\lib\cmake\FindMDK.cmake   15044
+D:\a\jsspace\jsspace\windows_qt\mdk-sdk\mdk-sdk\lib\x64\mdk.lib           363372
+
