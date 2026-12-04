@@ -11,7 +11,7 @@ if(MSVC)
     add_compile_options(/utf-8 /MP)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets Network)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets Network OpenGL OpenGLWidgets)
 
 qt_standard_project_setup()
 
@@ -27,6 +27,8 @@ set(APP_SOURCES
     src/tools.cpp
     src/video_player.h
     src/video_player.cpp
+    src/mdk_video_widget.h
+    src/mdk_video_widget.cpp
     # ---- 代理（Xray 内核 / 系统代理 / 订阅 / 设置界面）----
     src/proxy/proxy_node.h
     src/proxy/proxy_node.cpp
@@ -108,6 +110,8 @@ target_link_libraries(JSSpaceClient PRIVATE
     Qt6::Multimedia
     Qt6::MultimediaWidgets
     Qt6::Network
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
 )
 
 if(WIN32)
@@ -143,6 +147,52 @@ if(WIN32)
             message(WARNING "未找到 Xray 内核：${_xray_src}（${_arch} 架构的代理功能不可用）")
         endif()
     endforeach()
+
+    # ---------------------------------------------------------- MDK 视频内核
+    # mdk-sdk 压缩包解压到 windows_qt/mdk-sdk（可能自带一层版本目录）。
+    set(JSSPACE_MDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/mdk-sdk" CACHE PATH "mdk-sdk 根目录")
+    file(GLOB _mdk_player_headers
+        "${JSSPACE_MDK_ROOT}/include/mdk/Player.h"
+        "${JSSPACE_MDK_ROOT}/*/include/mdk/Player.h")
+    if(_mdk_player_headers)
+        list(GET _mdk_player_headers 0 _mdk_player_header)
+        get_filename_component(_mdk_include_dir "${_mdk_player_header}" DIRECTORY)
+        get_filename_component(_mdk_include_dir "${_mdk_include_dir}" DIRECTORY)
+        get_filename_component(_mdk_root "${_mdk_include_dir}" DIRECTORY)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+            set(_mdk_arch arm64)
+        else()
+            set(_mdk_arch x64)
+        endif()
+        file(GLOB _mdk_libs
+            "${_mdk_root}/lib/${_mdk_arch}/mdk.lib"
+            "${_mdk_root}/lib/mdk.lib"
+            "${_mdk_root}/lib/${_mdk_arch}/libmdk.a")
+        if(NOT _mdk_libs)
+            # 不同版本的 SDK 包目录名不同，兜底再找一层。
+            file(GLOB _mdk_libs "${_mdk_root}/lib/*/mdk.lib")
+        endif()
+        file(GLOB _mdk_dlls
+            "${_mdk_root}/bin/${_mdk_arch}/*.dll"
+            "${_mdk_root}/bin/*.dll")
+        if(_mdk_libs)
+            message(STATUS "启用 MDK 视频内核（${_mdk_arch}）：${_mdk_root}")
+            target_include_directories(JSSpaceClient PRIVATE "${_mdk_include_dir}")
+            target_link_libraries(JSSpaceClient PRIVATE ${_mdk_libs})
+            target_compile_definitions(JSSpaceClient PRIVATE JSSPACE_HAS_MDK=1)
+            foreach(_dll IN LISTS _mdk_dlls)
+                get_filename_component(_dll_name "${_dll}" NAME)
+                add_custom_command(TARGET JSSpaceClient POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${_dll}" "$<TARGET_FILE_DIR:JSSpaceClient>/${_dll_name}"
+                    COMMENT "复制 MDK 运行库 ${_dll_name}")
+            endforeach()
+        else()
+            message(WARNING "找到 MDK 头文件但缺少库文件，视频回退到 Qt Multimedia")
+        endif()
+    else()
+        message(WARNING "未找到 mdk-sdk，视频回退到 Qt Multimedia")
+    endif()
 
     # 系统媒体控制（SMTC）依赖 Windows SDK 的 ABI/WRL 头文件。
     set(_smtc_sdk "")

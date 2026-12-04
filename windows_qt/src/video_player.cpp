@@ -1,14 +1,20 @@
 #include "video_player.h"
 
-#include <QAudioOutput>
+#include "mdk_video_widget.h"
+
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMediaPlayer>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSlider>
+#include <QTimer>
 #include <QVBoxLayout>
+
+#ifndef JSSPACE_HAS_MDK
+#include <QAudioOutput>
+#include <QMediaPlayer>
 #include <QVideoWidget>
+#endif
 
 namespace {
 QString formatTime(qint64 milliseconds)
@@ -34,9 +40,14 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
+#ifdef JSSPACE_HAS_MDK
+    m_video = new MdkVideoWidget(this);
+    m_video->setMinimumHeight(360);
+#else
     m_video = new QVideoWidget(this);
     m_video->setMinimumHeight(360);
     m_video->setStyleSheet(QStringLiteral("background:#000"));
+#endif
     outer->addWidget(m_video, 1);
 
     auto *bar = new QWidget(this);
@@ -94,12 +105,6 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
     row->addWidget(closeButton);
     outer->addWidget(bar);
 
-    m_audio = new QAudioOutput(this);
-    m_audio->setVolume(0.8);
-    m_player = new QMediaPlayer(this);
-    m_player->setAudioOutput(m_audio);
-    m_player->setVideoOutput(m_video);
-
     setStyleSheet(QStringLiteral(
         "QDialog{background:#0b1220}"
         "#videoBar{background:#0f1d31;border-top:1px solid rgba(148,163,184,.18)}"
@@ -126,13 +131,7 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
         "#videoVolume::handle:horizontal{width:10px;height:10px;margin:-3px 0;"
         "border-radius:5px;background:#94a3b8}"));
 
-    connect(m_playButton, &QPushButton::clicked, this, [this]() {
-        if (m_player->playbackState() == QMediaPlayer::PlayingState) {
-            m_player->pause();
-        } else {
-            m_player->play();
-        }
-    });
+    connect(m_playButton, &QPushButton::clicked, this, &VideoPlayerDialog::togglePlayback);
     connect(fullButton, &QPushButton::clicked, this, [this]() {
         if (isFullScreen()) {
             showNormal();
@@ -146,15 +145,109 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
     });
     connect(m_seek, &QSlider::sliderReleased, this, [this]() {
         m_seeking = false;
+#ifdef JSSPACE_HAS_MDK
+        if (m_video) {
+            m_video->seek(m_seek->value());
+        }
+#else
         m_player->setPosition(m_seek->value());
+#endif
     });
     connect(m_seek, &QSlider::sliderMoved, this, [this](int value) {
-        m_time->setText(formatTime(value) + QStringLiteral(" / ")
-                        + formatTime(m_player->duration()));
+#ifdef JSSPACE_HAS_MDK
+        const qint64 total = m_video ? m_video->duration() : 0;
+#else
+        const qint64 total = m_player->duration();
+#endif
+        m_time->setText(formatTime(value) + QStringLiteral(" / ") + formatTime(total));
     });
     connect(m_volume, &QSlider::valueChanged, this, [this](int value) {
+#ifdef JSSPACE_HAS_MDK
+        if (m_video) {
+            m_video->setVolume(value / 100.0f);
+        }
+#else
         m_audio->setVolume(value / 100.0);
+#endif
     });
+
+#ifdef JSSPACE_HAS_MDK
+    m_tick = new QTimer(this);
+    m_tick->setInterval(200);
+    connect(m_tick, &QTimer::timeout, this, [this]() {
+        if (!m_video) {
+            return;
+        }
+        const qint64 duration = m_video->duration();
+        const qint64 position = m_video->position();
+        if (duration > 0) {
+            m_seek->setRange(0, static_cast<int>(duration));
+        }
+        if (!m_seeking) {
+            m_seek->setValue(static_cast<int>(position));
+        }
+        m_time->setText(formatTime(position) + QStringLiteral(" / ") + formatTime(duration));
+        updatePlayButton();
+        // 播放到结尾：保留最后一帧，通知系统媒体面板停止。
+        if (!m_finished && duration > 0 && position >= duration - 400
+            && !m_video->isPlaying()) {
+            m_finished = true;
+            emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, true);
+        }
+    });
+    m_tick->start();
+
+    // 加载超时兜底：长时间没有时长/进度说明 HLS 或编码不被支持，先试原始文件，再退回网页播放。
+    m_watchdog = new QTimer(this);
+    m_watchdog->setInterval(1000);
+    connect(m_watchdog, &QTimer::timeout, this, [this]() {
+        if (!m_video) {
+            m_watchdog->stop();
+            return;
+        }
+        if (m_video->duration() > 0 || m_video->position() > 0) {
+            m_watchdog->stop();
+            return;
+        }
+        if (++m_watchdogSeconds < 9) {
+            return;
+        }
+        m_watchdog->stop();
+        if (!m_fallbackTried) {
+            const QUrl fallback = directFileUrl(m_url);
+            if (fallback.isValid() && fallback != m_url) {
+                m_fallbackTried = true;
+                m_url = fallback;
+                m_video->open(fallback);
+                m_video->play();
+                m_watchdogSeconds = 0;
+                m_watchdog->start();
+                return;
+            }
+        }
+        emit playFailed();
+        hide();
+        m_video->stop();
+        emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
+    });
+
+    connect(this, &QDialog::finished, this, [this](int) {
+        if (m_watchdog) {
+            m_watchdog->stop();
+        }
+        if (m_video) {
+            m_video->stop();
+        }
+        m_started = false;
+        emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
+    });
+#else
+    m_audio = new QAudioOutput(this);
+    m_audio->setVolume(0.8);
+    m_player = new QMediaPlayer(this);
+    m_player->setAudioOutput(m_audio);
+    m_player->setVideoOutput(m_video);
+
     connect(m_player, &QMediaPlayer::durationChanged, this, [this](qint64 duration) {
         m_seek->setRange(0, static_cast<int>(qMax<qint64>(0, duration)));
     });
@@ -200,6 +293,7 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
         m_player->stop();
         emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
     });
+#endif
 }
 
 VideoPlayerDialog::~VideoPlayerDialog() = default;
@@ -216,6 +310,31 @@ void VideoPlayerDialog::play(const QUrl &url, const QString &title,
     m_mediaTitle = shown;
     m_mediaArtist = artist;
 
+#ifdef JSSPACE_HAS_MDK
+    if (m_url == url && m_started && m_video && m_video->isPlaying()) {
+        show();
+        raise();
+        activateWindow();
+        return;
+    }
+    m_url = url;
+    m_fallbackTried = false;
+    m_finished = false;
+    m_seek->setRange(0, 0);
+    m_time->setText(QStringLiteral("0:00 / 0:00"));
+    m_video->open(url);
+    m_video->play();
+    m_started = true;
+    m_watchdogSeconds = 0;
+    if (m_watchdog) {
+        m_watchdog->start();
+    }
+    show();
+    raise();
+    activateWindow();
+    updatePlayButton();
+    emit mediaStateChanged(m_mediaTitle, m_mediaArtist, true, true);
+#else
     if (m_url == url && m_player->source() == url
         && m_player->playbackState() != QMediaPlayer::StoppedState) {
         show();
@@ -233,20 +352,64 @@ void VideoPlayerDialog::play(const QUrl &url, const QString &title,
     raise();
     activateWindow();
     emit mediaStateChanged(m_mediaTitle, m_mediaArtist, true, true);
+#endif
 }
 
 void VideoPlayerDialog::stopPlayback()
 {
+#ifdef JSSPACE_HAS_MDK
+    if (m_watchdog) {
+        m_watchdog->stop();
+    }
+    if (m_video) {
+        m_video->stop();
+    }
+    m_started = false;
+    updatePlayButton();
+#else
     m_player->stop();
+#endif
     emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, false);
 }
 
 void VideoPlayerDialog::togglePlayback()
 {
+#ifdef JSSPACE_HAS_MDK
+    if (!m_video) {
+        return;
+    }
+    if (m_video->isPlaying()) {
+        m_video->pause();
+        emit mediaStateChanged(m_mediaTitle, m_mediaArtist, false, true);
+    } else if (m_url.isValid()) {
+        const qint64 duration = m_video->duration();
+        // 播放结束后再点播放，从头开始。
+        if (duration > 0 && m_video->position() >= duration - 400) {
+            m_video->seek(0);
+        }
+        m_video->play();
+        m_finished = false;
+        emit mediaStateChanged(m_mediaTitle, m_mediaArtist, true, true);
+    }
+    updatePlayButton();
+#else
     if (m_player->playbackState() == QMediaPlayer::PlayingState) {
         m_player->pause();
     } else if (m_player->source().isValid()) {
         m_player->play();
+    }
+#endif
+}
+
+void VideoPlayerDialog::updatePlayButton()
+{
+#ifdef JSSPACE_HAS_MDK
+    const bool playing = m_video && m_video->isPlaying();
+#else
+    const bool playing = m_player && m_player->playbackState() == QMediaPlayer::PlayingState;
+#endif
+    if (m_playButton) {
+        m_playButton->setText(playing ? QStringLiteral("⏸") : QStringLiteral("▶"));
     }
 }
 

@@ -315,6 +315,32 @@ jobs:
           if (-not (Test-Path "XrayCores/Xray-windows-64/xray.exe")) { throw "Xray x64 内核下载失败" }
           if (-not (Test-Path "XrayCores/Xray-windows-arm64-v8a/xray.exe")) { throw "Xray arm64 内核下载失败" }
 
+      - name: 下载 MDK 视频内核
+        shell: pwsh
+        # 下载失败不阻断构建：CMake 找不到 SDK 时会退回 Qt Multimedia。
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\mdk.log"
+          $ver = "v0.40.1"
+          $asset = "mdk-sdk-windows-x64-vs2026.7z"
+          $url = "https://github.com/wang-bin/mdk-sdk/releases/download/$ver/$asset"
+          Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+          New-Item -ItemType Directory -Force "windows_qt/mdk-sdk" | Out-Null
+          $file = "mdk-sdk.7z"
+          Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+          $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+          if (-not (Test-Path $sevenZip)) { $sevenZip = "7z.exe" }
+          & $sevenZip x $file "-owindows_qt/mdk-sdk" -y *>&1 | Tee-Object -FilePath $log -Append
+          Remove-Item $file -Force
+          Get-ChildItem "windows_qt/mdk-sdk" -Recurse -Depth 3 |
+            Select-Object FullName, Length | Format-Table -AutoSize |
+            Tee-Object -FilePath $log -Append
+          if (-not (Get-ChildItem "windows_qt/mdk-sdk" -Recurse -Filter "Player.h" |
+              Select-Object -First 1)) {
+            throw "MDK SDK 解压后未找到 Player.h"
+          }
+
       - name: 编译
         shell: pwsh
         run: |
@@ -339,6 +365,10 @@ jobs:
               Format-Table -AutoSize | Tee-Object -FilePath $log -Append
           } else {
             throw "构建产物缺少 xray 目录，代理功能不可用"
+          }
+          # MDK 运行库（mdk.dll 及配套解码库）由 CMake 复制到构建目录，这里同步到 dist
+          Get-ChildItem "build-win/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName "dist/$($_.Name)" -Force
           }
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

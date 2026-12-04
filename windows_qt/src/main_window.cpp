@@ -136,7 +136,8 @@ const char *kProbeScript = R"JS(
     mark: mark ? (mark.textContent || '').trim() : '静',
     site: site || document.title || '静水空间',
     avatar: avatar ? (avatar.textContent || '').trim() : '',
-    user: user ? abs(user.getAttribute('href')) : (login ? abs(login.getAttribute('href')) : '')
+    user: user ? abs(user.getAttribute('href')) : (login ? abs(login.getAttribute('href')) : ''),
+    loggedIn: !!user
   });
 })();
 )JS";
@@ -327,25 +328,61 @@ const char *kMusicBridgeScript = R"JS(
 })();
 )JS";
 
-/// 网页视频接管：点击播放时交给原生 Qt Multimedia，绕开 WebEngine 编解码限制。
+/// 网页视频接管：WebEngine 缺少 H.264/AAC 等编解码器时交给原生 Qt Multimedia。
 const char *kVideoBridgeScript = R"JS(
 (function () {
   if (window.__jsspaceVideoHook) return;
   window.__jsspaceVideoHook = true;
 
+  // 探测 WebEngine 能否解码常见的 H.264 + AAC（官方 Qt 构建通常不带专有编解码器）。
+  function webCanPlay() {
+    try {
+      var probe = document.createElement('video');
+      var mp4 = probe.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
+      if (mp4 === 'probably' || mp4 === 'maybe') return true;
+      var webm = probe.canPlayType('video/webm; codecs="vp9"');
+      if (webm === 'probably' || webm === 'maybe') return true;
+      return !!(window.MediaSource && MediaSource.isTypeSupported
+        && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 能解码时保留网页播放，避免原生软解在低带宽下卡顿；不能解码时全部接管。
+  var nativeOnly = !webCanPlay();
+
   function absolute(href) {
     try { return new URL(href, location.href).href; } catch (e) { return href || ''; }
   }
 
-  function openPlayer(player) {
+  function sourceOf(player, video) {
+    var src = player ? player.getAttribute('data-src') : '';
+    if (!src && video) {
+      var current = video.currentSrc || video.src || '';
+      // blob: 是 hls.js 注入的 MSE 地址，原生播放器无法使用，改取播放器声明的源地址。
+      if (current && current.indexOf('blob:') !== 0) src = current;
+    }
+    if (!src && video) {
+      var node = video.querySelector('source[src]');
+      if (node) src = node.getAttribute('src');
+    }
+    return src || '';
+  }
+
+  function openPlayer(video) {
     if (window.__jsspaceVideoResume) return;
-    var video = player.querySelector('video');
-    var src = player.getAttribute('data-src')
-      || (video ? (video.currentSrc || video.src || '') : '');
+    var player = video && video.closest ? video.closest('[data-player]') : null;
+    var src = sourceOf(player, video);
     if (!src) return;
+    var url = absolute(src);
+    // 同一个视频已经交给原生播放器后，忽略网页侧后续的 play/error 事件，避免重复弹窗。
+    if (window.__jsspaceNativeSrc === url) return;
+    // 同一地址最多尝试两次，避免原生与网页解码都失败时来回弹窗。
+    var tries = window.__jsspaceVideoTries || (window.__jsspaceVideoTries = {});
+    if ((tries[url] || 0) >= 2) return;
     var now = Date.now();
     if (now - (window.__jsspaceVideoAt || 0) < 600) return;
-    window.__jsspaceVideoAt = now;
 
     var titleNode = document.querySelector('.watch-title, .page-head h1, h1');
     var title = titleNode ? (titleNode.textContent || '').trim() : (document.title || '');
@@ -355,30 +392,55 @@ const char *kVideoBridgeScript = R"JS(
       var meta = document.querySelector('meta[name="author"], meta[property="article:author"]');
       artist = meta ? (meta.getAttribute('content') || '').trim() : '';
     }
-    if (video) {
-      window.__jsspaceWebVideo = video;
-      try { video.pause(); } catch (e) {}
+    window.__jsspaceWebVideo = video;
+    try { video.pause(); } catch (e) {}
+    if (!window.jsSpaceVideo) {
+      // QWebChannel 尚未就绪时稍后重试，避免加载完成瞬间的自动播放被丢弃。
+      if ((window.__jsspaceVideoRetry || 0) < 10) {
+        window.__jsspaceVideoRetry = (window.__jsspaceVideoRetry || 0) + 1;
+        setTimeout(function () { openPlayer(video); }, 300);
+      }
+      return;
     }
-    if (window.jsSpaceVideo) {
-      window.jsSpaceVideo({ url: absolute(src), title: title, artist: artist });
-    }
+    window.__jsspaceVideoRetry = 0;
+    window.__jsspaceVideoAt = Date.now();
+    window.__jsspaceNativeSrc = url;
+    tries[url] = (tries[url] || 0) + 1;
+    window.jsSpaceVideo({ url: url, title: title, artist: artist });
   }
 
-  // 大播放按钮、控制条播放键与视频画面都交给原生播放。
+  // 大播放按钮、控制条播放键与视频画面：仅当 WebEngine 无法解码时接管。
   document.addEventListener('click', function (event) {
+    if (!nativeOnly) return;
     var el = event.target;
     if (!el || !el.closest) return;
     var player = el.closest('[data-player]');
-    if (!player) return;
-    if (!el.closest('[data-bigplay], [data-action="toggle"], video')) return;
-    openPlayer(player);
+    var video = el.closest('video');
+    if (!video && !player) return;
+    if (video || el.closest('[data-bigplay], [data-action="toggle"]')) {
+      var target = video || player.querySelector('video');
+      if (!target) return;
+      // 阻止站点播放器继续在网页内起播，避免与原生播放器重叠。
+      event.preventDefault();
+      event.stopPropagation();
+      openPlayer(target);
+    }
   }, true);
 
+  // 自动播放或站点脚本直接调用 play() 时同样接管。
   document.addEventListener('play', function (event) {
+    if (!nativeOnly) return;
     var el = event.target;
     if (!el || el.tagName !== 'VIDEO') return;
-    var player = el.closest ? el.closest('[data-player]') : null;
-    if (player) openPlayer(player);
+    openPlayer(el);
+  }, true);
+
+  // 探测通过但实际解码失败（例如编码参数不在支持列表）时，退回原生播放器。
+  document.addEventListener('error', function (event) {
+    var el = event.target;
+    if (!el || el.tagName !== 'VIDEO') return;
+    if (window.__jsspaceVideoResume) return;
+    openPlayer(el);
   }, true);
 })();
 )JS";
@@ -678,8 +740,9 @@ void MainWindow::buildWebView()
             m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
             injectMusicBridge();
-            // 站内/站外视频统一交给网页 hls.js 播放：原生 Qt 播放器走软件解码，
-            // 在低带宽下容易卡顿，且网页播放器自带码率自适应与缓冲。
+            // 网页能解码时仍由 hls.js 播放（码率自适应更流畅）；
+            // 官方 Qt WebEngine 缺少 H.264/AAC 等专有编解码器时，桥接脚本会自动把视频交给原生播放器。
+            injectVideoBridge();
             refreshShell();
             // 记录页面快照，断网时可以还原出上次看到的界面。
             savePageSnapshot(m_view->url());
@@ -954,6 +1017,13 @@ void MainWindow::buildShell()
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
 
+    // 侧栏底部的退出登录：提交站点自身的退出表单，保留 Cookie 与防伪令牌。
+    m_logoutButton = new QPushButton(QStringLiteral("退出登录"), m_sidebar);
+    m_logoutButton->setObjectName(QStringLiteral("logout"));
+    m_logoutButton->setCursor(Qt::PointingHandCursor);
+    m_logoutButton->setToolTip(QStringLiteral("退出当前账号"));
+    side->addWidget(m_logoutButton);
+
     auto *foot = new QLabel(
         QStringLiteral("静水空间客户端 · v%1").arg(QString::fromLatin1(kAppVersion)),
         m_sidebar);
@@ -968,6 +1038,7 @@ void MainWindow::buildShell()
     setCentralWidget(central);
 
     connect(m_avatarButton, &QPushButton::clicked, this, &MainWindow::openUserPage);
+    connect(m_logoutButton, &QPushButton::clicked, this, &MainWindow::logout);
 
     setStyleSheet(QStringLiteral(
         "QMainWindow{background:#0b1220}"
@@ -995,6 +1066,11 @@ void MainWindow::buildShell()
         "#moreToggle:hover{background:rgba(148,163,184,.10);color:#cbd5e1}"
         "#moreToggle:checked{color:#93c5fd}"
         "#moreBox{background:transparent}"
+        "#logout{text-align:left;padding:8px 12px;margin-top:6px;border:1px solid "
+        "rgba(148,163,184,.18);border-radius:12px;background:rgba(148,163,184,.06);"
+        "color:#94a3b8;font-size:12px}"
+        "#logout:hover{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4);"
+        "color:#fca5a5}"
         "#foot{color:#475569;font-size:10px;padding-top:10px}"
         "#topProgress{background:transparent;border:none}"
         "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
@@ -1129,6 +1205,9 @@ void MainWindow::applyShell(const QJsonObject &data)
     }
 
     m_userUrl = data.value(QStringLiteral("user")).toString();
+    if (m_logoutButton) {
+        m_logoutButton->setVisible(data.value(QStringLiteral("loggedIn")).toBool(false));
+    }
     rebuildCapsules(data.value(QStringLiteral("nav")).toArray(),
                     data.value(QStringLiteral("more")).toArray());
 }
@@ -1257,6 +1336,26 @@ void MainWindow::openUserPage()
     } else {
         navigateTo(m_homeUrl.resolved(QUrl(QStringLiteral("/Login"))));
     }
+}
+
+void MainWindow::logout()
+{
+    if (!m_view || !m_view->page()) {
+        return;
+    }
+    // 站点的退出是带防伪令牌的 POST 表单：直接提交页面里的原表单，
+    // 避免自己拼请求时缺少 __RequestVerificationToken。
+    m_view->page()->runJavaScript(QStringLiteral(
+        "(function(){"
+        "var forms=document.querySelectorAll('form');"
+        "for(var i=0;i<forms.length;i++){"
+        "var action=forms[i].getAttribute('action')||'';"
+        "if(action.indexOf('/Logout')>=0){forms[i].submit();return true;}"
+        "}"
+        "return false;"
+        "})();"));
+    // 退出后清空本地记录的账号入口，下一次页面探测会重新填充。
+    m_userUrl.clear();
 }
 
 void MainWindow::updateTabHighlight(const QUrl &url)
@@ -2006,7 +2105,7 @@ void MainWindow::playNativeVideo(const QString &payload)
             // 原生播放失败时恢复网页内播放（网页支持的格式仍可观看）。
             if (m_view && m_view->page()) {
                 m_view->page()->runJavaScript(QStringLiteral(
-                    "(function(){window.__jsspaceVideoResume=true;"
+                    "(function(){window.__jsspaceVideoResume=true;window.__jsspaceNativeSrc='';"
                     "var v=window.__jsspaceWebVideo;"
                     "if(v){try{v.play();}catch(e){}}"
                     "setTimeout(function(){window.__jsspaceVideoResume=false;},1500);})();"));
@@ -2017,6 +2116,11 @@ void MainWindow::playNativeVideo(const QString &payload)
                 [this](const QString &title, const QString &artist, bool playing,
                        bool active) {
                     m_videoMediaActive = active;
+                    if (!active && m_view && m_view->page()) {
+                        // 播放窗口关闭后允许再次点击同一视频重新打开。
+                        m_view->page()->runJavaScript(
+                            QStringLiteral("window.__jsspaceNativeSrc='';"));
+                    }
                     if (m_mediaSession) {
                         m_mediaSession->update(title, artist, playing, active, true);
                     }

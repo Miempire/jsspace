@@ -86,6 +86,7 @@ private:
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
     void openUserPage();
+    void logout();
     QIcon makeAppIcon();
     void applyDarkTitleBar();
     void showFromTray();
@@ -152,6 +153,7 @@ private:
     QLabel *m_logoLabel = nullptr;
     QLabel *m_brandLabel = nullptr;
     QPushButton *m_avatarButton = nullptr;
+    QPushButton *m_logoutButton = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
     QList<QPushButton *> m_capsules;
     QHash<QWebEngineDownloadRequest *, QProgressBar *> m_downloadBars;
