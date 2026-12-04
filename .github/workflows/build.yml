@@ -162,6 +162,7 @@ jobs:
           cp platform/macos/AppInfo.xcconfig macos/Runner/Configs/AppInfo.xcconfig
           cp platform/macos/DebugProfile.entitlements macos/Runner/DebugProfile.entitlements
           cp platform/macos/Release.entitlements macos/Runner/Release.entitlements
+          cp platform/macos/MainFlutterWindow.swift macos/Runner/MainFlutterWindow.swift
           sed -i '' -E "s/^platform :osx.*/platform :osx, '10.15'/" macos/Podfile
 
       - name: 依赖与构建
@@ -199,8 +200,6 @@ jobs:
 
   macos-x64:
     name: macOS (x64)
-    # 本轮按要求跳过 Apple 平台构建，恢复时删除此行。
-    if: false
     runs-on: macos-15-intel
     defaults:
       run:
@@ -228,6 +227,7 @@ jobs:
           cp platform/macos/AppInfo.xcconfig macos/Runner/Configs/AppInfo.xcconfig
           cp platform/macos/DebugProfile.entitlements macos/Runner/DebugProfile.entitlements
           cp platform/macos/Release.entitlements macos/Runner/Release.entitlements
+          cp platform/macos/MainFlutterWindow.swift macos/Runner/MainFlutterWindow.swift
           sed -i '' -E "s/^platform :osx.*/platform :osx, '10.15'/" macos/Podfile
 
       - name: 依赖与构建

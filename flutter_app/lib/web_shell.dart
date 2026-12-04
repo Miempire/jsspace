@@ -408,6 +408,33 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     );
   }
 
+  /// 退出登录：清除 WebView 与本机的登录态，然后回到站点首页。
+  Future<void> _logout() async {
+    try {
+      await CookieManager.instance().deleteAllCookies();
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_userNameKey);
+      await prefs.remove(_userAvatarKey);
+      await prefs.remove(_userProfileKey);
+      await prefs.remove(PushBackground.cookieKey);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _userName = '';
+      _userAvatar = '';
+      _userProfileUrl = '';
+      _tabIndex = 0;
+      _error = null;
+    });
+    await PushBackground.syncAuthCookie();
+    await _controller?.loadUrl(
+      urlRequest: URLRequest(url: WebUri('$kServerUrl/')),
+    );
+    _showMusicTip('已退出登录');
+  }
+
   void _openNotificationSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -477,8 +504,27 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
         body: SafeArea(
           top: true,
           bottom: false,
-          child: Stack(
+          // 桌面端使用左侧导航栏，布局与 Windows 客户端保持一致；移动端继续用底部导航。
+          child: Row(
             children: [
+              if (Platform.isMacOS) ...[
+                NavigationRail(
+                  selectedIndex: _tabIndex,
+                  onDestinationSelected: _selectTab,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [
+                    for (final tab in _tabs)
+                      NavigationRailDestination(
+                        icon: Icon(tab.icon),
+                        label: Text(tab.label),
+                      ),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(
+                child: Stack(
+                  children: [
               IndexedStack(
                 index: _tabs[_tabIndex].local ? 1 : 0,
                 children: [
@@ -667,6 +713,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                     profileUrl: _userProfileUrl,
                     onOpen: _openPath,
                     onClearCache: _clearCache,
+                    onLogout: _logout,
                     onOpenNotificationSettings: _openNotificationSettings,
                   ),
                 ],
@@ -721,19 +768,24 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 ),
               if (_error != null && !_tabs[_tabIndex].local)
                 _buildError(context),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          height: 62,
-          selectedIndex: _tabIndex,
-          onDestinationSelected: _selectTab,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            for (final tab in _tabs)
-              NavigationDestination(icon: Icon(tab.icon), label: tab.label),
-          ],
-        ),
+        bottomNavigationBar: Platform.isMacOS
+            ? null
+            : NavigationBar(
+                height: 62,
+                selectedIndex: _tabIndex,
+                onDestinationSelected: _selectTab,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                destinations: [
+                  for (final tab in _tabs)
+                    NavigationDestination(icon: Icon(tab.icon), label: tab.label),
+                ],
+              ),
       ),
     );
   }
@@ -784,6 +836,7 @@ class _MineView extends StatelessWidget {
     required this.profileUrl,
     required this.onOpen,
     required this.onClearCache,
+    required this.onLogout,
     required this.onOpenNotificationSettings,
   });
 
@@ -792,6 +845,7 @@ class _MineView extends StatelessWidget {
   final String profileUrl;
   final void Function(String path) onOpen;
   final Future<void> Function() onClearCache;
+  final Future<void> Function() onLogout;
   final VoidCallback onOpenNotificationSettings;
 
   @override
@@ -886,6 +940,14 @@ class _MineView extends StatelessWidget {
             subtitle: '管理个人页面与素材',
             onTap: () => onOpen('/Mine'),
           ),
+          if (userName.isNotEmpty)
+            _tile(
+              context,
+              icon: Icons.logout,
+              title: '退出登录',
+              subtitle: '清除本机登录状态',
+              onTap: () => onLogout(),
+            ),
         ]),
         const SizedBox(height: 18),
         _sectionTitle(context, '通知'),
