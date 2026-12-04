@@ -1,0 +1,297 @@
+QT_ROOT=D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64
+Requirement already satisfied: pip in C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages (26.3)
+Collecting aqtinstall
+  Downloading aqtinstall-3.3.0-py3-none-any.whl.metadata (11 kB)
+Collecting bs4 (from aqtinstall)
+  Downloading bs4-0.0.2-py2.py3-none-any.whl.metadata (411 bytes)
+Collecting defusedxml (from aqtinstall)
+  Downloading defusedxml-0.7.1-py2.py3-none-any.whl.metadata (32 kB)
+Collecting humanize (from aqtinstall)
+  Downloading humanize-4.17.0-py3-none-any.whl.metadata (8.2 kB)
+Collecting patch-ng (from aqtinstall)
+  Downloading patch_ng-1.19.1-py3-none-any.whl.metadata (3.2 kB)
+Collecting py7zr>=0.22.0 (from aqtinstall)
+  Downloading py7zr-1.1.4-py3-none-any.whl.metadata (17 kB)
+Collecting requests>=2.31.0 (from aqtinstall)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting semantic-version (from aqtinstall)
+  Downloading semantic_version-2.10.0-py2.py3-none-any.whl.metadata (9.7 kB)
+Collecting texttable (from aqtinstall)
+  Downloading texttable-1.7.4-py2.py3-none-any.whl.metadata (10 kB)
+Collecting pycryptodomex>=3.20.0 (from py7zr>=0.22.0->aqtinstall)
+  Downloading pycryptodomex-3.24.2-cp37-abi3-win_amd64.whl.metadata (3.5 kB)
+Collecting brotli>=1.2.0 (from py7zr>=0.22.0->aqtinstall)
+  Downloading brotli-1.2.1-cp312-cp312-win_amd64.whl.metadata (6.3 kB)
+Collecting psutil (from py7zr>=0.22.0->aqtinstall)
+  Downloading psutil-7.2.2-cp37-abi3-win_amd64.whl.metadata (22 kB)
+Collecting backports.zstd>=1.0.0 (from py7zr>=0.22.0->aqtinstall)
+  Downloading backports_zstd-1.8.1-cp312-cp312-win_amd64.whl.metadata (7.0 kB)
+Collecting pyppmd>=1.3.1 (from py7zr>=0.22.0->aqtinstall)
+  Downloading pyppmd-1.3.1-cp312-cp312-win_amd64.whl.metadata (5.6 kB)
+Collecting pybcj>=1.0.6 (from py7zr>=0.22.0->aqtinstall)
+  Downloading pybcj-1.0.8-cp312-cp312-win_amd64.whl.metadata (3.9 kB)
+Collecting multivolumefile>=0.2.3 (from py7zr>=0.22.0->aqtinstall)
+  Downloading multivolumefile-0.2.3-py3-none-any.whl.metadata (6.3 kB)
+Collecting inflate64>=1.0.4 (from py7zr>=0.22.0->aqtinstall)
+  Downloading inflate64-1.0.4-cp312-cp312-win_amd64.whl.metadata (4.5 kB)
+Collecting charset_normalizer<4,>=2 (from requests>=2.31.0->aqtinstall)
+  Downloading charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl.metadata (44 kB)
+Collecting idna<4,>=2.5 (from requests>=2.31.0->aqtinstall)
+  Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+Collecting urllib3<3,>=1.26 (from requests>=2.31.0->aqtinstall)
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting certifi>=2023.5.7 (from requests>=2.31.0->aqtinstall)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting beautifulsoup4 (from bs4->aqtinstall)
+  Downloading beautifulsoup4-4.15.0-py3-none-any.whl.metadata (3.8 kB)
+Collecting soupsieve>=1.6.1 (from beautifulsoup4->bs4->aqtinstall)
+  Downloading soupsieve-4.1.4-py3-none-any.whl.metadata (4.4 kB)
+Collecting typing-extensions>=4.0.0 (from beautifulsoup4->bs4->aqtinstall)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Downloading aqtinstall-3.3.0-py3-none-any.whl (71 kB)
+Downloading py7zr-1.1.4-py3-none-any.whl (75 kB)
+Downloading backports_zstd-1.8.1-cp312-cp312-win_amd64.whl (319 kB)
+Downloading brotli-1.2.1-cp312-cp312-win_amd64.whl (371 kB)
+Downloading inflate64-1.0.4-cp312-cp312-win_amd64.whl (35 kB)
+Downloading multivolumefile-0.2.3-py3-none-any.whl (17 kB)
+Downloading pybcj-1.0.8-cp312-cp312-win_amd64.whl (24 kB)
+Downloading pycryptodomex-3.24.2-cp37-abi3-win_amd64.whl (1.8 MB)
+   ---------------------------------------- 1.8/1.8 MB 50.4 MB/s  0:00:00
+Downloading pyppmd-1.3.1-cp312-cp312-win_amd64.whl (46 kB)
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl (214 kB)
+Downloading idna-3.21-py3-none-any.whl (69 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Downloading bs4-0.0.2-py2.py3-none-any.whl (1.2 kB)
+Downloading beautifulsoup4-4.15.0-py3-none-any.whl (109 kB)
+Downloading soupsieve-4.1.4-py3-none-any.whl (62 kB)
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading defusedxml-0.7.1-py2.py3-none-any.whl (25 kB)
+Downloading humanize-4.17.0-py3-none-any.whl (133 kB)
+Downloading patch_ng-1.19.1-py3-none-any.whl (17 kB)
+Downloading psutil-7.2.2-cp37-abi3-win_amd64.whl (137 kB)
+Downloading semantic_version-2.10.0-py2.py3-none-any.whl (15 kB)
+Downloading texttable-1.7.4-py2.py3-none-any.whl (10 kB)
+Installing collected packages: texttable, brotli, urllib3, typing-extensions, soupsieve, semantic-version, pyppmd, pycryptodomex, pybcj, psutil, patch-ng, multivolumefile, inflate64, idna, humanize, defusedxml, charset_normalizer, certifi, backports.zstd, requests, py7zr, beautifulsoup4, bs4, aqtinstall
+
+Successfully installed aqtinstall-3.3.0 backports.zstd-1.8.1 beautifulsoup4-4.15.0 brotli-1.2.1 bs4-0.0.2 certifi-2026.11.20 charset_normalizer-3.5.3 defusedxml-0.7.1 humanize-4.17.0 idna-3.21 inflate64-1.0.4 multivolumefile-0.2.3 patch-ng-1.19.1 psutil-7.2.2 py7zr-1.1.4 pybcj-1.0.8 pycryptodomex-3.24.2 pyppmd-1.3.1 requests-2.34.2 semantic-version-2.10.0 soupsieve-4.1.4 texttable-1.7.4 typing-extensions-4.16.0 urllib3-2.8.0
+INFO    : aqtinstall(aqt) v3.3.0 on Python 3.12.10 [CPython MSC v.1943 64 bit (AMD64)]
+INFO    : Found extension qtwebengine
+INFO    : Found extension qtpdf
+INFO    : Downloading qtmultimedia...
+INFO    : Downloading qtwebchannel...
+INFO    : Downloading qtpositioning...
+INFO    : Downloading qtbase...
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of qtpositioning-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 2.67505240
+INFO    : Finished installation of qtwebchannel-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 2.99038910
+INFO    : Downloading qtsvg...
+INFO    : Downloading qtdeclarative...
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of qtsvg-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 2.22711210
+INFO    : Downloading qttools...
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of qtmultimedia-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 8.53824010
+INFO    : Downloading qttranslations...
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of qttranslations-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 2.97329940
+INFO    : Finished installation of qttools-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 6.63845340
+INFO    : Downloading opengl32sw...
+INFO    : Downloading d3dcompiler_47...
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of d3dcompiler_47-x64.7z in 2.15787570
+INFO    : Finished installation of opengl32sw-64-mesa_11_2_2-signed_sha256.7z in 2.60007870
+INFO    : Downloading qtwebengine...
+INFO    : Finished installation of qtbase-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 14.61104640
+INFO    : Redirected: qt.mirror.constant.com
+INFO    : Finished installation of qtdeclarative-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 29.44030440
+INFO    : Finished installation of qtwebengine-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 20.06771490
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\bin\qmake.exe
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Concurrent.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Concurrentd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Core.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Cored.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DBus.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DBusd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Designer.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DesignerComponents.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DesignerComponentsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Designerd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DeviceDiscoverySupport.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DeviceDiscoverySupportd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6EntryPoint.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6EntryPointd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExampleIcons.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExampleIconsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExamplesAssetDownloader.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExamplesAssetDownloaderd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FbSupport.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FbSupportd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FFmpegMediaPluginImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FFmpegMediaPluginImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Gui.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Guid.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Help.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Helpd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsAnimation.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsAnimationd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsFolderListModel.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsFolderListModeld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsPlatform.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsPlatformd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsQmlModels.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsQmlModelsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSettings.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSettingsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSharedImage.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSharedImaged.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsWavefrontMesh.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsWavefrontMeshd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Multimedia.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Multimediad.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaQuick.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaQuickd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaTestLib.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaTestLibd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaWidgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaWidgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Network.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Networkd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGL.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLWidgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLWidgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PacketProtocol.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PacketProtocold.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Positioning.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Positioningd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PositioningQuick.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PositioningQuickd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PrintSupport.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PrintSupportd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Qml.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlAssetDownloader.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlAssetDownloaderd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCompiler.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCompilerd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCore.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCored.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Qmld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDebug.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDebugd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDom.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDomd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLocalStorage.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLocalStoraged.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLS.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLSd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlMeta.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlMetad.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlModels.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlModelsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlNetwork.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlNetworkd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlToolingSettings.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlToolingSettingsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlTypeRegistrar.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlTypeRegistrard.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlWorkerScript.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlWorkerScriptd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlXmlListModel.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlXmlListModeld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick3DSpatialAudio.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick3DSpatialAudiod.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Basic.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Basicd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2BasicStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2BasicStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2d.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FluentWinUI3StyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FluentWinUI3StyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Fusion.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Fusiond.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FusionStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FusionStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Imagine.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Imagined.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2ImagineStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2ImagineStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Impl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Impld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Material.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Materiald.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2MaterialStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2MaterialStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Universal.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Universald.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2UniversalStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2UniversalStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2WindowsStyleImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2WindowsStyleImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControlsTestUtils.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControlsTestUtilsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quickd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2d.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2QuickImpl.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2QuickImpld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2Utils.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2Utilsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickEffects.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickEffectsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickLayouts.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickLayoutsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickParticles.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickParticlesd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickShapes.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickShapesd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTemplates2.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTemplates2d.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTest.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestUtils.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestUtilsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImage.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImaged.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImageGenerator.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImageGeneratord.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickWidgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickWidgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SpatialAudio.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SpatialAudiod.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Sql.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Sqld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Svg.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Svgd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SvgWidgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SvgWidgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Test.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Testd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6UiTools.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6UiToolsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebChannel.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebChanneld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebChannelQuick.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebChannelQuickd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineCore.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineCored.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineQuick.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineQuickd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineQuickDelegatesQml.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineQuickDelegatesQmld.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineWidgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6WebEngineWidgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Widgets.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Widgetsd.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Xml.prl
+INFO    : Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Xmld.prl
+INFO    : Finished installation
+INFO    : Time elapsed: 39.35112990 second
