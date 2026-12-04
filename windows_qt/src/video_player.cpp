@@ -209,7 +209,7 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
             m_watchdog->stop();
             return;
         }
-        if (++m_watchdogSeconds < 9) {
+        if (++m_watchdogSeconds < 15) {
             return;
         }
         m_watchdog->stop();
