@@ -76,7 +76,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.1";
+constexpr char kAppVersion[] = "1.6.2";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -332,9 +332,10 @@ const char *kVideoBridgeScript = R"JS(
   if (window.__jsspaceVideoHook) return;
   window.__jsspaceVideoHook = true;
 
-  // MDK 原生播放器支持 HLS/MP4 且为硬件解码，视频统一交给客户端播放。
-  // 不依赖 canPlayType 探测：浏览器对缺少编解码器的格式也可能返回 "maybe"。
-  var nativeOnly = true;
+  // 是否把网页视频接管到客户端原生播放器（MDK / Qt Multimedia）。
+  // 默认 false：视频直接在 CEF 网页内播放；可在「设置 → 视频播放」切换。
+  var nativeOnly = window.__jsspaceNativeVideo === true;
+  window.__jsspaceSetNativeVideo = function (on) { nativeOnly = !!on; };
 
   function absolute(href) {
     try { return new URL(href, location.href).href; } catch (e) { return href || ''; }
@@ -393,7 +394,7 @@ const char *kVideoBridgeScript = R"JS(
     window.jsSpaceVideo({ url: url, title: title, artist: artist });
   }
 
-  // 大播放按钮、控制条播放键与视频画面：仅当浏览器无法解码时接管。
+  // 大播放按钮、控制条播放键与视频画面：开启原生播放时才接管。
   document.addEventListener('click', function (event) {
     if (!nativeOnly) return;
     var el = event.target;
@@ -419,8 +420,9 @@ const char *kVideoBridgeScript = R"JS(
     openPlayer(el);
   }, true);
 
-  // 探测通过但实际解码失败（例如编码参数不在支持列表）时，退回原生播放器。
+  // 解码失败（例如编码参数不在支持列表）时，仅在开启原生播放后退回原生播放器。
   document.addEventListener('error', function (event) {
+    if (!nativeOnly) return;
     var el = event.target;
     if (!el || el.tagName !== 'VIDEO') return;
     if (window.__jsspaceVideoResume) return;
@@ -687,8 +689,7 @@ void MainWindow::buildWebView()
             injectNotificationBridge();
             injectAppBridge(m_view);
             injectMusicBridge();
-            // 视频统一交给 MDK 原生播放器（支持 HLS/MP4 硬解）；
-            // 原生播放失败时桥接脚本再回退到网页播放。
+            // 默认视频在 CEF 网页内播放；设置切到 MDK 时改由原生播放器接管。
             injectVideoBridge();
             refreshShell();
             // 记录页面快照，断网时可以还原出上次看到的界面。
@@ -2025,7 +2026,19 @@ void MainWindow::injectVideoBridge()
     if (!m_view) {
         return;
     }
+    // 默认在 CEF 网页内播放；设置切到 MDK 时才把视频接管到原生播放器。
+    const bool native =
+        QSettings().value(QStringLiteral("video/engine"), QStringLiteral("cef"))
+            .toString()
+        == QStringLiteral("mdk");
+    const QString flag = native ? QStringLiteral("true") : QStringLiteral("false");
+    m_view->runJavaScript(
+        QStringLiteral("window.__jsspaceNativeVideo=%1;").arg(flag));
     m_view->runJavaScript(QString::fromUtf8(kVideoBridgeScript));
+    // 脚本此前已注入过时不会重复执行，再用 setter 同步一次开关。
+    m_view->runJavaScript(QStringLiteral(
+        "window.__jsspaceSetNativeVideo&&window.__jsspaceSetNativeVideo(%1);")
+                               .arg(flag));
 }
 
 void MainWindow::playNativeVideo(const QString &payload)
@@ -2586,11 +2599,24 @@ void MainWindow::openSettings()
     }
 
     QSettings settings;
+    const QString previousEngine =
+        settings.value(QStringLiteral("video/engine"), QStringLiteral("cef")).toString();
     settings.setValue(QStringLiteral("notify/enabled"), dialog.notificationsEnabled());
     settings.setValue(QStringLiteral("bridge/enabled"), dialog.bridgeEnabled());
+    settings.setValue(QStringLiteral("video/engine"), dialog.videoEngine());
     const QString downloads = dialog.downloadDirectory();
     QDir().mkpath(downloads);
     settings.setValue(QStringLiteral("download/dir"), downloads);
+
+    // 切回网页播放时关闭原生播放器，避免和网页里的视频同时出声。
+    const bool nativeVideo = dialog.videoEngine() == QStringLiteral("mdk");
+    if (!nativeVideo && m_videoPlayer) {
+        m_videoPlayer->stopPlayback();
+        m_videoPlayer->hide();
+    }
+    if (dialog.videoEngine() != previousEngine) {
+        injectVideoBridge();
+    }
 
     // 开关变化立即生效：关闭时移除页面里已经注入的开放接口对象。
     if (m_view) {

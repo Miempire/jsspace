@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
@@ -65,7 +66,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     notifyLayout->addWidget(m_notifications);
     auto *notifyHint = new QLabel(
         QStringLiteral("关闭后网页仍可调用通知接口，但不会弹出系统提示。"), notifyGroup);
-    notifyHint->setStyleSheet(QStringLiteral("color:#7c8ba1;font-size:12px"));
+    notifyHint->setObjectName(QStringLiteral("hint"));
     notifyHint->setWordWrap(true);
     notifyLayout->addWidget(notifyHint);
     outer->addWidget(notifyGroup);
@@ -84,7 +85,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     downloadLayout->addLayout(dirRow);
     auto *downloadHint =
         new QLabel(QStringLiteral("网页下载的文件会保存到这个目录。"), downloadGroup);
-    downloadHint->setStyleSheet(QStringLiteral("color:#7c8ba1;font-size:12px"));
+    downloadHint->setObjectName(QStringLiteral("hint"));
     downloadLayout->addWidget(downloadHint);
     outer->addWidget(downloadGroup);
 
@@ -92,6 +93,34 @@ SettingsDialog::SettingsDialog(QWidget *parent)
             &SettingsDialog::chooseDownloadDirectory);
     connect(openButton, &QPushButton::clicked, this,
             &SettingsDialog::openDownloadDirectory);
+
+    // ---- 视频播放 ----
+    auto *videoGroup = new QGroupBox(QStringLiteral("视频播放"), this);
+    auto *videoLayout = new QVBoxLayout(videoGroup);
+    m_videoCef = new QRadioButton(QStringLiteral("网页内播放（CEF，默认）"), videoGroup);
+    m_videoMdk = new QRadioButton(QStringLiteral("原生播放器（MDK 硬件解码）"), videoGroup);
+    const QString engine =
+        QSettings().value(QStringLiteral("video/engine"), QStringLiteral("cef"))
+            .toString();
+    (engine == QStringLiteral("mdk") ? m_videoMdk : m_videoCef)->setChecked(true);
+    videoLayout->addWidget(m_videoCef);
+    videoLayout->addWidget(m_videoMdk);
+    auto *videoHint = new QLabel(videoGroup);
+#ifdef JSSPACE_HAS_MDK
+    videoHint->setText(
+        QStringLiteral("网页内播放由 CEF 解码；原生播放器用 MDK 硬解，"
+                       "并接入系统媒体控制面板。"));
+#else
+    m_videoMdk->setEnabled(false);
+    m_videoMdk->setText(QStringLiteral("原生播放器（本次构建未内置 MDK，不可用）"));
+    m_videoCef->setChecked(true);
+    videoHint->setText(
+        QStringLiteral("本次构建未内置 MDK 视频内核，视频固定在网页内播放（CEF）。"));
+#endif
+    videoHint->setObjectName(QStringLiteral("hint"));
+    videoHint->setWordWrap(true);
+    videoLayout->addWidget(videoHint);
+    outer->addWidget(videoGroup);
 
     // ---- 开放接口 ----
     auto *bridgeGroup = new QGroupBox(QStringLiteral("网页开放接口"), this);
@@ -104,7 +133,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         QStringLiteral("包含读取系统信息、打开文件/链接、创建桌面窗口与桌宠等私有接口。"
                        "接口说明见 windows_qt/开放接口.md。"),
         bridgeGroup);
-    bridgeHint->setStyleSheet(QStringLiteral("color:#7c8ba1;font-size:12px"));
+    bridgeHint->setObjectName(QStringLiteral("hint"));
     bridgeHint->setWordWrap(true);
     bridgeLayout->addWidget(bridgeHint);
     outer->addWidget(bridgeGroup);
@@ -116,6 +145,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     buttons->addStretch(1);
     auto *cancelButton = new QPushButton(QStringLiteral("取消"), this);
     auto *saveButton = new QPushButton(QStringLiteral("保存"), this);
+    saveButton->setObjectName(QStringLiteral("primary"));
     saveButton->setDefault(true);
     buttons->addWidget(cancelButton);
     buttons->addWidget(saveButton);
@@ -142,6 +172,12 @@ QString SettingsDialog::downloadDirectory() const
     }
     const QString dir = m_downloadDir->text().trimmed();
     return dir.isEmpty() ? defaultDownloadDirectory() : dir;
+}
+
+QString SettingsDialog::videoEngine() const
+{
+    return (m_videoMdk && m_videoMdk->isChecked()) ? QStringLiteral("mdk")
+                                                   : QStringLiteral("cef");
 }
 
 void SettingsDialog::chooseDownloadDirectory()

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.6.1 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.6.2 LANGUAGES CXX)
 
 # CEF 158 的公开头文件使用了 C++20 的 concepts/requires，必须按 C++20 编译。
 set(CMAKE_CXX_STANDARD 20)
@@ -98,8 +98,8 @@ if(WIN32)
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,6,1,0
- PRODUCTVERSION 1,6,1,0
+ FILEVERSION 1,6,2,0
+ PRODUCTVERSION 1,6,2,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -112,12 +112,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.6.1"
+            VALUE "FileVersion", "1.6.2"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.6.1"
+            VALUE "ProductVersion", "1.6.2"
         END
     END
     BLOCK "VarFileInfo"
@@ -146,7 +146,7 @@ if(WIN32)
     # ---------------------------------------------------------- 右键菜单扩展
     # Windows 11 新版一级菜单的 IExplorerCommand 实现（不依赖 Qt）。
     # 用静态 CRT，避免在资源管理器进程里加载时缺少运行库。
-    add_library(JSSpaceShell SHARED shell/jsspace_shell.cpp)
+    add_library(JSSpaceShell SHARED shell/jsspace_shell.cpp shell/JSSpaceShell.def)
     target_compile_definitions(JSSpaceShell PRIVATE NOMINMAX UNICODE _UNICODE)
     target_link_libraries(JSSpaceShell PRIVATE ole32 oleaut32 uuid shell32 shlwapi advapi32 user32)
     set_target_properties(JSSpaceShell PROPERTIES

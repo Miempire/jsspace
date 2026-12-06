@@ -356,8 +356,9 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
     return TRUE;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(REFCLSID clsid,
-                                                                     REFIID riid, void **ppv)
+// 导出交给 JSSpaceShell.def，定义直接复用 SDK 的 STDAPI 宏，
+// 保证与 combaseapi.h 里的声明完全一致。
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void **ppv)
 {
     if (!ppv) {
         return E_POINTER;
@@ -375,7 +376,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(REFCLSID cl
     return result;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllCanUnloadNow()
+STDAPI_(BOOL) DllCanUnloadNow()
 {
     return (g_serverLocks == 0 && g_objectCount == 0) ? S_OK : S_FALSE;
 }

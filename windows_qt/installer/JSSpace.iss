@@ -2,7 +2,7 @@
 ; CI 先执行 windeployqt 将运行库放入仓库根目录 dist，再调用本脚本。
 #define MyAppName "静水空间"
 #ifndef AppVersion
-  #define AppVersion "1.6.1"
+  #define AppVersion "1.6.2"
 #endif
 #define MyAppPublisher "JSSpace"
 #define MyAppExeName "JSSpace.exe"
