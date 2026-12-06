@@ -48,6 +48,11 @@ if(MSVC)
         set_target_properties(libcef_dll_wrapper PROPERTIES
             COMPILE_FLAGS "${_jsspace_wrapper_flags}")
     endif()
+    # 官方包的 CMake 脚本把 /MT 写在编译选项里，目录级选项会盖过目标属性，
+    # 这里在目标级再追加 /MD；命令行上后出现的运行时选项生效。
+    target_compile_options(libcef_dll_wrapper PRIVATE
+        "$<$<CONFIG:Debug>:/MDd>"
+        "$<$<NOT:$<CONFIG:Debug>>:/MD>")
 endif()
 
 set(APP_SOURCES
