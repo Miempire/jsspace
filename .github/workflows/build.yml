@@ -412,12 +412,23 @@ jobs:
           (Get-Content "$pkg/AppxManifest.xml" -Raw).Replace('Version="1.0.0.0"', "Version=`"$shellPkgVer`"") |
             Set-Content "$pkg/AppxManifest.xml" -Encoding UTF8
 
-          $sdkBin = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory |
-            Sort-Object Name -Descending | Select-Object -First 1
-          $makeappx = Join-Path $sdkBin.FullName "x64\makeappx.exe"
-          $signtool = Join-Path $sdkBin.FullName "x64\signtool.exe"
-          if (-not (Test-Path $makeappx)) { throw "未找到 makeappx: $makeappx" }
-          if (-not (Test-Path $signtool)) { throw "未找到 signtool: $signtool" }
+          # Windows SDK 工具目录：按版本号倒序挑最新，makeappx 可能只在 x86 下。
+          $kitBin = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $sdkDirs = @(Get-ChildItem $kitBin -Directory |
+            Where-Object { $_.Name -match '^\d+(\.\d+)+$' } |
+            Sort-Object { [version]$_.Name } -Descending) + @(Get-Item $kitBin)
+          $makeappx = $null
+          $signtool = $null
+          foreach ($dir in $sdkDirs) {
+            foreach ($arch in @("x64", "x86")) {
+              $candidate = Join-Path $dir.FullName "$arch\makeappx.exe"
+              if (-not $makeappx -and (Test-Path $candidate)) { $makeappx = $candidate }
+              $candidate = Join-Path $dir.FullName "$arch\signtool.exe"
+              if (-not $signtool -and (Test-Path $candidate)) { $signtool = $candidate }
+            }
+          }
+          if (-not $makeappx) { throw "未找到 makeappx（$kitBin）" }
+          if (-not $signtool) { throw "未找到 signtool（$kitBin）" }
 
           # 每次构建生成独立的自签名代码签名证书，随安装包一起分发。
           $pfxPassword = [guid]::NewGuid().ToString("N")
