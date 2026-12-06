@@ -182,7 +182,7 @@ void Updater::handleCheckReply(QNetworkReply *reply)
     const QVersionNumber current = QVersionNumber::fromString(m_currentVersion);
     const QVersionNumber latest = QVersionNumber::fromString(version);
     bool available = false;
-    if (latest.isValid() && current.isValid()) {
+    if (!latest.isNull() && !current.isNull()) {
         available = latest > current;
     } else if (!version.isEmpty()) {
         available = version != m_currentVersion;
