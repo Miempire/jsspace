@@ -376,7 +376,7 @@ STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void **ppv)
     return result;
 }
 
-STDAPI_(BOOL) DllCanUnloadNow()
+STDAPI DllCanUnloadNow()
 {
     return (g_serverLocks == 0 && g_objectCount == 0) ? S_OK : S_FALSE;
 }
