@@ -33,6 +33,11 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     commandLine->AppendSwitch("disable-gpu-watchdog");
 
     // 站内页面会调用第三方与局域网接口，放宽同源/跨域与混合内容限制。
+    // 注意：新版 Chromium 要求启用 --disable-web-security 时必须同时指定
+    // 非默认的 --user-data-dir，否则会在初始化阶段直接崩溃。
+    if (!userDataDir_.empty() && !commandLine->HasSwitch("user-data-dir")) {
+        commandLine->AppendSwitchWithValue("user-data-dir", userDataDir_);
+    }
     commandLine->AppendSwitch("disable-web-security");
     commandLine->AppendSwitch("disable-site-isolation-trials");
     commandLine->AppendSwitch("allow-running-insecure-content");

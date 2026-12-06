@@ -31,7 +31,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.2";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.3";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -71,7 +71,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.2"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.3"));
 
     QApplication app(argc, argv);
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。
@@ -105,6 +105,7 @@ int main(int argc, char *argv[])
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dataDir);
     const std::string cachePath = (dataDir + QStringLiteral("/cef")).toStdString();
+    cefApp->setUserDataDir(cachePath);
 
     CefSettings settings;
     settings.no_sandbox = 1;
