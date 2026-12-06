@@ -278,13 +278,30 @@ jobs:
           $root = "$env:GITHUB_WORKSPACE\Qt\$env:QT_VERSION\msvc2022_64"
           Write-Output ("QT_ROOT=" + $root) | Tee-Object -FilePath $log -Append
           python -m pip install --upgrade pip aqtinstall *>&1 | Tee-Object -FilePath $log -Append
-          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtwebengine qtwebchannel qtpositioning qtmultimedia -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -m qtmultimedia -O "$env:GITHUB_WORKSPACE\Qt" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "QT_ROOT_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
+      - name: 下载 CEF 内核
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\cef.log"
+          $url = "https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_windows64.tar.bz2"
+          New-Item -ItemType Directory -Force "windows_qt/cef-sdk" | Out-Null
+          $file = "cef.tar.bz2"
+          Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+          Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+          tar -xjf $file -C "windows_qt/cef-sdk" --strip-components=1
+          if ($LASTEXITCODE -ne 0) { throw "CEF 解压失败" }
+          Remove-Item $file -Force
+          if (-not (Test-Path "windows_qt/cef-sdk/include/cef_app.h")) { throw "CEF SDK 缺少头文件" }
+          Get-ChildItem "windows_qt/cef-sdk" | Select-Object Name |
+            Format-Table -AutoSize | Tee-Object -FilePath $log -Append
 
       - name: 下载 Xray 内核
         shell: pwsh
@@ -366,12 +383,60 @@ jobs:
           } else {
             throw "构建产物缺少 xray 目录，代理功能不可用"
           }
-          # MDK 运行库（mdk.dll 及配套解码库）由 CMake 复制到构建目录，这里同步到 dist
-          Get-ChildItem "build-win/*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+          # MDK / CEF 运行库由 CMake 复制到构建目录，这里同步到 dist
+          Get-ChildItem "build-win/*.dll","build-win/*.pak","build-win/*.dat","build-win/*.bin","build-win/*.json" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName "dist/$($_.Name)" -Force
+          }
+          if (Test-Path "build-win/locales") {
+            Copy-Item "build-win/locales" "dist/locales" -Recurse -Force
           }
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # ---- Windows 11 新版一级右键菜单：打包并签名 MSIX ----
+          $pkg = "windows_qt/shell/package"
+          New-Item -ItemType Directory -Force "$pkg/Assets" | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          $logo = New-Object System.Drawing.Bitmap 50,50
+          $graphics = [System.Drawing.Graphics]::FromImage($logo)
+          $graphics.Clear([System.Drawing.Color]::FromArgb(11,18,32))
+          $logo.Save("$pkg/Assets/StoreLogo.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $graphics.Dispose(); $logo.Dispose()
+          Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
+
+          # 包版本跟随应用版本，升级时才能覆盖旧包。
+          $shellVer = "1.6.1"
+          if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
+          $shellParts = $shellVer.Split(".") + @("0","0","0")
+          $shellPkgVer = ($shellParts[0..3] -join ".")
+          (Get-Content "$pkg/AppxManifest.xml" -Raw).Replace('Version="1.0.0.0"', "Version=`"$shellPkgVer`"") |
+            Set-Content "$pkg/AppxManifest.xml" -Encoding UTF8
+
+          $sdkBin = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1
+          $makeappx = Join-Path $sdkBin.FullName "x64\makeappx.exe"
+          $signtool = Join-Path $sdkBin.FullName "x64\signtool.exe"
+          if (-not (Test-Path $makeappx)) { throw "未找到 makeappx: $makeappx" }
+          if (-not (Test-Path $signtool)) { throw "未找到 signtool: $signtool" }
+
+          # 每次构建生成独立的自签名代码签名证书，随安装包一起分发。
+          $pfxPassword = [guid]::NewGuid().ToString("N")
+          $securePassword = ConvertTo-SecureString -String $pfxPassword -Force -AsPlainText
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=JSSpace" `
+            -KeyUsage DigitalSignature -KeyExportPolicy Exportable `
+            -CertStoreLocation "Cert:\CurrentUser\My" -FriendlyName "JSSpace Shell"
+          Export-PfxCertificate -Cert $cert -FilePath "shell.pfx" -Password $securePassword | Out-Null
+          Export-Certificate -Cert $cert -FilePath "dist/JSSpaceShell.cer" | Out-Null
+
+          # /nv：稀疏包的主程序在安装目录（外部位置），跳过清单文件路径校验。
+          & $makeappx pack /d $pkg /p "JSSpaceShell.msix" /o /nv *>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { throw "makeappx 打包失败" }
+          & $signtool sign /fd SHA256 /f shell.pfx /p $pfxPassword /a "JSSpaceShell.msix" *>&1 |
+            Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { throw "signtool 签名失败" }
+          Copy-Item "JSSpaceShell.msix" "dist/JSSpaceShell.msix" -Force
+          Remove-Item "shell.pfx" -Force -ErrorAction SilentlyContinue
+
           Compress-Archive -Path dist/* -DestinationPath JSSpace-windows-x64.zip -Force
 
       - name: 生成安装程序
@@ -383,7 +448,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.1.15.2"
+          $ver = "1.6.1"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"
@@ -438,7 +503,7 @@ jobs:
           $lines = @(
             'Windows ARM64 说明',
             '===================',
-            'Qt 6.8.3 未提供 Windows ARM64 版本的 WebEngine 模块，因此客户端外壳使用 x64 构建结果，'
+            'Qt 6.8.3 未提供 Windows ARM64 版本的 Chromium(CEF) 预编译包，因此客户端外壳使用 x64 构建结果，'
             '在 Windows 11 ARM64 设备上由系统自带的 x64 模拟层直接运行。',
             '',
             '代理内核不分架构：安装包内同时带有 xray\x64 与 xray\arm64 两套内核，',

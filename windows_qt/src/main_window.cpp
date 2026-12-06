@@ -1,23 +1,24 @@
 #include "main_window.h"
 
+#include "cef_view.h"
+#include "custom_window.h"
 #include "media_session.h"
 #include "notifier.h"
 #include "proxy/proxy_service.h"
 #include "proxy/proxy_settings_dialog.h"
 #include "proxy/xray_core.h"
+#include "settings_dialog.h"
 #include "tools.h"
+#include "updater.h"
 #include "video_player.h"
 
 #include <QAction>
-#include <QDragEnterEvent>
-#include <QDropEvent>
 #include <QHttpMultiPart>
-#include <QMimeData>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
-#include <QWebEngineCookieStore>
+#include <QPointer>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -29,6 +30,7 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QJsonArray>
@@ -42,9 +44,12 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QProcess>
 #include <QProgressBar>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScreen>
 #include <QSettings>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -52,19 +57,12 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
+#include <QSysInfo>
 #include <QSystemTrayIcon>
+#include <QThread>
 #include <QTimer>
 #include <QVariant>
 #include <QVBoxLayout>
-#include <QWebChannel>
-#include <QWebEngineDownloadRequest>
-#include <QWebEngineFullScreenRequest>
-#include <QWebEngineHistory>
-#include <QWebEngineNewWindowRequest>
-#include <QWebEnginePage>
-#include <QWebEngineProfile>
-#include <QWebEngineSettings>
-#include <QWebEngineView>
 #include <QWidgetAction>
 
 #ifdef Q_OS_WIN
@@ -78,7 +76,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.1.15.2";
+constexpr char kAppVersion[] = "1.6.1";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -328,15 +326,14 @@ const char *kMusicBridgeScript = R"JS(
 })();
 )JS";
 
-/// 网页视频接管：WebEngine 缺少 H.264/AAC 等编解码器时交给原生 Qt Multimedia。
+/// 网页视频接管：统一交给原生 MDK 播放器（HLS/MP4 硬件解码）。
 const char *kVideoBridgeScript = R"JS(
 (function () {
   if (window.__jsspaceVideoHook) return;
   window.__jsspaceVideoHook = true;
 
   // MDK 原生播放器支持 HLS/MP4 且为硬件解码，视频统一交给客户端播放。
-  // WebEngine 的 canPlayType 对缺少编解码器的 Qt 构建也常返回 "maybe"，
-  // 探测通过后真正解码才报错，因此不能再靠探测结果决定是否接管。
+  // 不依赖 canPlayType 探测：浏览器对缺少编解码器的格式也可能返回 "maybe"。
   var nativeOnly = true;
 
   function absolute(href) {
@@ -382,7 +379,7 @@ const char *kVideoBridgeScript = R"JS(
     window.__jsspaceWebVideo = video;
     try { video.pause(); } catch (e) {}
     if (!window.jsSpaceVideo) {
-      // QWebChannel 尚未就绪时稍后重试，避免加载完成瞬间的自动播放被丢弃。
+      // 桥接脚本尚未就绪时稍后重试，避免加载完成瞬间的自动播放被丢弃。
       if ((window.__jsspaceVideoRetry || 0) < 10) {
         window.__jsspaceVideoRetry = (window.__jsspaceVideoRetry || 0) + 1;
         setTimeout(function () { openPlayer(video); }, 300);
@@ -396,7 +393,7 @@ const char *kVideoBridgeScript = R"JS(
     window.jsSpaceVideo({ url: url, title: title, artist: artist });
   }
 
-  // 大播放按钮、控制条播放键与视频画面：仅当 WebEngine 无法解码时接管。
+  // 大播放按钮、控制条播放键与视频画面：仅当浏览器无法解码时接管。
   document.addEventListener('click', function (event) {
     if (!nativeOnly) return;
     var el = event.target;
@@ -467,6 +464,12 @@ QString homeUrlString()
 
 QString downloadDirectory()
 {
+    // 设置里指定的目录优先，失效时回退到系统下载目录。
+    const QString saved =
+        QSettings().value(QStringLiteral("download/dir")).toString().trimmed();
+    if (!saved.isEmpty() && QDir(saved).exists()) {
+        return saved;
+    }
     QString dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (dir.isEmpty()) {
         dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
@@ -534,47 +537,8 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowIcon(makeAppIcon());
     setMinimumSize(980, 640);
 
-    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dataDir);
-
-    m_profile = new QWebEngineProfile(QStringLiteral("jsspace"), this);
-    m_profile->setPersistentStoragePath(dataDir + QStringLiteral("/storage"));
-    m_profile->setCachePath(dataDir + QStringLiteral("/cache"));
-    m_profile->setHttpCacheType(QWebEngineProfile::DiskHttpCache);
-    // 给磁盘缓存充足空间，断网时静态资源仍有较大概率命中缓存。
-    m_profile->setHttpCacheMaximumSize(256 * 1024 * 1024);
-    m_profile->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
-    // 保留 Chrome 特征以兼容站点脚本，同时附带客户端标识供服务端识别。
-    m_profile->setHttpUserAgent(QStringLiteral(
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/128.0.0.0 Safari/537.36 JSSpaceClient/1.1.15.2"));
-
     // 原生上传复用网页的登录 Cookie，避免用户重复登录。
     m_network = new QNetworkAccessManager(this);
-    QWebEngineCookieStore *cookieStore = m_profile->cookieStore();
-    connect(cookieStore, &QWebEngineCookieStore::cookieAdded, this,
-            [this](const QNetworkCookie &cookie) {
-                for (int i = 0; i < m_cookies.size(); ++i) {
-                    if (m_cookies[i].name() == cookie.name()
-                        && m_cookies[i].domain() == cookie.domain()
-                        && m_cookies[i].path() == cookie.path()) {
-                        m_cookies[i] = cookie;
-                        return;
-                    }
-                }
-                m_cookies.append(cookie);
-            });
-    connect(cookieStore, &QWebEngineCookieStore::cookieRemoved, this,
-            [this](const QNetworkCookie &cookie) {
-                for (int i = m_cookies.size() - 1; i >= 0; --i) {
-                    if (m_cookies[i].name() == cookie.name()
-                        && m_cookies[i].domain() == cookie.domain()
-                        && m_cookies[i].path() == cookie.path()) {
-                        m_cookies.removeAt(i);
-                    }
-                }
-            });
-    cookieStore->loadAllCookies();
 
     buildWebView();
     buildBottomBar();
@@ -600,6 +564,10 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     buildNotifications();
+
+    // GitHub Releases 更新检查：启动后自动检查，有新版本直接弹窗提示。
+    m_updater = new Updater(QString::fromLatin1(kAppVersion), this);
+    connect(m_updater, &Updater::checkFinished, this, &MainWindow::handleUpdateCheck);
 
     // 载入节点与设置，按设置决定是否自动拉起内核、自动更新订阅。
     m_proxy->initialize();
@@ -647,69 +615,53 @@ MainWindow::MainWindow(QWidget *parent)
 
     navigateTo(m_homeUrl);
     QTimer::singleShot(0, this, [this]() { applyDarkTitleBar(); });
+
+    // 启动后安静检查一次更新，有新版本时再弹窗提示。
+    QTimer::singleShot(6000, this, [this]() { checkForUpdates(); });
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    // 网页创建的桌面窗口没有父窗口，需要主动关闭。
+    closeCustomWindows();
+}
 
 void MainWindow::buildWebView()
 {
-    auto *page = new QWebEnginePage(m_profile, this);
+    m_view = new CefView(this);
 
-    QWebEngineSettings *webSettings = page->settings();
-    webSettings->setAttribute(QWebEngineSettings::JavascriptEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, true);
-    webSettings->setAttribute(QWebEngineSettings::LocalStorageEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::PlaybackRequiresUserGesture, false);
-    webSettings->setAttribute(QWebEngineSettings::ScrollAnimatorEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::WebGLEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::Accelerated2dCanvasEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::ScreenCaptureEnabled, true);
-    webSettings->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard, true);
-    // 部分页面混用 HTTP 接口或本地资源，客户端放宽限制，避免接口被判为不可达。
-    webSettings->setAttribute(QWebEngineSettings::AllowRunningInsecureContent, true);
-    webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
-    webSettings->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
-
-    auto *view = new WebDropView(this);
-    view->filesDropped = [this](const QStringList &paths) {
-        for (const QString &path : paths) {
-            if (isHtmlFile(path)) {
-                importHtmlFromPath(path);
-                return;
-            }
+    // 下载前询问保存位置，并按下载 id 维护进度条。
+    m_view->setDownloadPathProvider([this](uint id, const QString &suggested) -> QString {
+        const QString name = suggested.isEmpty() ? QStringLiteral("下载文件") : suggested;
+        const QString defaultPath = QDir(downloadDirectory()).filePath(name);
+        const QString path =
+            QFileDialog::getSaveFileName(this, QStringLiteral("保存文件"), defaultPath);
+        if (path.isEmpty()) {
+            return QString();
         }
-    };
-    m_view = view;
-    m_view->setPage(page);
-    // 右键菜单替换为原生菜单，额外提供上传与工具入口。
-    m_view->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(m_view, &QWidget::customContextMenuRequested, this,
-            &MainWindow::showViewContextMenu);
+        auto *bar = new QProgressBar(this);
+        bar->setObjectName(QStringLiteral("downloadBar"));
+        bar->setFixedWidth(180);
+        bar->setRange(0, 100);
+        bar->setValue(0);
+        bar->setFormat(QStringLiteral("%p%"));
+        statusBar()->addPermanentWidget(bar);
+        m_downloadBars.insert(id, bar);
+        statusBar()->showMessage(
+            QStringLiteral("正在下载：%1").arg(QFileInfo(path).fileName()));
+        return path;
+    });
 
-    // 新窗口请求直接在同一个视图内打开，保持单窗口体验。
-    connect(page, &QWebEnginePage::newWindowRequested, this,
-            [this](QWebEngineNewWindowRequest &request) {
-                request.openIn(m_view->page());
-            });
-
-    connect(page, &QWebEnginePage::fullScreenRequested, this,
-            [this](QWebEngineFullScreenRequest request) {
-                request.accept();
-                setFullScreenMode(request.toggleOn());
-            });
-
-    connect(m_profile, &QWebEngineProfile::downloadRequested, this,
-            &MainWindow::handleDownload);
-
-    connect(m_view, &QWebEngineView::loadProgress, this, [this](int progress) {
+    connect(m_view, &CefView::loadProgress, this, [this](int progress) {
+        if (!m_progress) {
+            return;
+        }
         m_progress->setValue(progress);
         m_progress->setVisible(progress > 0 && progress < 100);
     });
 
-    connect(m_view, &QWebEngineView::loadStarted, this, [this]() {
-        m_progress->setValue(0);
-        m_progress->show();
+    connect(m_view, &CefView::loadStarted, this, [this]() {
+        m_pageReady = false;
         // 换页后网页音频会随页面销毁，同时收起原生播放条。
         m_musicDismissed = false;
         if (!m_videoMediaActive && m_mediaSession) {
@@ -718,14 +670,22 @@ void MainWindow::buildWebView()
         if (m_musicBar) {
             m_musicBar->hide();
         }
+        if (m_progress) {
+            m_progress->setValue(0);
+            m_progress->show();
+        }
     });
 
-    connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
-        m_progress->hide();
+    connect(m_view, &CefView::loadFinished, this, [this](bool ok) {
+        if (m_progress) {
+            m_progress->hide();
+        }
         if (ok) {
             m_showingError = false;
-            m_view->page()->runJavaScript(QString::fromUtf8(kHideChromeScript));
+            m_pageReady = true;
+            m_view->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
+            injectAppBridge(m_view);
             injectMusicBridge();
             // 视频统一交给 MDK 原生播放器（支持 HLS/MP4 硬解）；
             // 原生播放失败时桥接脚本再回退到网页播放。
@@ -745,6 +705,14 @@ void MainWindow::buildWebView()
                         QStringLiteral("打开「我的网页」需要登录，请登录后重新导入。"));
                 }
             }
+            // 资源管理器右键触发的上传，等页面就绪后补执行。
+            if (!m_pendingShellAction.isEmpty()) {
+                const QString kind = m_pendingShellAction;
+                const QString path = m_pendingShellPath;
+                m_pendingShellAction.clear();
+                m_pendingShellPath.clear();
+                QTimer::singleShot(0, this, [this, kind, path]() { runShellAction(kind, path); });
+            }
         } else if (!m_showingError) {
             m_showingError = true;
             // 优先回放本地快照，没有快照时才显示错误页。
@@ -755,15 +723,35 @@ void MainWindow::buildWebView()
         updateNavigationState();
     });
 
-    connect(m_view, &QWebEngineView::urlChanged, this, [this](const QUrl &url) {
+    connect(m_view, &CefView::urlChanged, this, [this](const QUrl &url) {
         updateTabHighlight(url);
         updateNavigationState();
     });
 
-    connect(m_view, &QWebEngineView::titleChanged, this, [this](const QString &title) {
+    connect(m_view, &CefView::titleChanged, this, [this](const QString &title) {
         setWindowTitle(title.isEmpty() ? QStringLiteral("静水空间")
                                       : QStringLiteral("%1 - 静水空间").arg(title));
     });
+
+    connect(m_view, &CefView::historyChanged, this,
+            [this]() { updateNavigationState(); });
+
+    // 网页请求全屏（视频）与本地 F11/Esc 走同一套窗口切换逻辑。
+    connect(m_view, &CefView::fullScreenChanged, this,
+            [this](bool on) { setFullScreenMode(on); });
+    connect(m_view, &CefView::toggleFullScreenRequested, this,
+            [this]() { setFullScreenMode(!isFullScreen()); });
+    connect(m_view, &CefView::escapePressed, this, [this]() {
+        if (isFullScreen()) {
+            setFullScreenMode(false);
+        }
+    });
+
+    connect(m_view, &CefView::contextMenuRequested, this,
+            &MainWindow::showViewContextMenu);
+    connect(m_view, &CefView::htmlFileDropped, this, &MainWindow::importHtmlFromPath);
+    connect(m_view, &CefView::downloadProgress, this, &MainWindow::onDownloadProgress);
+    connect(m_view, &CefView::downloadFinished, this, &MainWindow::onDownloadFinished);
 }
 
 void MainWindow::buildBottomBar()
@@ -771,12 +759,12 @@ void MainWindow::buildBottomBar()
     // 仅保留快捷键，不显示浏览器式按钮。
     m_backAction = new QAction(QStringLiteral("后退"), this);
     m_backAction->setShortcut(QKeySequence::Back);
-    connect(m_backAction, &QAction::triggered, m_view, &QWebEngineView::back);
+    connect(m_backAction, &QAction::triggered, this, [this]() { m_view->back(); });
     addAction(m_backAction);
 
     m_forwardAction = new QAction(QStringLiteral("前进"), this);
     m_forwardAction->setShortcut(QKeySequence::Forward);
-    connect(m_forwardAction, &QAction::triggered, m_view, &QWebEngineView::forward);
+    connect(m_forwardAction, &QAction::triggered, this, [this]() { m_view->forward(); });
     addAction(m_forwardAction);
 
     m_reloadAction = new QAction(QStringLiteral("刷新"), this);
@@ -1154,11 +1142,11 @@ void MainWindow::applyDarkTitleBar()
 
 void MainWindow::refreshShell()
 {
-    if (!m_view || !m_view->page()) {
+    if (!m_view) {
         return;
     }
-    m_view->page()->runJavaScript(QString::fromUtf8(kProbeScript),
-                                  [this](const QVariant &value) {
+    m_view->runJavaScript(QString::fromUtf8(kProbeScript),
+                          [this](const QVariant &value) {
                                       const QString json = value.toString();
                                       if (json.isEmpty()) {
                                           return;
@@ -1327,12 +1315,12 @@ void MainWindow::openUserPage()
 
 void MainWindow::logout()
 {
-    if (!m_view || !m_view->page()) {
+    if (!m_view) {
         return;
     }
     // 站点的退出是带防伪令牌的 POST 表单：直接提交页面里的原表单，
     // 避免自己拼请求时缺少 __RequestVerificationToken。
-    m_view->page()->runJavaScript(QStringLiteral(
+    m_view->runJavaScript(QStringLiteral(
         "(function(){"
         "var forms=document.querySelectorAll('form');"
         "for(var i=0;i<forms.length;i++){"
@@ -1382,13 +1370,11 @@ void MainWindow::buildNotifications()
                 }
             });
 
-    m_channel = new QWebChannel(this);
-    m_channel->registerObject(QStringLiteral("jsSpace"), m_notifier);
-    m_playerBridge = new PlayerBridge(this);
-    m_channel->registerObject(QStringLiteral("jsSpacePlayer"), m_playerBridge);
-    connect(m_playerBridge, &PlayerBridge::playRequested, this,
-            &MainWindow::playNativeVideo);
-    m_view->page()->setWebChannel(m_channel);
+    // 网页通过 cefQuery 发来的通知、视频与开放接口请求。
+    connect(m_view, &CefView::bridgeMessage, this,
+            [this](const QString &kind, const QJsonObject &data) {
+                handleBridgeMessage(m_view, kind, data);
+            });
 }
 
 void MainWindow::buildTrayMenu()
@@ -1432,7 +1418,7 @@ void MainWindow::buildTrayMenu()
     });
 
     m_trayBackAction = menu->addAction(QStringLiteral("返回上一页"));
-    connect(m_trayBackAction, &QAction::triggered, m_view, &QWebEngineView::back);
+    connect(m_trayBackAction, &QAction::triggered, this, [this]() { m_view->back(); });
 
     // 代理子菜单：状态、开关、系统代理与节点快切。
     buildProxyMenu();
@@ -1456,6 +1442,9 @@ void MainWindow::buildTrayMenu()
     QAction *uploadVideoAction = toolsMenu->addAction(QStringLiteral("上传视频资源…"));
     connect(uploadVideoAction, &QAction::triggered, this,
             [this]() { uploadMediaFile(QStringLiteral("video")); });
+    QAction *uploadMusicAction = toolsMenu->addAction(QStringLiteral("上传音乐资源…"));
+    connect(uploadMusicAction, &QAction::triggered, this,
+            [this]() { uploadMediaFile(QStringLiteral("music")); });
     QAction *importPageAction = toolsMenu->addAction(QStringLiteral("导入网页文件到「我的网页」…"));
     connect(importPageAction, &QAction::triggered, this, &MainWindow::importHtmlFile);
 
@@ -1507,16 +1496,8 @@ void MainWindow::buildTrayMenu()
         QDesktopServices::openUrl(QUrl::fromLocalFile(downloadDirectory()));
     });
 
-    QAction *aboutAction = menu->addAction(QStringLiteral("关于静水空间"));
-    connect(aboutAction, &QAction::triggered, this, [this]() {
-        QMessageBox::about(
-            this, QStringLiteral("关于静水空间"),
-            QStringLiteral("静水空间桌面客户端 v%1\n\n"
-                           "基于 Qt WebEngine 构建，可直接访问 jsspace.xyz 站点，"
-                           "支持网页通知、下载与音乐播放。\n"
-                           "断网时会自动还原最近一次缓存的页面。")
-                .arg(QString::fromLatin1(kAppVersion)));
-    });
+    QAction *settingsAction = menu->addAction(QStringLiteral("设置…"));
+    connect(settingsAction, &QAction::triggered, this, &MainWindow::openSettings);
 
     menu->addSeparator();
 
@@ -1534,7 +1515,7 @@ void MainWindow::buildTrayMenu()
     connect(menu, &QMenu::aboutToShow, this, [this]() {
         refreshProxyMenu();
         if (m_trayBackAction) {
-            m_trayBackAction->setEnabled(m_view->history()->canGoBack());
+            m_trayBackAction->setEnabled(m_view->canGoBack());
         }
         // 窗口隐藏到托盘时子控件 isVisible() 为 false，这里用 isHidden() 判断。
         const bool musicVisible = m_musicBar && !m_musicBar->isHidden();
@@ -1704,133 +1685,94 @@ void MainWindow::openProxySettings()
     refreshProxyMenu();
 }
 
-WebDropView::WebDropView(QWidget *parent)
-    : QWebEngineView(parent)
-{
-    setAcceptDrops(true);
-}
-
-void WebDropView::dragEnterEvent(QDragEnterEvent *event)
-{
-    if (event->mimeData() && event->mimeData()->hasUrls()) {
-        for (const QUrl &url : event->mimeData()->urls()) {
-            if (url.isLocalFile() && isHtmlFile(url.toLocalFile())) {
-                event->acceptProposedAction();
-                return;
-            }
-        }
-    }
-    QWebEngineView::dragEnterEvent(event);
-}
-
-void WebDropView::dropEvent(QDropEvent *event)
-{
-    if (event->mimeData() && event->mimeData()->hasUrls()) {
-        QStringList paths;
-        for (const QUrl &url : event->mimeData()->urls()) {
-            if (url.isLocalFile() && isHtmlFile(url.toLocalFile())) {
-                paths << url.toLocalFile();
-            }
-        }
-        if (!paths.isEmpty()) {
-            event->acceptProposedAction();
-            if (filesDropped) {
-                filesDropped(paths);
-            }
-            return;
-        }
-    }
-    QWebEngineView::dropEvent(event);
-}
-
-void MainWindow::showViewContextMenu(const QPoint &pos)
+void MainWindow::showViewContextMenu(const QPoint &globalPos, bool editable)
 {
     QMenu menu(this);
-    if (QWebEnginePage *page = m_view->page()) {
-        menu.addAction(page->action(QWebEnginePage::Back));
-        menu.addAction(page->action(QWebEnginePage::Forward));
-        menu.addAction(page->action(QWebEnginePage::Reload));
-        menu.addSeparator();
-        menu.addAction(page->action(QWebEnginePage::Copy));
-        menu.addAction(page->action(QWebEnginePage::SelectAll));
-        menu.addSeparator();
-    }
+    auto addAction = [&menu](const QString &text, bool enabled, auto slot) {
+        QAction *action = menu.addAction(text);
+        action->setEnabled(enabled);
+        connect(action, &QAction::triggered, &menu, slot);
+        return action;
+    };
 
-    QAction *uploadImage = menu.addAction(QStringLiteral("上传图片到图片资源…"));
-    QAction *uploadVideo = menu.addAction(QStringLiteral("上传视频到视频资源…"));
-    QAction *importPage = menu.addAction(QStringLiteral("导入网页文件到「我的网页」…"));
+    addAction(QStringLiteral("后退"), m_view->canGoBack(), [this]() { m_view->back(); });
+    addAction(QStringLiteral("前进"), m_view->canGoForward(), [this]() { m_view->forward(); });
+    addAction(QStringLiteral("刷新"), true, [this]() { m_view->reload(); });
     menu.addSeparator();
-    QAction *compress = menu.addAction(QStringLiteral("图片压缩…"));
-    QAction *encoding = menu.addAction(QStringLiteral("编码转换…"));
 
-    QAction *chosen = menu.exec(m_view->mapToGlobal(pos));
-    if (!chosen) {
-        return;
+    if (editable) {
+        addAction(QStringLiteral("撤销"), true, [this]() { m_view->undo(); });
+        addAction(QStringLiteral("剪切"), true, [this]() { m_view->cutSelection(); });
+        addAction(QStringLiteral("复制"), true, [this]() { m_view->copySelection(); });
+        addAction(QStringLiteral("粘贴"), true, [this]() { m_view->paste(); });
+    } else {
+        addAction(QStringLiteral("复制"), true, [this]() { m_view->copySelection(); });
     }
-    if (chosen == uploadImage) {
-        uploadMediaFile(QStringLiteral("image"));
-    } else if (chosen == uploadVideo) {
-        uploadMediaFile(QStringLiteral("video"));
-    } else if (chosen == importPage) {
-        importHtmlFile();
-    } else if (chosen == compress) {
+    addAction(QStringLiteral("全选"), true, [this]() { m_view->selectAll(); });
+    menu.addSeparator();
+
+    addAction(QStringLiteral("上传图片到图片资源…"), true,
+              [this]() { uploadMediaFile(QStringLiteral("image")); });
+    addAction(QStringLiteral("上传视频到视频资源…"), true,
+              [this]() { uploadMediaFile(QStringLiteral("video")); });
+    addAction(QStringLiteral("上传音乐到音乐资源…"), true,
+              [this]() { uploadMediaFile(QStringLiteral("music")); });
+    addAction(QStringLiteral("导入网页文件到「我的网页」…"), true,
+              [this]() { importHtmlFile(); });
+    menu.addSeparator();
+    addAction(QStringLiteral("图片压缩…"), true, [this]() {
         ImageCompressDialog dialog(this);
         dialog.exec();
-    } else if (chosen == encoding) {
+    });
+    addAction(QStringLiteral("编码转换…"), true, [this]() {
         EncodingToolDialog dialog(this);
         dialog.exec();
-    }
-}
+    });
 
-QString MainWindow::cookieHeaderFor(const QUrl &url) const
-{
-    QStringList parts;
-    const QString host = url.host();
-    for (const QNetworkCookie &cookie : m_cookies) {
-        if (cookie.isSecure() && url.scheme() != QStringLiteral("https")) {
-            continue;
-        }
-        QString domain = cookie.domain();
-        if (domain.startsWith(QLatin1Char('.'))) {
-            domain = domain.mid(1);
-        }
-        if (!domain.isEmpty() && host != domain
-            && !host.endsWith(QStringLiteral(".") + domain)) {
-            continue;
-        }
-        parts << QString::fromLatin1(cookie.toRawForm(QNetworkCookie::NameAndValueOnly));
-    }
-    return parts.join(QStringLiteral("; "));
+    menu.exec(globalPos);
 }
 
 void MainWindow::uploadMediaFile(const QString &kind)
 {
     const bool video = kind == QStringLiteral("video");
-    const QString path = QFileDialog::getOpenFileName(
-        this, video ? QStringLiteral("选择要上传的视频") : QStringLiteral("选择要上传的图片"),
-        QString(),
-        video ? QStringLiteral("视频文件 (*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.flv)")
-              : QStringLiteral("图片文件 (*.jpg *.jpeg *.png *.gif *.webp *.bmp *.avif)"));
+    QString title;
+    QString filter;
+    if (video) {
+        title = QStringLiteral("选择要上传的视频");
+        filter = QStringLiteral("视频文件 (*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.flv)");
+    } else if (kind == QStringLiteral("music")) {
+        title = QStringLiteral("选择要上传的音乐");
+        filter = QStringLiteral(
+            "音频文件 (*.mp3 *.flac *.wav *.m4a *.aac *.ogg *.opus *.wma *.ape)");
+    } else {
+        title = QStringLiteral("选择要上传的图片");
+        filter = QStringLiteral("图片文件 (*.jpg *.jpeg *.png *.gif *.webp *.bmp *.avif)");
+    }
+    const QString path =
+        QFileDialog::getOpenFileName(this, title, QString(), filter);
     if (path.isEmpty()) {
         return;
     }
-    startMediaUpload(path, video);
+    startMediaUpload(path, kind);
 }
 
-void MainWindow::startMediaUpload(const QString &path, bool video)
+void MainWindow::startMediaUpload(const QString &path, const QString &kind)
 {
-    if (!m_network || !m_view || !m_view->page()) {
+    if (!m_network || !m_view) {
         return;
     }
+    const QString mediaKind =
+        kind.isEmpty() ? QStringLiteral("image") : kind.toLower();
+    const bool video = mediaKind == QStringLiteral("video");
     const QUrl base = m_view->url().isEmpty() ? m_homeUrl : m_view->url();
     const QUrl endpoint = base.resolved(QUrl(QStringLiteral("/api/media/upload")));
     const QString fileName = QFileInfo(path).fileName();
 
     statusBar()->showMessage(QStringLiteral("正在读取登录状态…"));
-    m_view->page()->runJavaScript(
+    m_view->runJavaScript(
         QStringLiteral("(function(){var m=document.querySelector('meta[name=\"csrf-token\"]');"
                        "return m?m.content:'';})()"),
-        [this, path, video, endpoint, fileName](const QVariant &token) {
+        [this, path, mediaKind, endpoint, fileName](const QVariant &token) {
             const QString csrf = token.toString();
             if (csrf.isEmpty()) {
                 statusBar()->clearMessage();
@@ -1839,13 +1781,26 @@ void MainWindow::startMediaUpload(const QString &path, bool video)
                     QStringLiteral("没有找到登录凭证，请先在客户端中登录网站再上传。"));
                 return;
             }
-            sendMediaUpload(path, video, endpoint, fileName, csrf);
+            QPointer<MainWindow> guard(this);
+            m_view->requestCookieHeader(
+                endpoint,
+                [guard, path, mediaKind, endpoint, fileName, csrf](const QString &cookie) {
+                    if (!guard) {
+                        return;
+                    }
+                    guard->sendMediaUpload(path, mediaKind, endpoint, fileName, csrf, cookie);
+                });
         });
 }
 
-void MainWindow::sendMediaUpload(const QString &path, bool video, const QUrl &endpoint,
-                                 const QString &fileName, const QString &csrf)
+void MainWindow::sendMediaUpload(const QString &path, const QString &kind,
+                                 const QUrl &endpoint, const QString &fileName,
+                                 const QString &csrf, const QString &cookieHeader)
 {
+    const bool video = kind == QStringLiteral("video");
+    const bool music = kind == QStringLiteral("music");
+    const QString label = video ? QStringLiteral("视频")
+                                : (music ? QStringLiteral("音乐") : QStringLiteral("图片"));
     auto *file = new QFile(path);
     if (!file->open(QIODevice::ReadOnly)) {
         delete file;
@@ -1880,13 +1835,12 @@ void MainWindow::sendMediaUpload(const QString &path, bool video, const QUrl &en
                       QStringLiteral("multipart/form-data; boundary=%1")
                           .arg(QString::fromLatin1(multi->boundary())));
     request.setRawHeader("X-CSRF-TOKEN", csrf.toUtf8());
-    request.setRawHeader("Cookie", cookieHeaderFor(endpoint).toUtf8());
+    request.setRawHeader("Cookie", cookieHeader.toUtf8());
     request.setRawHeader("X-Requested-With", "XMLHttpRequest");
 
     QNetworkReply *reply = m_network->post(request, multi);
     multi->setParent(reply);
 
-    const QString label = video ? QStringLiteral("视频") : QStringLiteral("图片");
     connect(reply, &QNetworkReply::uploadProgress, this,
             [this, label](qint64 sent, qint64 total) {
                 if (total > 0) {
@@ -1974,7 +1928,7 @@ void MainWindow::importHtmlFromPath(const QString &path)
 
 void MainWindow::applyPendingImport()
 {
-    if (!m_pendingImportActive || !m_view || !m_view->page()) {
+    if (!m_pendingImportActive || !m_view) {
         return;
     }
     const QByteArray data = QJsonDocument(m_pendingImport).toJson(QJsonDocument::Compact);
@@ -2002,7 +1956,7 @@ void MainWindow::applyPendingImport()
 
     m_pendingImportActive = false;
     m_pendingImport = QJsonObject();
-    m_view->page()->runJavaScript(script, [this](const QVariant &result) {
+    m_view->runJavaScript(script, [this](const QVariant &result) {
         if (result.toString() == QStringLiteral("ok")) {
             statusBar()->showMessage(
                 QStringLiteral("网页内容已填入，确认无误后点击「提交网页」保存"), 8000);
@@ -2016,63 +1970,62 @@ void MainWindow::applyPendingImport()
 
 void MainWindow::injectNotificationBridge()
 {
-    QFile file(QStringLiteral(":/qtwebchannel/qwebchannel.js"));
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!m_view) {
         return;
     }
-    const QString channelJs = QString::fromUtf8(file.readAll());
-
-    const QString bridge = channelJs + QStringLiteral(R"(
+    // 用 CefMessageRouter 暴露通知与视频桥接，替代原来的 QWebChannel。
+    const QString bridge = QStringLiteral(R"(
 (function () {
-  if (window.jsSpaceNotify) return;
-  if (typeof QWebChannel !== 'function' || !window.qt || !qt.webChannelTransport) return;
-  new QWebChannel(qt.webChannelTransport, function (channel) {
-    window.jsSpaceNotify = function (o) {
-      try { channel.objects.jsSpace.notify(o || {}); return true; } catch (e) { return false; }
-    };
-    window.jsSpaceVideo = function (o) {
-      try { channel.objects.jsSpacePlayer.play(JSON.stringify(o || {})); return true; } catch (e) { return false; }
-    };
+  if (window.__jsspaceBridge) return;
+  window.__jsspaceBridge = true;
+  function send(kind, data) {
     try {
-      function BridgeNotification(title, options) {
-        options = options || {};
-        window.jsSpaceNotify({
-          title: title,
-          body: options.body || '',
-          tag: options.tag || '',
-          url: options.url || '',
-          type: 'web'
-        });
-        this.close = function () {};
-      }
-      BridgeNotification.permission = 'granted';
-      BridgeNotification.requestPermission = function (cb) {
-        if (cb) cb('granted');
-        return Promise.resolve('granted');
-      };
-      window.Notification = BridgeNotification;
-    } catch (e) {}
-  });
+      if (typeof window.cefQuery !== 'function') return false;
+      window.cefQuery({ request: JSON.stringify({ __jsspace: kind, data: data || {} }) });
+      return true;
+    } catch (e) { return false; }
+  }
+  window.jsSpaceNotify = function (o) { return send('notify', o); };
+  window.jsSpaceVideo = function (o) { return send('video', o); };
+  try {
+    function BridgeNotification(title, options) {
+      options = options || {};
+      send('notify', {
+        title: title,
+        body: options.body || '',
+        tag: options.tag || '',
+        url: options.url || '',
+        type: 'web'
+      });
+      this.close = function () {};
+    }
+    BridgeNotification.permission = 'granted';
+    BridgeNotification.requestPermission = function (cb) {
+      if (cb) cb('granted');
+      return Promise.resolve('granted');
+    };
+    window.Notification = BridgeNotification;
+  } catch (e) {}
 })();
 )");
 
-    m_view->page()->runJavaScript(bridge);
+    m_view->runJavaScript(bridge);
 }
 
 void MainWindow::injectMusicBridge()
 {
-    if (!m_view || !m_view->page()) {
+    if (!m_view) {
         return;
     }
-    m_view->page()->runJavaScript(QString::fromUtf8(kMusicBridgeScript));
+    m_view->runJavaScript(QString::fromUtf8(kMusicBridgeScript));
 }
 
 void MainWindow::injectVideoBridge()
 {
-    if (!m_view || !m_view->page()) {
+    if (!m_view) {
         return;
     }
-    m_view->page()->runJavaScript(QString::fromUtf8(kVideoBridgeScript));
+    m_view->runJavaScript(QString::fromUtf8(kVideoBridgeScript));
 }
 
 void MainWindow::playNativeVideo(const QString &payload)
@@ -2090,8 +2043,8 @@ void MainWindow::playNativeVideo(const QString &payload)
         m_videoPlayer = new VideoPlayerDialog(this);
         connect(m_videoPlayer, &VideoPlayerDialog::playFailed, this, [this]() {
             // 原生播放失败时恢复网页内播放（网页支持的格式仍可观看）。
-            if (m_view && m_view->page()) {
-                m_view->page()->runJavaScript(QStringLiteral(
+            if (m_view) {
+                m_view->runJavaScript(QStringLiteral(
                     "(function(){window.__jsspaceVideoResume=true;window.__jsspaceNativeSrc='';"
                     "var v=window.__jsspaceWebVideo;"
                     "if(v){try{v.play();}catch(e){}}"
@@ -2103,9 +2056,9 @@ void MainWindow::playNativeVideo(const QString &payload)
                 [this](const QString &title, const QString &artist, bool playing,
                        bool active) {
                     m_videoMediaActive = active;
-                    if (!active && m_view && m_view->page()) {
+                    if (!active && m_view) {
                         // 播放窗口关闭后允许再次点击同一视频重新打开。
-                        m_view->page()->runJavaScript(
+                        m_view->runJavaScript(
                             QStringLiteral("window.__jsspaceNativeSrc='';"));
                     }
                     if (m_mediaSession) {
@@ -2119,19 +2072,19 @@ void MainWindow::playNativeVideo(const QString &payload)
 
 void MainWindow::runMusic(const QString &call)
 {
-    if (!m_view || !m_view->page()) {
+    if (!m_view) {
         return;
     }
-    m_view->page()->runJavaScript(
+    m_view->runJavaScript(
         QStringLiteral("window.__jsspaceMusic && window.__jsspaceMusic.%1;").arg(call));
 }
 
 void MainWindow::pollMusicState()
 {
-    if (!m_view || !m_view->page() || !m_musicBar) {
+    if (!m_view || !m_musicBar) {
         return;
     }
-    m_view->page()->runJavaScript(
+    m_view->runJavaScript(
         QStringLiteral("window.__jsspaceMusic ? window.__jsspaceMusic.state() : ''"),
         [this](const QVariant &value) {
             if (!m_musicBar) {
@@ -2225,101 +2178,64 @@ void MainWindow::applyMusicState(const QJsonObject &state)
 void MainWindow::navigateTo(const QUrl &url)
 {
     m_showingError = false;
-    m_view->setUrl(url);
+    m_view->load(url);
 }
 
 void MainWindow::updateNavigationState()
 {
-    m_backAction->setEnabled(m_view->history()->canGoBack());
-    m_forwardAction->setEnabled(m_view->history()->canGoForward());
+    if (!m_backAction || !m_forwardAction) {
+        return;
+    }
+    m_backAction->setEnabled(m_view->canGoBack());
+    m_forwardAction->setEnabled(m_view->canGoForward());
 }
 
-void MainWindow::handleDownload(QWebEngineDownloadRequest *download)
+void MainWindow::onDownloadProgress(uint id, qint64 received, qint64 total)
 {
-    QString suggested = download->suggestedFileName();
-    if (suggested.isEmpty()) {
-        suggested = QStringLiteral("下载文件");
+    auto *progress = m_downloadBars.value(id);
+    if (!progress) {
+        return;
     }
-    const QString defaultPath = QDir(downloadDirectory()).filePath(suggested);
-    const QString path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("保存文件"), defaultPath);
-    if (path.isEmpty()) {
-        download->cancel();
+    if (total > 0) {
+        progress->setRange(0, 100);
+        progress->setValue(static_cast<int>(received * 100 / total));
+    } else {
+        progress->setRange(0, 0);
+    }
+}
+
+void MainWindow::onDownloadFinished(uint id, const QString &path, bool ok,
+                                    const QString &reason)
+{
+    if (auto *progress = m_downloadBars.take(id)) {
+        statusBar()->removeWidget(progress);
+        progress->deleteLater();
+    }
+
+    if (!ok) {
+        QString text = reason.isEmpty() ? QStringLiteral("网络中断或文件写入失败") : reason;
+        statusBar()->showMessage(
+            QStringLiteral("下载失败：%1（%2）").arg(QFileInfo(path).fileName(), text), 12000);
         return;
     }
 
-    const QFileInfo info(path);
-    download->setDownloadDirectory(info.absolutePath());
-    download->setDownloadFileName(info.fileName());
-    download->accept();
-
-    auto *bar = new QProgressBar(this);
-    bar->setObjectName(QStringLiteral("downloadBar"));
-    bar->setFixedWidth(180);
-    bar->setRange(0, 100);
-    bar->setValue(0);
-    bar->setFormat(QStringLiteral("%p%"));
-    statusBar()->addPermanentWidget(bar);
-    m_downloadBars.insert(download, bar);
-    statusBar()->showMessage(QStringLiteral("正在下载：%1").arg(info.fileName()));
-
-    connect(download, &QWebEngineDownloadRequest::receivedBytesChanged, this,
-            [this, download]() {
-                auto *progress = m_downloadBars.value(download);
-                if (!progress) {
-                    return;
-                }
-                const qint64 total = download->totalBytes();
-                if (total > 0) {
-                    progress->setRange(0, 100);
-                    progress->setValue(static_cast<int>(download->receivedBytes() * 100 / total));
-                } else {
-                    progress->setRange(0, 0);
-                }
-            });
-
-    connect(download, &QWebEngineDownloadRequest::stateChanged, this,
-            [this, download, path](QWebEngineDownloadRequest::DownloadState state) {
-                if (state == QWebEngineDownloadRequest::DownloadInProgress) {
-                    return;
-                }
-                if (auto *progress = m_downloadBars.take(download)) {
-                    statusBar()->removeWidget(progress);
-                    progress->deleteLater();
-                }
-                if (state == QWebEngineDownloadRequest::DownloadCompleted) {
-                    statusBar()->showMessage(
-                        QStringLiteral("下载完成：%1").arg(path), 10000);
-                    auto *box = new QMessageBox(
-                        QMessageBox::Information, QStringLiteral("下载完成"),
-                        QStringLiteral("文件已保存到：\n%1").arg(path),
-                        QMessageBox::NoButton, this);
-                    auto *openFile = box->addButton(QStringLiteral("打开文件"),
-                                                    QMessageBox::AcceptRole);
-                    auto *openDir = box->addButton(QStringLiteral("打开文件夹"),
-                                                   QMessageBox::ActionRole);
-                    box->addButton(QStringLiteral("关闭"), QMessageBox::RejectRole);
-                    box->setAttribute(Qt::WA_DeleteOnClose);
-                    connect(box, &QMessageBox::finished, this,
-                            [box, openFile, openDir, path](int) {
-                                if (box->clickedButton() == openFile) {
-                                    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-                                } else if (box->clickedButton() == openDir) {
-                                    QDesktopServices::openUrl(
-                                        QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
-                                }
-                            });
-                    box->show();
-                } else {
-                    QString reason = download->interruptReasonString();
-                    if (reason.isEmpty()) {
-                        reason = QStringLiteral("网络中断或文件写入失败");
-                    }
-                    statusBar()->showMessage(
-                        QStringLiteral("下载失败：%1（%2）").arg(QFileInfo(path).fileName(), reason),
-                        12000);
-                }
-            });
+    statusBar()->showMessage(QStringLiteral("下载完成：%1").arg(path), 10000);
+    auto *box = new QMessageBox(
+        QMessageBox::Information, QStringLiteral("下载完成"),
+        QStringLiteral("文件已保存到：\n%1").arg(path),
+        QMessageBox::NoButton, this);
+    auto *openFile = box->addButton(QStringLiteral("打开文件"), QMessageBox::AcceptRole);
+    auto *openDir = box->addButton(QStringLiteral("打开文件夹"), QMessageBox::ActionRole);
+    box->addButton(QStringLiteral("关闭"), QMessageBox::RejectRole);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    connect(box, &QMessageBox::finished, this, [box, openFile, openDir, path](int) {
+        if (box->clickedButton() == openFile) {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+        } else if (box->clickedButton() == openDir) {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+        }
+    });
+    box->show();
 }
 
 void MainWindow::showLoadError()
@@ -2344,7 +2260,7 @@ void MainWindow::showLoadError()
         "<a href=\"%1\">重新加载</a>"
         "</div></body></html>")
                             .arg(home);
-    m_view->setHtml(html, QUrl(QStringLiteral("about:blank")));
+    m_view->loadHtml(html, QUrl(QStringLiteral("about:blank")));
 }
 
 void MainWindow::savePageSnapshot(const QUrl &url)
@@ -2354,9 +2270,11 @@ void MainWindow::savePageSnapshot(const QUrl &url)
             && url.scheme() != QStringLiteral("http"))) {
         return;
     }
-    // toHtml 是异步回调，捕获当时的地址，避免页面跳转后存错位置。
+    // 脚本求值是异步回调，捕获当时的地址，避免页面跳转后存错位置。
     const QUrl target = url;
-    m_view->page()->toHtml([target](const QString &html) {
+    m_view->runJavaScript(QStringLiteral("document.documentElement.outerHTML"),
+                          [target](const QVariant &value) {
+        const QString html = value.toString();
         if (html.size() < 512) {
             return;
         }
@@ -2392,13 +2310,16 @@ bool MainWindow::showCachedPage(const QUrl &url)
         return false;
     }
     // 用原地址作为 baseUrl，页面内相对链接与站点脚本仍可正常工作。
-    m_view->setHtml(html, url);
+    m_view->loadHtml(html, url);
     statusBar()->showMessage(QStringLiteral("当前离线，已还原上次缓存的页面"), 8000);
     return true;
 }
 
 void MainWindow::setFullScreenMode(bool on)
 {
+    if (m_view) {
+        m_view->setAppFullScreen(on);
+    }
     if (m_escShortcut) {
         m_escShortcut->setEnabled(on);
     }
@@ -2422,6 +2343,724 @@ void MainWindow::setFullScreenMode(bool on)
             setGeometry(m_windowedGeometry);
         }
     }
+}
+
+void MainWindow::handleBridgeMessage(CefView *source, const QString &kind,
+                                     const QJsonObject &data)
+{
+    if (kind == QLatin1String("notify")) {
+        if (source == m_view && m_notifier
+            && QSettings().value(QStringLiteral("notify/enabled"), true).toBool()) {
+            m_notifier->notify(data.toVariantMap());
+        }
+    } else if (kind == QLatin1String("video")) {
+        if (source == m_view) {
+            playNativeVideo(
+                QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact)));
+        }
+    } else if (kind == QLatin1String("app")) {
+        handleAppRequest(source, data);
+    }
+}
+
+/// 启动后自动检查 GitHub Releases 上的最新版本。
+void MainWindow::checkForUpdates()
+{
+    if (!m_updater || m_downloadingUpdate) {
+        return;
+    }
+    m_updater->checkForUpdates();
+}
+
+void MainWindow::handleUpdateCheck(bool ok, bool available, const QString &version,
+                                   const QString &notes, const QUrl &downloadUrl,
+                                   const QUrl &releaseUrl, qint64 size,
+                                   const QString &error)
+{
+    Q_UNUSED(error);
+    if (!ok) {
+        // 自动检查失败不打扰用户，下次启动再试。
+        return;
+    }
+
+    if (!available) {
+        m_updateVersion.clear();
+        m_updateDownloadUrl = QUrl();
+        m_updateReleaseUrl = QUrl();
+        m_updateSize = 0;
+        return;
+    }
+
+    m_updateVersion = version;
+    m_updateNotes = notes;
+    m_updateDownloadUrl = downloadUrl;
+    m_updateReleaseUrl = releaseUrl;
+    m_updateSize = size;
+    promptUpdateInstall();
+}
+
+void MainWindow::promptUpdateInstall()
+{
+    QString notes = m_updateNotes.trimmed();
+    if (notes.size() > 700) {
+        notes = notes.left(700) + QStringLiteral("…");
+    }
+
+    QString text = QStringLiteral("发现新版本 v%1（当前 v%2）。")
+                       .arg(m_updateVersion, QString::fromLatin1(kAppVersion));
+    if (!notes.isEmpty()) {
+        text += QStringLiteral("\n\n%1").arg(notes);
+    }
+
+    QMessageBox box(QMessageBox::Question, QStringLiteral("发现新版本"), text,
+                    QMessageBox::NoButton, this);
+    QPushButton *install = nullptr;
+    if (m_updateDownloadUrl.isValid()) {
+        install = box.addButton(QStringLiteral("下载并安装"), QMessageBox::AcceptRole);
+    }
+    QPushButton *page = nullptr;
+    if (m_updateReleaseUrl.isValid()) {
+        page = box.addButton(QStringLiteral("打开发布页"), QMessageBox::ActionRole);
+    }
+    box.addButton(QStringLiteral("稍后"), QMessageBox::RejectRole);
+    box.exec();
+
+    if (install && box.clickedButton() == install) {
+        downloadUpdate();
+    } else if (page && box.clickedButton() == page) {
+        QDesktopServices::openUrl(m_updateReleaseUrl);
+    }
+}
+
+void MainWindow::downloadUpdate()
+{
+    if (!m_updater || m_downloadingUpdate) {
+        return;
+    }
+    if (!m_updateDownloadUrl.isValid()) {
+        if (m_updateReleaseUrl.isValid()) {
+            QDesktopServices::openUrl(m_updateReleaseUrl);
+        }
+        return;
+    }
+
+    m_downloadingUpdate = true;
+    auto *dialog = new QProgressDialog(
+        QStringLiteral("正在下载更新 v%1…").arg(m_updateVersion), QStringLiteral("取消"), 0,
+        100, this);
+    dialog->setWindowTitle(QStringLiteral("更新"));
+    dialog->setWindowModality(Qt::WindowModal);
+    dialog->setMinimumDuration(0);
+    dialog->setAutoClose(false);
+    dialog->setAutoReset(false);
+    dialog->setValue(0);
+
+    connect(m_updater, &Updater::downloadProgress, dialog,
+            [dialog](qint64 received, qint64 total) {
+                if (total > 0) {
+                    dialog->setMaximum(100);
+                    dialog->setValue(static_cast<int>(received * 100 / total));
+                } else {
+                    dialog->setMaximum(0);
+                }
+            });
+    connect(dialog, &QProgressDialog::canceled, this, [this]() { m_updater->cancelDownload(); });
+    connect(m_updater, &Updater::downloadFinished, dialog,
+            [this, dialog](bool ok, const QString &path, const QString &error) {
+                dialog->close();
+                dialog->deleteLater();
+                m_downloadingUpdate = false;
+                if (!ok) {
+                    if (error != QStringLiteral("已取消下载")) {
+                        QMessageBox::warning(this, QStringLiteral("更新失败"), error);
+                    }
+                    return;
+                }
+                installUpdate(path);
+            });
+
+    dialog->show();
+    m_updater->download(m_updateDownloadUrl, m_updateSize);
+}
+
+void MainWindow::installUpdate(const QString &path)
+{
+    if (path.isEmpty()) {
+        return;
+    }
+
+    QMessageBox box(QMessageBox::Question, QStringLiteral("安装更新"),
+                    QStringLiteral("新版本 v%1 已下载完成。\n\n"
+                                   "安装程序会关闭客户端并完成升级，安装完成后可重新打开。\n\n"
+                                   "是否现在安装？")
+                        .arg(m_updateVersion),
+                    QMessageBox::NoButton, this);
+    QPushButton *install = box.addButton(QStringLiteral("立即安装"), QMessageBox::AcceptRole);
+    box.addButton(QStringLiteral("稍后"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() != install) {
+        return;
+    }
+
+    if (!QProcess::startDetached(path, QStringList())) {
+        QMessageBox::warning(this, QStringLiteral("更新失败"),
+                             QStringLiteral("无法启动安装程序，请手动运行：\n%1").arg(path));
+        return;
+    }
+
+    m_forceQuit = true;
+    // 退出前还原系统代理，避免把整机网络留在死端口上。
+    if (m_proxy) {
+        m_proxy->shutdown();
+    }
+    qApp->quit();
+}
+
+/// 资源管理器右键菜单入口：解析 `--shell-action=<kind> <文件>`。
+void MainWindow::showShellAction(const QStringList &arguments)
+{
+    const QString actionPrefix = QStringLiteral("--shell-action=");
+    QString kind;
+    QString path;
+    for (int i = 1; i < arguments.size(); ++i) {
+        const QString &arg = arguments.at(i);
+        if (arg.startsWith(actionPrefix)) {
+            kind = arg.mid(actionPrefix.size());
+        } else if (arg == QStringLiteral("--shell-action") && i + 1 < arguments.size()) {
+            kind = arguments.at(++i);
+        } else if (!arg.startsWith(QStringLiteral("--")) && path.isEmpty()
+                   && QFileInfo(arg).isFile()) {
+            // 跳过 argv[0]（程序自身路径），只取真正选中的文件。
+            path = QDir::fromNativeSeparators(arg);
+        }
+    }
+
+    kind = kind.trimmed().toLower();
+    if (kind.isEmpty() || path.isEmpty()) {
+        return;
+    }
+    showFromTray();
+
+    if (kind == QStringLiteral("upload-image") || kind == QStringLiteral("upload-video")
+        || kind == QStringLiteral("upload-music")) {
+        if (m_pageReady) {
+            runShellAction(kind, path);
+        } else {
+            // 页面还没加载完成，等 loadFinished 后再上传。
+            m_pendingShellAction = kind;
+            m_pendingShellPath = path;
+        }
+        return;
+    }
+    runShellAction(kind, path);
+}
+
+void MainWindow::runShellAction(const QString &kind, const QString &path)
+{
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        return;
+    }
+    if (kind == QStringLiteral("upload-image")) {
+        startMediaUpload(path, QStringLiteral("image"));
+    } else if (kind == QStringLiteral("upload-video")) {
+        startMediaUpload(path, QStringLiteral("video"));
+    } else if (kind == QStringLiteral("upload-music")) {
+        startMediaUpload(path, QStringLiteral("music"));
+    } else if (kind == QStringLiteral("compress-image")) {
+        ImageCompressDialog dialog(this);
+        dialog.setSourceFile(path);
+        dialog.exec();
+    } else if (kind == QStringLiteral("import-webpage")) {
+        importHtmlFromPath(path);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 设置窗口
+// ---------------------------------------------------------------------------
+void MainWindow::openSettings()
+{
+    SettingsDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    QSettings settings;
+    settings.setValue(QStringLiteral("notify/enabled"), dialog.notificationsEnabled());
+    settings.setValue(QStringLiteral("bridge/enabled"), dialog.bridgeEnabled());
+    const QString downloads = dialog.downloadDirectory();
+    QDir().mkpath(downloads);
+    settings.setValue(QStringLiteral("download/dir"), downloads);
+
+    // 开关变化立即生效：关闭时移除页面里已经注入的开放接口对象。
+    if (m_view) {
+        if (dialog.bridgeEnabled()) {
+            injectAppBridge(m_view);
+        } else {
+            m_view->runJavaScript(
+                QStringLiteral("(function(){try{window.jsSpace=null;}catch(e){}})();"));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 网页私有开放接口（window.jsSpace）
+// ---------------------------------------------------------------------------
+void MainWindow::injectAppBridge(CefView *view)
+{
+    if (!view) {
+        return;
+    }
+    if (!QSettings().value(QStringLiteral("bridge/enabled"), true).toBool()) {
+        return;
+    }
+    if (view == m_view && !isTrustedPage(view->url())) {
+        return;
+    }
+
+    const QString script = QStringLiteral(R"JS(
+(function () {
+  if (window.jsSpace) return;
+  var pending = {};
+  var seq = 0;
+  window.__jsspaceResolve = function (id, ok, value) {
+    var item = pending[id];
+    if (!item) return;
+    delete pending[id];
+    if (ok) item.resolve(value);
+    else item.reject(new Error((value && value.error) || '接口调用失败'));
+  };
+  function call(method, params) {
+    return new Promise(function (resolve, reject) {
+      if (typeof window.cefQuery !== 'function') {
+        reject(new Error('当前环境不支持开放接口'));
+        return;
+      }
+      var id = ++seq;
+      pending[id] = { resolve: resolve, reject: reject };
+      try {
+        window.cefQuery({
+          request: JSON.stringify({
+            __jsspace: 'app',
+            id: id,
+            method: method,
+            params: params || {}
+          }),
+          onFailure: function (code, message) {
+            delete pending[id];
+            reject(new Error(message || ('接口调用失败 (' + code + ')')));
+          }
+        });
+      } catch (e) {
+        delete pending[id];
+        reject(e);
+      }
+    });
+  }
+  window.jsSpace = {
+    call: call,
+    systemInfo: function () { return call('system.info'); },
+    openUrl: function (url) { return call('system.openUrl', { url: url }); },
+    openPath: function (path) { return call('system.openPath', { path: path }); },
+    notify: function (options) { return call('app.notify', options || {}); },
+    raise: function () { return call('app.raise'); },
+    window: {
+      create: function (options) { return call('window.create', options || {}); },
+      update: function (options) { return call('window.update', options || {}); },
+      close: function (id) { return call('window.close', { id: id }); },
+      list: function () { return call('window.list'); },
+      moveBy: function (id, dx, dy) {
+        return call('window.moveBy', { id: id, dx: dx, dy: dy });
+      }
+    },
+    pet: {
+      create: function (options) { return call('pet.create', options || {}); }
+    }
+  };
+})();
+)JS");
+    view->runJavaScript(script);
+}
+
+void MainWindow::injectPetDragHelper(CefView *view, const QString &id)
+{
+    if (!view) {
+        return;
+    }
+    QString literal = id;
+    literal.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    literal.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    const QString script = QStringLiteral(R"JS(
+(function () {
+  if (window.__jsspacePetDrag) return;
+  window.__jsspacePetDrag = true;
+  window.__jsspaceWindowId = "%1";
+  var dragging = false, lastX = 0, lastY = 0;
+  function blocked(target) {
+    if (!target || !target.closest) return false;
+    return !!target.closest('a,button,input,textarea,select,option,[data-jsspace-nodrag]');
+  }
+  document.addEventListener('mousedown', function (e) {
+    if (e.button !== 0 || blocked(e.target)) return;
+    dragging = true;
+    lastX = e.screenX;
+    lastY = e.screenY;
+  }, true);
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    var dx = e.screenX - lastX, dy = e.screenY - lastY;
+    lastX = e.screenX;
+    lastY = e.screenY;
+    if (!dx && !dy) return;
+    try {
+      window.jsSpace.call('window.moveBy', { id: window.__jsspaceWindowId, dx: dx, dy: dy });
+    } catch (err) {}
+  }, true);
+  window.addEventListener('mouseup', function () { dragging = false; }, true);
+})();
+)JS")
+                              .arg(literal);
+    view->runJavaScript(script);
+}
+
+bool MainWindow::isTrustedPage(const QUrl &url) const
+{
+    if (!url.isValid()) {
+        return false;
+    }
+    const QString scheme = url.scheme().toLower();
+    if (scheme != QStringLiteral("http") && scheme != QStringLiteral("https")) {
+        return false;
+    }
+    const QString host = m_homeUrl.host();
+    return !host.isEmpty() && url.host().compare(host, Qt::CaseInsensitive) == 0;
+}
+
+void MainWindow::closeCustomWindows()
+{
+    const QList<CustomWindow *> windows = m_customWindows.values();
+    m_customWindows.clear();
+    m_customViews.clear();
+    for (CustomWindow *window : windows) {
+        if (window) {
+            window->close();
+        }
+    }
+}
+
+void MainWindow::handleAppRequest(CefView *source, const QJsonObject &data)
+{
+    if (!source) {
+        return;
+    }
+
+    const int id = data.value(QStringLiteral("id")).toInt();
+    const QString method = data.value(QStringLiteral("method")).toString();
+    const QJsonObject params = data.value(QStringLiteral("params")).toObject();
+
+    const auto reply = [source, id](bool ok, const QJsonObject &payload) {
+        QJsonObject body = payload;
+        if (!ok && !body.contains(QStringLiteral("error"))) {
+            body.insert(QStringLiteral("error"), QStringLiteral("接口调用失败"));
+        }
+        const QString json =
+            QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact));
+        source->runJavaScript(
+            QStringLiteral("(function(){if(window.__jsspaceResolve){"
+                           "window.__jsspaceResolve(%1,%2,%3);}})();")
+                .arg(id)
+                .arg(ok ? QStringLiteral("true") : QStringLiteral("false"))
+                .arg(json));
+    };
+    const auto fail = [&reply](const QString &message) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), message);
+        reply(false, error);
+    };
+
+    if (!QSettings().value(QStringLiteral("bridge/enabled"), true).toBool()) {
+        fail(QStringLiteral("开放接口已在设置中关闭"));
+        return;
+    }
+
+    const bool mainView = (source == m_view);
+    const bool petView = m_customViews.contains(source);
+    if (!mainView && !petView) {
+        fail(QStringLiteral("未知的调用来源"));
+        return;
+    }
+    if (mainView && !isTrustedPage(source->url())) {
+        fail(QStringLiteral("当前页面不在允许的站点"));
+        return;
+    }
+
+    if (petView) {
+        // 桌宠 / 自定义窗口只能操作自己，避免页面内容拿到系统能力。
+        if (method != QStringLiteral("window.moveBy")
+            && method != QStringLiteral("window.close")) {
+            fail(QStringLiteral("当前窗口只允许移动或关闭自身"));
+            return;
+        }
+        CustomWindow *self = nullptr;
+        for (CustomWindow *window : m_customWindows) {
+            if (window && window->view() == source) {
+                self = window;
+                break;
+            }
+        }
+        if (!self) {
+            fail(QStringLiteral("窗口已关闭"));
+            return;
+        }
+        QJsonObject scoped = params;
+        scoped.insert(QStringLiteral("id"), self->id());
+        handleWindowCommand(source, method, scoped, reply);
+        return;
+    }
+
+    if (method == QStringLiteral("system.info")) {
+        QJsonObject info;
+        info.insert(QStringLiteral("client"), QStringLiteral("JSSpace"));
+        info.insert(QStringLiteral("version"), QString::fromLatin1(kAppVersion));
+        info.insert(QStringLiteral("os"), QSysInfo::prettyProductName());
+        info.insert(QStringLiteral("kernel"), QSysInfo::kernelVersion());
+        info.insert(QStringLiteral("arch"), QSysInfo::currentCpuArchitecture());
+        info.insert(QStringLiteral("hostname"), QSysInfo::machineHostName());
+        info.insert(QStringLiteral("username"), qEnvironmentVariable("USERNAME"));
+        info.insert(QStringLiteral("cpuThreads"), QThread::idealThreadCount());
+#ifdef Q_OS_WIN
+        MEMORYSTATUSEX memoryStatus;
+        ZeroMemory(&memoryStatus, sizeof(memoryStatus));
+        memoryStatus.dwLength = sizeof(memoryStatus);
+        if (GlobalMemoryStatusEx(&memoryStatus)) {
+            info.insert(QStringLiteral("memoryTotalMB"),
+                        static_cast<qint64>(memoryStatus.ullTotalPhys / (1024 * 1024)));
+            info.insert(QStringLiteral("memoryAvailableMB"),
+                        static_cast<qint64>(memoryStatus.ullAvailPhys / (1024 * 1024)));
+        }
+#endif
+        if (QScreen *screen = QGuiApplication::primaryScreen()) {
+            const QRect geometry = screen->geometry();
+            info.insert(QStringLiteral("screenWidth"), geometry.width());
+            info.insert(QStringLiteral("screenHeight"), geometry.height());
+            info.insert(QStringLiteral("devicePixelRatio"), screen->devicePixelRatio());
+        }
+        info.insert(QStringLiteral("appDir"), QCoreApplication::applicationDirPath());
+        info.insert(QStringLiteral("dataDir"),
+                    QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        info.insert(QStringLiteral("pageUrl"), source->url().toString());
+        reply(true, info);
+        return;
+    }
+
+    if (method == QStringLiteral("system.openUrl")) {
+        const QUrl url(params.value(QStringLiteral("url")).toString());
+        const QString scheme = url.scheme().toLower();
+        if (!url.isValid() || (scheme != QStringLiteral("http")
+                               && scheme != QStringLiteral("https"))) {
+            fail(QStringLiteral("只允许打开 http/https 链接"));
+            return;
+        }
+        if (!QDesktopServices::openUrl(url)) {
+            fail(QStringLiteral("无法打开链接"));
+            return;
+        }
+        reply(true, QJsonObject());
+        return;
+    }
+
+    if (method == QStringLiteral("system.openPath")) {
+        const QString path = params.value(QStringLiteral("path")).toString();
+        const QFileInfo info(path);
+        if (path.isEmpty() || !info.exists()) {
+            fail(QStringLiteral("路径不存在"));
+            return;
+        }
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(info.absoluteFilePath()))) {
+            fail(QStringLiteral("无法打开路径"));
+            return;
+        }
+        reply(true, QJsonObject());
+        return;
+    }
+
+    if (method == QStringLiteral("app.notify")) {
+        if (!QSettings().value(QStringLiteral("notify/enabled"), true).toBool()) {
+            fail(QStringLiteral("通知已在设置中关闭"));
+            return;
+        }
+        if (!m_notifier) {
+            fail(QStringLiteral("通知不可用"));
+            return;
+        }
+        QVariantMap payload = params.toVariantMap();
+        payload.insert(QStringLiteral("type"), QStringLiteral("web"));
+        m_notifier->notify(payload);
+        reply(true, QJsonObject());
+        return;
+    }
+
+    if (method == QStringLiteral("app.raise")) {
+        showFromTray();
+        reply(true, QJsonObject());
+        return;
+    }
+
+    if (handleWindowCommand(source, method, params, reply)) {
+        return;
+    }
+
+    fail(QStringLiteral("未知接口: ") + method);
+}
+
+bool MainWindow::handleWindowCommand(
+    CefView *source, const QString &method, const QJsonObject &params,
+    const std::function<void(bool, const QJsonObject &)> &reply)
+{
+    const auto fail = [&reply](const QString &message) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), message);
+        reply(false, error);
+    };
+
+    if (method == QStringLiteral("window.create") || method == QStringLiteral("pet.create")) {
+        if (source != m_view) {
+            fail(QStringLiteral("当前窗口无权创建新窗口"));
+            return true;
+        }
+        if (m_customWindows.size() >= 8) {
+            fail(QStringLiteral("最多同时创建 8 个窗口"));
+            return true;
+        }
+
+        const bool pet = method == QStringLiteral("pet.create");
+        QString id = params.value(QStringLiteral("id")).toString().trimmed();
+        id.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")),
+                   QStringLiteral("_"));
+        if (id.isEmpty()) {
+            id = QStringLiteral("w%1").arg(++m_customWindowSeq);
+        }
+        if (m_customWindows.contains(id)) {
+            fail(QStringLiteral("窗口 id 已存在: ") + id);
+            return true;
+        }
+
+        CustomWindow::Options options;
+        options.html = params.value(QStringLiteral("html")).toString();
+        const QString urlText = params.value(QStringLiteral("url")).toString().trimmed();
+        if (!urlText.isEmpty()) {
+            options.url = QUrl(urlText);
+        }
+        if (options.html.isEmpty() && !options.url.isValid()) {
+            fail(QStringLiteral("必须提供 html 或 url"));
+            return true;
+        }
+        if (options.html.isEmpty() && !isTrustedPage(options.url)) {
+            fail(QStringLiteral("url 只允许本站页面，外部内容请用 html 传入"));
+            return true;
+        }
+
+        int width = params.value(QStringLiteral("width")).toInt(0);
+        int height = params.value(QStringLiteral("height")).toInt(0);
+        if (width <= 0) {
+            width = pet ? 280 : 480;
+        }
+        if (height <= 0) {
+            height = pet ? 280 : 360;
+        }
+        options.size = QSize(qBound(80, width, 2000), qBound(80, height, 2000));
+        options.position = QPoint(params.value(QStringLiteral("x")).toInt(-1),
+                                  params.value(QStringLiteral("y")).toInt(-1));
+        options.frameless = params.value(QStringLiteral("frameless")).toBool(true);
+        options.alwaysOnTop = params.value(QStringLiteral("alwaysOnTop")).toBool(true);
+        options.skipTaskbar = params.value(QStringLiteral("skipTaskbar")).toBool(true);
+        options.transparent = params.value(QStringLiteral("transparent")).toBool(false);
+        options.clickThrough = params.value(QStringLiteral("clickThrough")).toBool(false);
+        const bool draggable = params.value(QStringLiteral("draggable")).toBool(pet);
+        const bool trusted = !options.html.isEmpty() || isTrustedPage(options.url);
+
+        auto *window = new CustomWindow(id, options);
+        m_customWindows.insert(id, window);
+        m_customViews.insert(window->view());
+
+        connect(window, &CustomWindow::closed, this, [this](const QString &windowId) {
+            if (CustomWindow *closed = m_customWindows.take(windowId)) {
+                m_customViews.remove(closed->view());
+            }
+        });
+
+        CefView *windowView = window->view();
+        connect(windowView, &CefView::bridgeMessage, this,
+                [this, windowView](const QString &kind, const QJsonObject &data) {
+                    handleBridgeMessage(windowView, kind, data);
+                });
+        connect(window, &CustomWindow::viewLoaded, this,
+                [this, windowView, id, trusted, draggable](CefView *) {
+                    if (!trusted) {
+                        return;
+                    }
+                    injectAppBridge(windowView);
+                    if (draggable) {
+                        injectPetDragHelper(windowView, id);
+                    }
+                });
+
+        reply(true, window->state());
+        return true;
+    }
+
+    if (method == QStringLiteral("window.update")) {
+        const QString id = params.value(QStringLiteral("id")).toString();
+        CustomWindow *window = m_customWindows.value(id, nullptr);
+        if (!window) {
+            fail(QStringLiteral("窗口不存在: ") + id);
+            return true;
+        }
+        window->applyUpdate(params);
+        reply(true, window->state());
+        return true;
+    }
+
+    if (method == QStringLiteral("window.moveBy")) {
+        const QString id = params.value(QStringLiteral("id")).toString();
+        CustomWindow *window = m_customWindows.value(id, nullptr);
+        if (!window) {
+            fail(QStringLiteral("窗口不存在: ") + id);
+            return true;
+        }
+        const int dx = params.value(QStringLiteral("dx")).toInt();
+        const int dy = params.value(QStringLiteral("dy")).toInt();
+        window->move(window->x() + dx, window->y() + dy);
+        reply(true, window->state());
+        return true;
+    }
+
+    if (method == QStringLiteral("window.close")) {
+        const QString id = params.value(QStringLiteral("id")).toString();
+        CustomWindow *window = m_customWindows.value(id, nullptr);
+        if (!window) {
+            fail(QStringLiteral("窗口不存在: ") + id);
+            return true;
+        }
+        window->close();
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("window.list")) {
+        QJsonArray list;
+        for (CustomWindow *window : m_customWindows) {
+            if (window) {
+                list.append(window->state());
+            }
+        }
+        QJsonObject result;
+        result.insert(QStringLiteral("windows"), list);
+        reply(true, result);
+        return true;
+    }
+
+    return false;
 }
 
 void MainWindow::showFromTray()

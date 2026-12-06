@@ -538,7 +538,7 @@ QWidget *ProxySettingsDialog::buildProxyTab()
 
     auto *systemHint = new QLabel(
         QStringLiteral("系统代理指向 127.0.0.1 的 HTTP 端口，浏览器、"
-                       "Qt WebEngine 与大多数桌面程序会立即生效；关闭代理时自动还原。"),
+                       "Chromium/CEF 客户端与大多数桌面程序会立即生效；关闭代理时自动还原。"),
         systemGroup);
     systemHint->setObjectName(QStringLiteral("hint"));
     systemHint->setWordWrap(true);

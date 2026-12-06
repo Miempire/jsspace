@@ -25,6 +25,16 @@ dist/
 # 代理内核（体积大，构建时由 CMake 从本地目录复制、CI 从 Release 下载）
 XrayCores/
 
+# CEF / MDK 二进制 SDK（构建时下载解压，不进入仓库）
+windows_qt/cef-sdk/
+windows_qt/mdk-sdk/
+
+# 右键菜单 MSIX 构建时生成的文件
+windows_qt/shell/package/JSSpaceShell.dll
+windows_qt/shell/package/Assets/
+JSSpaceShell.msix
+shell.pfx
+
 # 通用
 .DS_Store
 Thumbs.db

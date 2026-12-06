@@ -6,19 +6,16 @@
 #include <QJsonObject>
 #include <QList>
 #include <QMainWindow>
-#include <QNetworkCookie>
 #include <QPoint>
 #include <QRect>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
-#include <QWebEngineView>
 
 #include <functional>
 
 class QAction;
-class QDragEnterEvent;
-class QDropEvent;
 class QKeyEvent;
 class QLabel;
 class QMenu;
@@ -30,29 +27,13 @@ class QSlider;
 class QSystemTrayIcon;
 class QTimer;
 class QVBoxLayout;
-class QWebChannel;
-class QWebEngineDownloadRequest;
-class QWebEngineProfile;
+class CefView;
+class CustomWindow;
 class MediaSession;
 class Notifier;
-class PlayerBridge;
 class ProxyService;
+class Updater;
 class VideoPlayerDialog;
-
-/// 支持把本地网页文件拖入窗口，交给主窗口导入「我的网页」。
-class WebDropView : public QWebEngineView
-{
-    Q_OBJECT
-
-public:
-    explicit WebDropView(QWidget *parent = nullptr);
-
-    std::function<void(const QStringList &)> filesDropped;
-
-protected:
-    void dragEnterEvent(QDragEnterEvent *event) override;
-    void dropEvent(QDropEvent *event) override;
-};
 
 class MainWindow : public QMainWindow
 {
@@ -61,6 +42,9 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+
+    /// 处理资源管理器右键菜单传来的参数（--shell-action=... 文件路径）。
+    void showShellAction(const QStringList &arguments);
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -93,15 +77,17 @@ private:
     void navigateTo(const QUrl &url);
     void updateNavigationState();
     void updateTabHighlight(const QUrl &url);
-    void handleDownload(QWebEngineDownloadRequest *download);
+    void handleBridgeMessage(CefView *source, const QString &kind, const QJsonObject &data);
+    void onDownloadProgress(uint id, qint64 received, qint64 total);
+    void onDownloadFinished(uint id, const QString &path, bool ok, const QString &reason);
     void showLoadError();
     void setFullScreenMode(bool on);
-    void showViewContextMenu(const QPoint &pos);
+    void showViewContextMenu(const QPoint &globalPos, bool editable);
     void uploadMediaFile(const QString &kind);
-    void startMediaUpload(const QString &path, bool video);
-    void sendMediaUpload(const QString &path, bool video, const QUrl &endpoint,
-                         const QString &fileName, const QString &csrf);
-    QString cookieHeaderFor(const QUrl &url) const;
+    void startMediaUpload(const QString &path, const QString &kind);
+    void sendMediaUpload(const QString &path, const QString &kind, const QUrl &endpoint,
+                         const QString &fileName, const QString &csrf,
+                         const QString &cookieHeader);
     void importHtmlFile();
     void importHtmlFromPath(const QString &path);
     void applyPendingImport();
@@ -110,8 +96,34 @@ private:
     void refreshProxyMenu();
     void openProxySettings();
 
-    QWebEngineProfile *m_profile = nullptr;
-    QWebEngineView *m_view = nullptr;
+    void checkForUpdates();
+    void handleUpdateCheck(bool ok, bool available, const QString &version,
+                           const QString &notes, const QUrl &downloadUrl,
+                           const QUrl &releaseUrl, qint64 size, const QString &error);
+    void promptUpdateInstall();
+    void downloadUpdate();
+    void installUpdate(const QString &path);
+
+    void runShellAction(const QString &kind, const QString &path);
+
+    // ---- 设置与网页开放接口 ----
+    void openSettings();
+    /// 向页面注入 window.jsSpace 开放接口（仅限站点页面或受信任的桌宠内容）。
+    void injectAppBridge(CefView *view);
+    /// 桌宠窗口的拖动支持（按住空白处拖动窗口）。
+    void injectPetDragHelper(CefView *view, const QString &id);
+    /// 处理网页通过 cefQuery 发来的 app 调用。
+    void handleAppRequest(CefView *source, const QJsonObject &data);
+    /// 处理 window.* / pet.* 窗口相关调用。
+    bool handleWindowCommand(CefView *source, const QString &method,
+                             const QJsonObject &params,
+                             const std::function<void(bool, const QJsonObject &)> &reply);
+    /// 当前页面是否属于站点自身（只有同源页面能调用开放接口）。
+    bool isTrustedPage(const QUrl &url) const;
+    /// 关闭并清理所有由网页创建的窗口。
+    void closeCustomWindows();
+
+    CefView *m_view = nullptr;
     QProgressBar *m_progress = nullptr;
     QWidget *m_musicBar = nullptr;
     QLabel *m_musicTitle = nullptr;
@@ -141,11 +153,16 @@ private:
     QAction *m_proxyToggleAction = nullptr;
     QAction *m_proxySystemAction = nullptr;
     QMenu *m_proxyNodesMenu = nullptr;
-    QWebChannel *m_channel = nullptr;
     MediaSession *m_mediaSession = nullptr;
     Notifier *m_notifier = nullptr;
-    PlayerBridge *m_playerBridge = nullptr;
     VideoPlayerDialog *m_videoPlayer = nullptr;
+    Updater *m_updater = nullptr;
+    bool m_downloadingUpdate = false;
+    QString m_updateVersion;
+    QString m_updateNotes;
+    QUrl m_updateDownloadUrl;
+    QUrl m_updateReleaseUrl;
+    qint64 m_updateSize = 0;
     QAction *m_backAction = nullptr;
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;
@@ -156,7 +173,7 @@ private:
     QPushButton *m_logoutButton = nullptr;
     QVBoxLayout *m_navLayout = nullptr;
     QList<QPushButton *> m_capsules;
-    QHash<QWebEngineDownloadRequest *, QProgressBar *> m_downloadBars;
+    QHash<uint, QProgressBar *> m_downloadBars;
     QPushButton *m_moreToggle = nullptr;
     QWidget *m_moreBox = nullptr;
     bool m_moreOpen = false;
@@ -166,7 +183,14 @@ private:
     bool m_showingError = false;
     bool m_forceQuit = false;
     QNetworkAccessManager *m_network = nullptr;
-    QList<QNetworkCookie> m_cookies;
     QJsonObject m_pendingImport;
     bool m_pendingImportActive = false;
+    QString m_pendingShellAction;
+    QString m_pendingShellPath;
+    bool m_pageReady = false;
+
+    // 网页开放接口创建的桌面窗口（id -> 窗口），以及它们的视图集合。
+    QHash<QString, CustomWindow *> m_customWindows;
+    QSet<CefView *> m_customViews;
+    int m_customWindowSeq = 0;
 };

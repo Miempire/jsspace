@@ -4,7 +4,7 @@
 
 /// Windows「Internet 选项」里的系统代理（WinINET）读写。
 ///
-/// 所有客户端（Chrome/Edge、Qt WebEngine、大多数 Electron 应用）读取的都是
+/// 所有客户端（Chrome/Edge、Chromium/CEF 客户端、大多数 Electron 应用）读取的都是
 /// 同一个注册表位置，所以设置一次即可让系统里的大部分程序走本地内核。
 class SystemProxy
 {

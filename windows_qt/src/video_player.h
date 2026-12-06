@@ -16,7 +16,7 @@ class QMediaPlayer;
 class QVideoWidget;
 #endif
 
-/// 原生视频播放窗口：WebEngine 缺少部分编解码能力时接管网页视频。
+/// 原生视频播放窗口：统一承载站点视频（HLS/MP4 硬件解码）。
 /// 优先使用 mdk-sdk 解码渲染，未启用时退回 Qt Multimedia。
 class VideoPlayerDialog : public QDialog
 {

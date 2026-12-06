@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Windows 11 新版一级右键菜单的 MSIX 清单。
+  采用「带外部位置的稀疏包」：包内只有 JSSpaceShell.dll 与图标，
+  主程序 JSSpace.exe 由安装目录提供（注册时用 -ExternalLocation 指定）。
+  签名证书主题必须与下面 Identity 的 Publisher 完全一致。
+-->
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+    xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+    xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap uap10 com desktop4 rescap">
+
+  <Identity
+      Name="JSSpace.Shell"
+      Publisher="CN=JSSpace"
+      Version="1.0.0.0"
+      ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>静水空间右键菜单</DisplayName>
+    <PublisherDisplayName>JSSpace</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- 允许复用安装程序已有的文件（主程序不在包内）。 -->
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="zh-CN" />
+  </Resources>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+
+  <Applications>
+    <Application
+        Id="JSSpace"
+        Executable="JSSpace.exe"
+        uap10:TrustLevel="mediumIL"
+        uap10:RuntimeBehavior="win32App">
+      <!-- AppListEntry=none 让这个身份包不出现在开始菜单。 -->
+      <uap:VisualElements
+          AppListEntry="none"
+          DisplayName="静水空间"
+          Description="静水空间右键菜单"
+          BackgroundColor="transparent"
+          Square150x150Logo="Assets\StoreLogo.png"
+          Square44x44Logo="Assets\StoreLogo.png" />
+
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="静水空间右键菜单">
+              <com:Class Id="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" Path="JSSpaceShell.dll" ThreadingModel="Both" />
+              <com:Class Id="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" Path="JSSpaceShell.dll" ThreadingModel="Both" />
+              <com:Class Id="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" Path="JSSpaceShell.dll" ThreadingModel="Both" />
+              <com:Class Id="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E04}" Path="JSSpaceShell.dll" ThreadingModel="Both" />
+              <com:Class Id="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" Path="JSSpaceShell.dll" ThreadingModel="Both" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop4:ItemType Type=".jpg">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".jpeg">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".png">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".gif">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".webp">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".bmp">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".tif">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".tiff">
+              <desktop4:Verb Id="JSSpaceUploadImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}" />
+              <desktop4:Verb Id="JSSpaceCompressImage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E03}" />
+            </desktop4:ItemType>
+
+            <desktop4:ItemType Type=".mp4">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".mkv">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".mov">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".webm">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".avi">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".flv">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".m4v">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".wmv">
+              <desktop4:Verb Id="JSSpaceUploadVideo" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E02}" />
+            </desktop4:ItemType>
+
+            <desktop4:ItemType Type=".mp3">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".flac">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".wav">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".m4a">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".aac">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".ogg">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".opus">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".wma">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".ape">
+              <desktop4:Verb Id="JSSpaceUploadMusic" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E05}" />
+            </desktop4:ItemType>
+
+            <desktop4:ItemType Type=".html">
+              <desktop4:Verb Id="JSSpaceImportWebpage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E04}" />
+            </desktop4:ItemType>
+            <desktop4:ItemType Type=".htm">
+              <desktop4:Verb Id="JSSpaceImportWebpage" Clsid="{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E04}" />
+            </desktop4:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

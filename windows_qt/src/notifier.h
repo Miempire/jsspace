@@ -6,7 +6,7 @@
 
 class QSystemTrayIcon;
 
-/// 网页通知桥接：通过 QWebChannel 暴露 `notify` 方法。
+/// 网页通知桥接：网页经 cefQuery 发来 notify 消息后弹出系统通知。
 class Notifier : public QObject
 {
     Q_OBJECT
@@ -27,19 +27,4 @@ private:
     QSystemTrayIcon *m_tray = nullptr;
     QString m_lastUrl;
     bool m_muted = false;
-};
-
-/// 网页视频桥接：通过 QWebChannel 暴露 `play` 方法。
-class PlayerBridge : public QObject
-{
-    Q_OBJECT
-
-public:
-    explicit PlayerBridge(QObject *parent = nullptr) : QObject(parent) {}
-
-signals:
-    void playRequested(const QString &payload);
-
-public slots:
-    void play(const QString &payload) { emit playRequested(payload); }
 };

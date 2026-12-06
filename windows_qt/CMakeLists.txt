@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.1.15.2 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.6.1 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+# CEF 158 的公开头文件使用了 C++20 的 concepts/requires，必须按 C++20 编译。
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
@@ -11,18 +12,46 @@ if(MSVC)
     add_compile_options(/utf-8 /MP)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets WebEngineWidgets Multimedia MultimediaWidgets Network OpenGL OpenGLWidgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia MultimediaWidgets Network OpenGL OpenGLWidgets)
 
 qt_standard_project_setup()
+
+# ---------------------------------------------------------------- CEF
+# CEF SDK 由 CI 下载并解压到 windows_qt/cef-sdk（含 include/ Release/ Resources/）。
+set(CEF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/cef-sdk" CACHE PATH "CEF SDK 根目录")
+if(NOT EXISTS "${CEF_ROOT}/cmake/FindCEF.cmake")
+    message(FATAL_ERROR "未找到 CEF SDK：${CEF_ROOT}（请先下载 CEF 二进制包并解压到该目录）")
+endif()
+list(APPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
+find_package(CEF REQUIRED)
+add_subdirectory("${CEF_LIBCEF_DLL_WRAPPER_PATH}" libcef_dll_wrapper)
+# CEF 包装库不含 Qt 代码，关闭自动 moc/uic/rcc，避免扫描上千个 CEF 头文件。
+set_target_properties(libcef_dll_wrapper PROPERTIES
+    AUTOMOC OFF
+    AUTOUIC OFF
+    AUTORCC OFF
+)
 
 set(APP_SOURCES
     src/main.cpp
     src/main_window.h
     src/main_window.cpp
+    src/cef_app.h
+    src/cef_app.cpp
+    src/cef_view.h
+    src/cef_view.cpp
     src/media_session.h
     src/media_session.cpp
     src/notifier.h
     src/notifier.cpp
+    src/settings_dialog.h
+    src/settings_dialog.cpp
+    src/custom_window.h
+    src/custom_window.cpp
+    src/shell_integration.h
+    src/shell_integration.cpp
+    src/updater.h
+    src/updater.cpp
     src/tools.h
     src/tools.cpp
     src/video_player.h
@@ -69,8 +98,8 @@ if(WIN32)
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,1,15,2
- PRODUCTVERSION 1,1,15,2
+ FILEVERSION 1,6,1,0
+ PRODUCTVERSION 1,6,1,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -83,12 +112,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.1.15.2"
+            VALUE "FileVersion", "1.6.1"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.1.15.2"
+            VALUE "ProductVersion", "1.6.1"
         END
     END
     BLOCK "VarFileInfo"
@@ -106,7 +135,6 @@ qt_add_executable(JSSpaceClient WIN32
 
 target_link_libraries(JSSpaceClient PRIVATE
     Qt6::Widgets
-    Qt6::WebEngineWidgets
     Qt6::Multimedia
     Qt6::MultimediaWidgets
     Qt6::Network
@@ -115,10 +143,63 @@ target_link_libraries(JSSpaceClient PRIVATE
 )
 
 if(WIN32)
+    # ---------------------------------------------------------- 右键菜单扩展
+    # Windows 11 新版一级菜单的 IExplorerCommand 实现（不依赖 Qt）。
+    # 用静态 CRT，避免在资源管理器进程里加载时缺少运行库。
+    add_library(JSSpaceShell SHARED shell/jsspace_shell.cpp)
+    target_compile_definitions(JSSpaceShell PRIVATE NOMINMAX UNICODE _UNICODE)
+    target_link_libraries(JSSpaceShell PRIVATE ole32 oleaut32 uuid shell32 shlwapi advapi32 user32)
+    set_target_properties(JSSpaceShell PROPERTIES
+        OUTPUT_NAME JSSpaceShell
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+    )
+    add_custom_command(TARGET JSSpaceShell POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:JSSpaceShell>" "$<TARGET_FILE_DIR:JSSpaceClient>"
+        COMMENT "复制右键菜单扩展"
+        VERBATIM)
+
     # 深色标题栏
     target_link_libraries(JSSpaceClient PRIVATE dwmapi)
     # 系统代理需要 WinINET 的 InternetSetOption 刷新浏览器设置
     target_link_libraries(JSSpaceClient PRIVATE wininet)
+    # 资源管理器右键菜单（注册表 / SHChangeNotify / SHDeleteKey）
+    target_link_libraries(JSSpaceClient PRIVATE advapi32 shlwapi shell32)
+
+    # ---------------------------------------------------------- CEF 内核
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(_jsspace_cef_lib "${CEF_LIB_DEBUG}")
+    else()
+        set(_jsspace_cef_lib "${CEF_LIB_RELEASE}")
+    endif()
+    if(NOT _jsspace_cef_lib)
+        set(_jsspace_cef_lib "${CEF_ROOT}/Release/libcef.lib")
+    endif()
+    target_include_directories(JSSpaceClient PRIVATE "${CEF_ROOT}")
+    target_link_libraries(JSSpaceClient PRIVATE
+        "${_jsspace_cef_lib}"
+        libcef_dll_wrapper
+        ${CEF_STANDARD_LIBS}
+    )
+
+    # CEF 运行库（libcef.dll / chrome_elf.dll / v8 快照等）随程序分发。
+    file(GLOB _jsspace_cef_runtime
+        "${CEF_ROOT}/Release/*.dll"
+        "${CEF_ROOT}/Release/*.bin"
+        "${CEF_ROOT}/Release/*.json")
+    foreach(_file IN LISTS _jsspace_cef_runtime)
+        add_custom_command(TARGET JSSpaceClient POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${_file}" "$<TARGET_FILE_DIR:JSSpaceClient>"
+            COMMENT "复制 CEF 运行库"
+            VERBATIM)
+    endforeach()
+    # 资源包（*.pak / icudtl.dat / locales）需要复制到可执行文件目录。
+    add_custom_command(TARGET JSSpaceClient POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CEF_ROOT}/Resources" "$<TARGET_FILE_DIR:JSSpaceClient>"
+        COMMENT "复制 CEF 资源文件"
+        VERBATIM)
 
     # ---------------------------------------------------------- Xray 内核
     # 两套内核随包分发，运行时按系统原生架构挑一个（见 XrayCore::targetArchitecture）。
