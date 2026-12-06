@@ -4,7 +4,9 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMetaObject>
@@ -31,7 +33,22 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.3";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.4";
+
+/// 启动阶段诊断日志：CEF 初始化期间崩溃时，靠它定位停在哪一步。
+void startupTrace(const QString &message)
+{
+    const QString dir =
+        qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/JSSpace/JSSpace");
+    QDir().mkpath(dir);
+    QFile file(dir + QStringLiteral("/startup.log"));
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
+        file.write(QDateTime::currentDateTime().toString(Qt::ISODateWithMs).toUtf8());
+        file.write(" ");
+        file.write(message.toUtf8());
+        file.write("\n");
+    }
+}
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -64,14 +81,16 @@ int main(int argc, char *argv[])
     CefMainArgs mainArgs(argc, argv);
 #endif
     CefRefPtr<JSSpaceCefApp> cefApp = new JSSpaceCefApp();
+    startupTrace(QStringLiteral("before CefExecuteProcess"));
     const int processCode = CefExecuteProcess(mainArgs, cefApp, nullptr);
+    startupTrace(QStringLiteral("after CefExecuteProcess code=%1").arg(processCode));
     if (processCode >= 0) {
         return processCode;
     }
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.3"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.4"));
 
     QApplication app(argc, argv);
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。
@@ -112,15 +131,20 @@ int main(int argc, char *argv[])
     // 不使用 CEF 自带的阻塞消息循环，由下面的 QTimer 驱动。
     settings.external_message_pump = 1;
     settings.persist_session_cookies = 1;
-    settings.log_severity = LOGSEVERITY_DISABLE;
+    settings.log_severity = LOGSEVERITY_INFO;
     // 与客户端深色背景一致，避免首帧闪白。
     settings.background_color = 0xFF0B1220;
+    CefString(&settings.log_file).FromString((dataDir + QStringLiteral("/cef.log")).toStdString());
+    // cache_path 必须是 root_cache_path 的子目录，两者不能指向同一层。
     CefString(&settings.cache_path).FromString(cachePath);
-    CefString(&settings.root_cache_path).FromString(cachePath);
+    CefString(&settings.root_cache_path).FromString(dataDir.toStdString());
     CefString(&settings.locale).FromString(std::string("zh-CN"));
     CefString(&settings.user_agent).FromString(std::string(kUserAgent));
 
-    if (!CefInitialize(mainArgs, settings, cefApp, nullptr)) {
+    startupTrace(QStringLiteral("before CefInitialize"));
+    const bool cefReady = CefInitialize(mainArgs, settings, cefApp, nullptr);
+    startupTrace(QStringLiteral("after CefInitialize ok=%1").arg(cefReady));
+    if (!cefReady) {
         // 同一缓存目录只允许一个实例：再次启动时 CEF 会把参数转交给已在运行的
         // 实例并让本进程提前退出，这里安静结束，不要弹出错误提示。
         return 0;
@@ -143,7 +167,9 @@ int main(int argc, char *argv[])
 
     int code = 0;
     {
+        startupTrace(QStringLiteral("before MainWindow"));
         MainWindow window;
+        startupTrace(QStringLiteral("after MainWindow"));
 
         // 第二个实例通过本地套接字把命令行转交过来：唤醒窗口并执行右键菜单动作。
         QObject::connect(&instanceServer, &QLocalServer::newConnection, &window,
