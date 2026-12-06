@@ -4,9 +4,12 @@
 #define NOMINMAX
 #endif
 
+#include "include/cef_app.h"
 #include "include/cef_browser.h"
+#include "include/cef_client.h"
 #include "include/cef_context_menu_handler.h"
 #include "include/cef_cookie.h"
+#include "include/cef_display_handler.h"
 #include "include/cef_download_handler.h"
 #include "include/cef_download_item.h"
 #include "include/cef_frame.h"
@@ -254,7 +257,7 @@ public:
                        int popupId,
                        const CefString &targetUrl,
                        const CefString &targetFrameName,
-                       WindowOpenDisposition targetDisposition,
+                       CefLifeSpanHandler::WindowOpenDisposition targetDisposition,
                        bool userGesture,
                        const CefPopupFeatures &popupFeatures,
                        CefWindowInfo &windowInfo,
