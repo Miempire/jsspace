@@ -630,7 +630,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::buildWebView()
 {
-    m_view = new CefView(this);
+    m_view = new JsspaceCefView(this);
 
     // 下载前询问保存位置，并按下载 id 维护进度条。
     m_view->setDownloadPathProvider([this](uint id, const QString &suggested) -> QString {
@@ -654,7 +654,7 @@ void MainWindow::buildWebView()
         return path;
     });
 
-    connect(m_view, &CefView::loadProgress, this, [this](int progress) {
+    connect(m_view, &JsspaceCefView::loadProgress, this, [this](int progress) {
         if (!m_progress) {
             return;
         }
@@ -662,7 +662,7 @@ void MainWindow::buildWebView()
         m_progress->setVisible(progress > 0 && progress < 100);
     });
 
-    connect(m_view, &CefView::loadStarted, this, [this]() {
+    connect(m_view, &JsspaceCefView::loadStarted, this, [this]() {
         m_pageReady = false;
         // 换页后网页音频会随页面销毁，同时收起原生播放条。
         m_musicDismissed = false;
@@ -678,7 +678,7 @@ void MainWindow::buildWebView()
         }
     });
 
-    connect(m_view, &CefView::loadFinished, this, [this](bool ok) {
+    connect(m_view, &JsspaceCefView::loadFinished, this, [this](bool ok) {
         if (m_progress) {
             m_progress->hide();
         }
@@ -724,35 +724,35 @@ void MainWindow::buildWebView()
         updateNavigationState();
     });
 
-    connect(m_view, &CefView::urlChanged, this, [this](const QUrl &url) {
+    connect(m_view, &JsspaceCefView::urlChanged, this, [this](const QUrl &url) {
         updateTabHighlight(url);
         updateNavigationState();
     });
 
-    connect(m_view, &CefView::titleChanged, this, [this](const QString &title) {
+    connect(m_view, &JsspaceCefView::titleChanged, this, [this](const QString &title) {
         setWindowTitle(title.isEmpty() ? QStringLiteral("静水空间")
                                       : QStringLiteral("%1 - 静水空间").arg(title));
     });
 
-    connect(m_view, &CefView::historyChanged, this,
+    connect(m_view, &JsspaceCefView::historyChanged, this,
             [this]() { updateNavigationState(); });
 
     // 网页请求全屏（视频）与本地 F11/Esc 走同一套窗口切换逻辑。
-    connect(m_view, &CefView::fullScreenChanged, this,
+    connect(m_view, &JsspaceCefView::fullScreenChanged, this,
             [this](bool on) { setFullScreenMode(on); });
-    connect(m_view, &CefView::toggleFullScreenRequested, this,
+    connect(m_view, &JsspaceCefView::toggleFullScreenRequested, this,
             [this]() { setFullScreenMode(!isFullScreen()); });
-    connect(m_view, &CefView::escapePressed, this, [this]() {
+    connect(m_view, &JsspaceCefView::escapePressed, this, [this]() {
         if (isFullScreen()) {
             setFullScreenMode(false);
         }
     });
 
-    connect(m_view, &CefView::contextMenuRequested, this,
+    connect(m_view, &JsspaceCefView::contextMenuRequested, this,
             &MainWindow::showViewContextMenu);
-    connect(m_view, &CefView::htmlFileDropped, this, &MainWindow::importHtmlFromPath);
-    connect(m_view, &CefView::downloadProgress, this, &MainWindow::onDownloadProgress);
-    connect(m_view, &CefView::downloadFinished, this, &MainWindow::onDownloadFinished);
+    connect(m_view, &JsspaceCefView::htmlFileDropped, this, &MainWindow::importHtmlFromPath);
+    connect(m_view, &JsspaceCefView::downloadProgress, this, &MainWindow::onDownloadProgress);
+    connect(m_view, &JsspaceCefView::downloadFinished, this, &MainWindow::onDownloadFinished);
 }
 
 void MainWindow::buildBottomBar()
@@ -1372,7 +1372,7 @@ void MainWindow::buildNotifications()
             });
 
     // 网页通过 cefQuery 发来的通知、视频与开放接口请求。
-    connect(m_view, &CefView::bridgeMessage, this,
+    connect(m_view, &JsspaceCefView::bridgeMessage, this,
             [this](const QString &kind, const QJsonObject &data) {
                 handleBridgeMessage(m_view, kind, data);
             });
@@ -2358,7 +2358,7 @@ void MainWindow::setFullScreenMode(bool on)
     }
 }
 
-void MainWindow::handleBridgeMessage(CefView *source, const QString &kind,
+void MainWindow::handleBridgeMessage(JsspaceCefView *source, const QString &kind,
                                      const QJsonObject &data)
 {
     if (kind == QLatin1String("notify")) {
@@ -2632,7 +2632,7 @@ void MainWindow::openSettings()
 // ---------------------------------------------------------------------------
 // 网页私有开放接口（window.jsSpace）
 // ---------------------------------------------------------------------------
-void MainWindow::injectAppBridge(CefView *view)
+void MainWindow::injectAppBridge(JsspaceCefView *view)
 {
     if (!view) {
         return;
@@ -2708,7 +2708,7 @@ void MainWindow::injectAppBridge(CefView *view)
     view->runJavaScript(script);
 }
 
-void MainWindow::injectPetDragHelper(CefView *view, const QString &id)
+void MainWindow::injectPetDragHelper(JsspaceCefView *view, const QString &id)
 {
     if (!view) {
         return;
@@ -2774,7 +2774,7 @@ void MainWindow::closeCustomWindows()
     }
 }
 
-void MainWindow::handleAppRequest(CefView *source, const QJsonObject &data)
+void MainWindow::handleAppRequest(JsspaceCefView *source, const QJsonObject &data)
 {
     if (!source) {
         return;
@@ -2940,7 +2940,7 @@ void MainWindow::handleAppRequest(CefView *source, const QJsonObject &data)
 }
 
 bool MainWindow::handleWindowCommand(
-    CefView *source, const QString &method, const QJsonObject &params,
+    JsspaceCefView *source, const QString &method, const QJsonObject &params,
     const std::function<void(bool, const QJsonObject &)> &reply)
 {
     const auto fail = [&reply](const QString &message) {
@@ -3015,13 +3015,13 @@ bool MainWindow::handleWindowCommand(
             }
         });
 
-        CefView *windowView = window->view();
-        connect(windowView, &CefView::bridgeMessage, this,
+        JsspaceCefView *windowView = window->view();
+        connect(windowView, &JsspaceCefView::bridgeMessage, this,
                 [this, windowView](const QString &kind, const QJsonObject &data) {
                     handleBridgeMessage(windowView, kind, data);
                 });
         connect(window, &CustomWindow::viewLoaded, this,
-                [this, windowView, id, trusted, draggable](CefView *) {
+                [this, windowView, id, trusted, draggable](JsspaceCefView *) {
                     if (!trusted) {
                         return;
                     }

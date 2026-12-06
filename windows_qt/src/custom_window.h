@@ -6,11 +6,11 @@
 #include <QUrl>
 #include <QWidget>
 
-class CefView;
+class JsspaceCefView;
 
 /// 网页开放接口创建的自定义桌面窗口（也可用作桌宠窗口）。
 ///
-/// 一个无边框、可置顶、可选鼠标穿透的独立窗口，内部用 CefView 渲染网页内容。
+/// 一个无边框、可置顶、可选鼠标穿透的独立窗口，内部用 JsspaceCefView 渲染网页内容。
 /// 窗口本身不依赖主窗口，主窗口只负责创建/更新/关闭它。
 class CustomWindow : public QWidget
 {
@@ -34,7 +34,7 @@ public:
     ~CustomWindow() override;
 
     QString id() const { return m_id; }
-    CefView *view() const { return m_view; }
+    JsspaceCefView *view() const { return m_view; }
 
     /// 按网页传入的参数更新位置、大小、置顶与鼠标穿透。
     void applyUpdate(const QJsonObject &patch);
@@ -42,7 +42,7 @@ public:
 
 signals:
     /// 页面加载完成，主窗口可以注入开放接口桥接。
-    void viewLoaded(CefView *view);
+    void viewLoaded(JsspaceCefView *view);
     /// 窗口被关闭（用户点击关闭或接口调用），主窗口据此清理记录。
     void closed(const QString &id);
 
@@ -54,6 +54,6 @@ private:
     void applyClickThrough(bool on);
 
     QString m_id;
-    CefView *m_view = nullptr;
+    JsspaceCefView *m_view = nullptr;
     Options m_options;
 };

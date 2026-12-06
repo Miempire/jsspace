@@ -31,6 +31,24 @@ set_target_properties(libcef_dll_wrapper PROPERTIES
     AUTOUIC OFF
     AUTORCC OFF
 )
+# CEF 官方包装库默认用静态 CRT（/MT），而 Qt 客户端是动态 CRT（/MD）。
+# 两者混用会在链接 JSSpace.exe 时报 LNK2038/LNK2005，这里强制统一成 /MD。
+if(MSVC)
+    set_target_properties(libcef_dll_wrapper PROPERTIES
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    get_target_property(_jsspace_wrapper_opts libcef_dll_wrapper COMPILE_OPTIONS)
+    if(_jsspace_wrapper_opts)
+        list(TRANSFORM _jsspace_wrapper_opts REPLACE "^[-/]MTd?$" "/MD")
+        set_target_properties(libcef_dll_wrapper PROPERTIES
+            COMPILE_OPTIONS "${_jsspace_wrapper_opts}")
+    endif()
+    get_target_property(_jsspace_wrapper_flags libcef_dll_wrapper COMPILE_FLAGS)
+    if(_jsspace_wrapper_flags)
+        string(REGEX REPLACE "[-/]MTd?" "/MD" _jsspace_wrapper_flags "${_jsspace_wrapper_flags}")
+        set_target_properties(libcef_dll_wrapper PROPERTIES
+            COMPILE_FLAGS "${_jsspace_wrapper_flags}")
+    endif()
+endif()
 
 set(APP_SOURCES
     src/main.cpp

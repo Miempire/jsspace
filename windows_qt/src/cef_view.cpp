@@ -69,16 +69,16 @@ bool isHtmlPath(const QString &path)
 
 /// 浏览器与渲染进程共享的页面状态。
 ///
-/// 由 CefView 和各个 CefClient 处理器共同持有，保证浏览器销毁前回调不会
-/// 访问已析构的 QWidget：CefView 析构时把 q 置空，处理器据此忽略后续事件。
+/// 由 JsspaceCefView 和各个 CefClient 处理器共同持有，保证浏览器销毁前回调不会
+/// 访问已析构的 QWidget：JsspaceCefView 析构时把 q 置空，处理器据此忽略后续事件。
 struct ViewState : public CefBaseRefCounted
 {
-    explicit ViewState(CefView *view)
+    explicit ViewState(JsspaceCefView *view)
         : q(view)
     {
     }
 
-    CefView *q = nullptr;
+    JsspaceCefView *q = nullptr;
     CefRefPtr<CefBrowser> browser;
     std::unique_ptr<CefMessageRouterBrowserSide::Handler> handler;
     CefRefPtr<CefMessageRouterBrowserSide> router;
@@ -442,7 +442,7 @@ public:
                 // 本地网页文件拖入窗口时，交给「我的网页」导入流程，而不是导航。
                 // 导入流程可能弹出对话框，放到下一轮 Qt 事件循环，避免阻塞 CEF 回调。
                 if (state_->q) {
-                    CefView *view = state_->q;
+                    JsspaceCefView *view = state_->q;
                     const QString path = target.toLocalFile();
                     QTimer::singleShot(0, view,
                                        [view, path]() { emit view->htmlFileDropped(path); });
@@ -589,7 +589,7 @@ public:
         const int x = params->GetXCoord();
         const int y = params->GetYCoord();
         const bool editable = params->IsEditable();
-        CefView *view = state_->q;
+        JsspaceCefView *view = state_->q;
         CefRefPtr<ViewState> keep = state_;
         // CEF 回调里直接弹 Qt 菜单会阻塞渲染，放到下一轮 Qt 事件循环。
         QTimer::singleShot(0, view, [keep, view, x, y, editable]() {
@@ -646,10 +646,10 @@ private:
     IMPLEMENT_REFCOUNTING(CookieVisitor);
 };
 
-class CefViewPrivate
+class JsspaceCefViewPrivate
 {
 public:
-    explicit CefViewPrivate(CefView *owner)
+    explicit JsspaceCefViewPrivate(JsspaceCefView *owner)
         : state(new ViewState(owner))
     {
     }
@@ -657,9 +657,9 @@ public:
     CefRefPtr<ViewState> state;
 };
 
-CefView::CefView(QWidget *parent)
+JsspaceCefView::JsspaceCefView(QWidget *parent)
     : QWidget(parent)
-    , m_impl(std::make_unique<CefViewPrivate>(this))
+    , m_impl(std::make_unique<JsspaceCefViewPrivate>(this))
 {
     setFocusPolicy(Qt::StrongFocus);
     // 提前创建原生窗口，CEF 浏览器直接挂在它下面渲染。
@@ -667,12 +667,12 @@ CefView::CefView(QWidget *parent)
     setAutoFillBackground(false);
 }
 
-CefView::~CefView()
+JsspaceCefView::~JsspaceCefView()
 {
     closeBrowser();
 }
 
-void CefView::ensureCreated()
+void JsspaceCefView::ensureCreated()
 {
     ViewState *state = m_impl->state.get();
     if (!state || state->created) {
@@ -700,7 +700,7 @@ void CefView::ensureCreated()
                                   nullptr);
 }
 
-void CefView::load(const QUrl &url)
+void JsspaceCefView::load(const QUrl &url)
 {
     ViewState *state = m_impl->state.get();
     if (!state) {
@@ -719,7 +719,7 @@ void CefView::load(const QUrl &url)
     }
 }
 
-void CefView::loadHtml(const QString &html, const QUrl &baseUrl)
+void JsspaceCefView::loadHtml(const QString &html, const QUrl &baseUrl)
 {
     ViewState *state = m_impl->state.get();
     if (!state) {
@@ -776,7 +776,7 @@ void CefView::loadHtml(const QString &html, const QUrl &baseUrl)
     }
 }
 
-QUrl CefView::url() const
+QUrl JsspaceCefView::url() const
 {
     const ViewState *state = m_impl->state.get();
     if (!state) {
@@ -788,25 +788,25 @@ QUrl CefView::url() const
     return QUrl(state->url.isEmpty() ? state->pendingUrl : state->url);
 }
 
-QString CefView::title() const
+QString JsspaceCefView::title() const
 {
     const ViewState *state = m_impl->state.get();
     return state ? state->title : QString();
 }
 
-bool CefView::canGoBack() const
+bool JsspaceCefView::canGoBack() const
 {
     const ViewState *state = m_impl->state.get();
     return state && state->browser && state->browser->CanGoBack();
 }
 
-bool CefView::canGoForward() const
+bool JsspaceCefView::canGoForward() const
 {
     const ViewState *state = m_impl->state.get();
     return state && state->browser && state->browser->CanGoForward();
 }
 
-void CefView::back()
+void JsspaceCefView::back()
 {
     ViewState *state = m_impl->state.get();
     if (state && state->browser && state->browser->CanGoBack()) {
@@ -814,7 +814,7 @@ void CefView::back()
     }
 }
 
-void CefView::forward()
+void JsspaceCefView::forward()
 {
     ViewState *state = m_impl->state.get();
     if (state && state->browser && state->browser->CanGoForward()) {
@@ -822,7 +822,7 @@ void CefView::forward()
     }
 }
 
-void CefView::reload()
+void JsspaceCefView::reload()
 {
     ViewState *state = m_impl->state.get();
     if (!state || !state->browser) {
@@ -832,7 +832,7 @@ void CefView::reload()
     state->browser->Reload();
 }
 
-void CefView::runJavaScript(const QString &script,
+void JsspaceCefView::runJavaScript(const QString &script,
                             const std::function<void(const QVariant &)> &callback)
 {
     ViewState *state = m_impl->state.get();
@@ -873,7 +873,7 @@ void CefView::runJavaScript(const QString &script,
     frame->ExecuteJavaScript(CefString(wrapper.toStdString()), CefString(), 0);
 }
 
-void CefView::requestCookieHeader(const QUrl &url,
+void JsspaceCefView::requestCookieHeader(const QUrl &url,
                                   const std::function<void(const QString &)> &callback)
 {
     if (!callback) {
@@ -889,49 +889,49 @@ void CefView::requestCookieHeader(const QUrl &url,
     manager->VisitUrlCookies(CefString(url.toString().toStdString()), true, visitor);
 }
 
-void CefView::copySelection()
+void JsspaceCefView::copySelection()
 {
     if (CefRefPtr<CefFrame> frame = focusedFrame(m_impl->state.get())) {
         frame->Copy();
     }
 }
 
-void CefView::cutSelection()
+void JsspaceCefView::cutSelection()
 {
     if (CefRefPtr<CefFrame> frame = focusedFrame(m_impl->state.get())) {
         frame->Cut();
     }
 }
 
-void CefView::paste()
+void JsspaceCefView::paste()
 {
     if (CefRefPtr<CefFrame> frame = focusedFrame(m_impl->state.get())) {
         frame->Paste();
     }
 }
 
-void CefView::undo()
+void JsspaceCefView::undo()
 {
     if (CefRefPtr<CefFrame> frame = focusedFrame(m_impl->state.get())) {
         frame->Undo();
     }
 }
 
-void CefView::selectAll()
+void JsspaceCefView::selectAll()
 {
     if (CefRefPtr<CefFrame> frame = focusedFrame(m_impl->state.get())) {
         frame->SelectAll();
     }
 }
 
-void CefView::setAppFullScreen(bool on)
+void JsspaceCefView::setAppFullScreen(bool on)
 {
     if (m_impl->state) {
         m_impl->state->appFullscreen = on;
     }
 }
 
-void CefView::setDownloadPathProvider(
+void JsspaceCefView::setDownloadPathProvider(
     const std::function<QString(uint, const QString &)> &provider)
 {
     if (m_impl->state) {
@@ -939,7 +939,7 @@ void CefView::setDownloadPathProvider(
     }
 }
 
-void CefView::closeBrowser()
+void JsspaceCefView::closeBrowser()
 {
     ViewState *state = m_impl->state.get();
     if (!state) {
@@ -964,7 +964,7 @@ void CefView::closeBrowser()
     }
 }
 
-void CefView::showEvent(QShowEvent *event)
+void JsspaceCefView::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
     ensureCreated();
@@ -973,7 +973,7 @@ void CefView::showEvent(QShowEvent *event)
     }
 }
 
-void CefView::resizeEvent(QResizeEvent *event)
+void JsspaceCefView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     if (m_impl->state) {
@@ -981,7 +981,7 @@ void CefView::resizeEvent(QResizeEvent *event)
     }
 }
 
-void CefView::focusInEvent(QFocusEvent *event)
+void JsspaceCefView::focusInEvent(QFocusEvent *event)
 {
     QWidget::focusInEvent(event);
     ViewState *state = m_impl->state.get();

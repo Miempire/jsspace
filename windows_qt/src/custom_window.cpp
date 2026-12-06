@@ -37,10 +37,10 @@ CustomWindow::CustomWindow(const QString &id, const Options &options, QWidget *p
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    m_view = new CefView(this);
+    m_view = new JsspaceCefView(this);
     layout->addWidget(m_view);
 
-    connect(m_view, &CefView::loadFinished, this, [this](bool ok) {
+    connect(m_view, &JsspaceCefView::loadFinished, this, [this](bool ok) {
         if (ok) {
             emit viewLoaded(m_view);
         }

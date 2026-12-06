@@ -27,7 +27,7 @@ class QSlider;
 class QSystemTrayIcon;
 class QTimer;
 class QVBoxLayout;
-class CefView;
+class JsspaceCefView;
 class CustomWindow;
 class MediaSession;
 class Notifier;
@@ -77,7 +77,7 @@ private:
     void navigateTo(const QUrl &url);
     void updateNavigationState();
     void updateTabHighlight(const QUrl &url);
-    void handleBridgeMessage(CefView *source, const QString &kind, const QJsonObject &data);
+    void handleBridgeMessage(JsspaceCefView *source, const QString &kind, const QJsonObject &data);
     void onDownloadProgress(uint id, qint64 received, qint64 total);
     void onDownloadFinished(uint id, const QString &path, bool ok, const QString &reason);
     void showLoadError();
@@ -109,13 +109,13 @@ private:
     // ---- 设置与网页开放接口 ----
     void openSettings();
     /// 向页面注入 window.jsSpace 开放接口（仅限站点页面或受信任的桌宠内容）。
-    void injectAppBridge(CefView *view);
+    void injectAppBridge(JsspaceCefView *view);
     /// 桌宠窗口的拖动支持（按住空白处拖动窗口）。
-    void injectPetDragHelper(CefView *view, const QString &id);
+    void injectPetDragHelper(JsspaceCefView *view, const QString &id);
     /// 处理网页通过 cefQuery 发来的 app 调用。
-    void handleAppRequest(CefView *source, const QJsonObject &data);
+    void handleAppRequest(JsspaceCefView *source, const QJsonObject &data);
     /// 处理 window.* / pet.* 窗口相关调用。
-    bool handleWindowCommand(CefView *source, const QString &method,
+    bool handleWindowCommand(JsspaceCefView *source, const QString &method,
                              const QJsonObject &params,
                              const std::function<void(bool, const QJsonObject &)> &reply);
     /// 当前页面是否属于站点自身（只有同源页面能调用开放接口）。
@@ -123,7 +123,7 @@ private:
     /// 关闭并清理所有由网页创建的窗口。
     void closeCustomWindows();
 
-    CefView *m_view = nullptr;
+    JsspaceCefView *m_view = nullptr;
     QProgressBar *m_progress = nullptr;
     QWidget *m_musicBar = nullptr;
     QLabel *m_musicTitle = nullptr;
@@ -191,6 +191,6 @@ private:
 
     // 网页开放接口创建的桌面窗口（id -> 窗口），以及它们的视图集合。
     QHash<QString, CustomWindow *> m_customWindows;
-    QSet<CefView *> m_customViews;
+    QSet<JsspaceCefView *> m_customViews;
     int m_customWindowSeq = 0;
 };

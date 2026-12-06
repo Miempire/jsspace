@@ -10,20 +10,20 @@
 #include <memory>
 
 class QVariant;
-class CefViewPrivate;
+class JsspaceCefViewPrivate;
 struct ViewState;
 
 /// 用 CEF（Chromium Embedded Framework）渲染网页的 QWidget 容器。
 ///
 /// CEF 以原生子窗口方式渲染，窗口由本控件托管；对外只暴露 Qt 风格的接口，
 /// 网页与原生之间的消息通过 CefMessageRouter（window.cefQuery）传递。
-class CefView : public QWidget
+class JsspaceCefView : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit CefView(QWidget *parent = nullptr);
-    ~CefView() override;
+    explicit JsspaceCefView(QWidget *parent = nullptr);
+    ~JsspaceCefView() override;
 
     void load(const QUrl &url);
     /// 用 data: 地址展示一段 HTML；baseUrl 会写入 <base> 以保留相对链接。
@@ -92,5 +92,5 @@ private:
 
     void ensureCreated();
 
-    std::unique_ptr<CefViewPrivate> m_impl;
+    std::unique_ptr<JsspaceCefViewPrivate> m_impl;
 };
