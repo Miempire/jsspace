@@ -56,7 +56,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 ; 注册 Windows 11 新版一级右键菜单（自签名 MSIX，仅当前用户）。
 ; 必须先于旧版注册执行：成功后会写入 Win11Menu 标记，旧版项就不再写入，避免重复。
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-shell-package.ps1"" -AppDir ""{app}"""; Flags: runhidden waituntilterminated ignoreerrors; StatusMsg: "正在注册 Windows 11 右键菜单..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-shell-package.ps1"" -AppDir ""{app}"""; Flags: runhidden waituntilterminated; StatusMsg: "正在注册 Windows 11 右键菜单..."
 ; 注册旧版右键菜单（Windows 10 / Windows 11「显示更多选项」）。
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-shell-integration"; Flags: runhidden waituntilterminated; StatusMsg: "正在注册右键菜单..."
 Filename: "{app}\{#MyAppExeName}"; Description: "运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent
