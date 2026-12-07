@@ -78,7 +78,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.13";
+constexpr char kAppVersion[] = "1.6.14";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -2726,9 +2726,7 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
         window.cefQuery({
           request: JSON.stringify({
             __jsspace: 'app',
-            id: id,
-            method: method,
-            params: params || {}
+            data: { id: id, method: method, params: params || {} }
           }),
           onFailure: function (code, message) {
             delete pending[id];
