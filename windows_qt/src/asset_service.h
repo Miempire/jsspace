@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
@@ -54,4 +55,6 @@ private:
     QString sanitizeBase(const QString &name) const;
 
     QNetworkAccessManager *m_network = nullptr;
+    /// 正在下载的目标路径：未写完的文件不能当缓存复用。
+    QSet<QString> m_downloading;
 };

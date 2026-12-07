@@ -14,6 +14,7 @@
 #include <QSettings>
 #include <QSharedPointer>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
 
 namespace {
@@ -200,24 +201,59 @@ void AssetService::download(const QString &url, const QString &name, const QStri
     if (base.isEmpty()) {
         base = QStringLiteral("asset");
     }
+    // 素材库里已经有同名非空文件时直接复用，避免重复下载几十 MB 的动画素材。
+    const QString cachedPath =
+        QDir(typeDir(kind)).filePath(sanitizeBase(base) + QLatin1Char('.') + suffix);
+    const QFileInfo cachedInfo(cachedPath);
+    if (cachedInfo.exists()) {
+        if (cachedInfo.size() > 0 && !m_downloading.contains(cachedPath)) {
+            QJsonObject result;
+            result.insert(QStringLiteral("name"), cachedInfo.fileName());
+            result.insert(QStringLiteral("path"), cachedInfo.absoluteFilePath());
+            result.insert(QStringLiteral("type"), typeFromSuffix(suffix));
+            result.insert(QStringLiteral("size"),
+                          static_cast<double>(cachedInfo.size()));
+            result.insert(QStringLiteral("host"), host);
+            result.insert(QStringLiteral("cached"), true);
+            done(true, result, QString());
+            return;
+        }
+        QFile::remove(cachedPath); // 上次中断留下的空文件
+    }
+
     const QString path = uniquePath(typeDir(kind), sanitizeBase(base), suffix);
+    m_downloading.insert(path);
 
     QNetworkRequest request(remote);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.16"));
+                      QStringLiteral("JSSpaceClient/1.6.17"));
     QNetworkReply *reply = m_network->get(request);
 
     auto file = QSharedPointer<QFile>::create(path);
     if (!file->open(QIODevice::WriteOnly)) {
+        m_downloading.remove(path);
         reply->deleteLater();
         done(false, QJsonObject(), QStringLiteral("无法写入素材目录"));
         return;
     }
     auto total = QSharedPointer<qint64>::create(0);
+    auto stalled = QSharedPointer<bool>::create(false);
 
-    connect(reply, &QNetworkReply::readyRead, this, [reply, file, total]() {
+    // 服务端偶尔会长时间不响应：30 秒收不到新数据就主动中断，避免页面永远停在“下载中”。
+    auto *watchdog = new QTimer(reply);
+    watchdog->setSingleShot(true);
+    watchdog->setInterval(30000);
+    connect(watchdog, &QTimer::timeout, this, [reply, stalled]() {
+        if (reply->isRunning()) {
+            *stalled = true;
+            reply->abort();
+        }
+    });
+    watchdog->start();
+
+    connect(reply, &QNetworkReply::readyRead, this, [reply, file, total, watchdog]() {
         const QByteArray chunk = reply->readAll();
         if (chunk.isEmpty()) {
             return;
@@ -228,13 +264,22 @@ void AssetService::download(const QString &url, const QString &name, const QStri
             return;
         }
         file->write(chunk);
+        watchdog->start();
     });
 
     connect(reply, &QNetworkReply::finished, this,
-            [reply, file, total, path, host, done]() {
+            [this, reply, file, total, stalled, path, host, done]() {
                 file->close();
+                m_downloading.remove(path);
                 const auto cleanup = [&path]() { QFile::remove(path); };
 
+                if (*stalled) {
+                    cleanup();
+                    reply->deleteLater();
+                    done(false, QJsonObject(),
+                         QStringLiteral("下载超时：30 秒没有收到数据，请检查网络后重试"));
+                    return;
+                }
                 if (*total > kMaxAssetBytes) {
                     cleanup();
                     reply->deleteLater();
@@ -258,6 +303,12 @@ void AssetService::download(const QString &url, const QString &name, const QStri
                     reply->deleteLater();
                     done(false, QJsonObject(),
                          QStringLiteral("下载地址返回的是网页，不是素材文件"));
+                    return;
+                }
+                if (*total <= 0) {
+                    cleanup();
+                    reply->deleteLater();
+                    done(false, QJsonObject(), QStringLiteral("下载到的素材是空文件"));
                     return;
                 }
 
