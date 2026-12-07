@@ -174,6 +174,10 @@ public:
 
         if (kind == QLatin1String("eval")) {
             const int id = payload.value(QStringLiteral("id")).toInt();
+            const QString evalError = payload.value(QStringLiteral("error")).toString();
+            if (!evalError.isEmpty()) {
+                startupTrace(QStringLiteral("cef eval error: %1").arg(evalError));
+            }
             auto it = state_->pendingEvals.find(id);
             if (it != state_->pendingEvals.end()) {
                 const auto callbackFn = it.value();
@@ -862,25 +866,32 @@ void JsspaceCefView::runJavaScript(const QString &script,
     const int id = state->nextEvalId++;
     state->pendingEvals.insert(id, callback);
 
-    QJsonObject envelope;
-    envelope.insert(QStringLiteral("id"), id);
-    envelope.insert(QStringLiteral("src"), script);
-    const QByteArray json = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
-
-    // 用 JSON 传递源码，避免脚本里的引号/换行破坏外层包装。
+    // 站点响应头下发了 CSP，且 script-src 不含 'unsafe-eval'，因此页面上下文里
+    // 的 eval 会被直接拒绝。这里把脚本当作表达式内联到执行体中（CEF 的
+    // ExecuteJavaScript 不受页面 CSP 约束）；调用方传入的都是返回值的表达式，
+    // 去掉末尾分号后才能安全放进括号。
+    QString expr = script.trimmed();
+    while (expr.endsWith(QLatin1Char(';'))) {
+        expr.chop(1);
+        expr = expr.trimmed();
+    }
+    const QByteArray idJson = QByteArray::number(id);
     const QString wrapper =
-        QStringLiteral("(function(){var __e=") + QString::fromUtf8(json)
+        QStringLiteral("(function(){var __r;try{__r=(") + expr
         + QStringLiteral(
-              ";var __r;try{__r=(0,eval)(__e.src);}"
-              "catch(__err){try{if(typeof window.cefQuery==='function'){"
-              "window.cefQuery({request:JSON.stringify({__jsspace:'eval',id:__e.id,"
-              "result:null})});}}catch(__e0){}return;}"
+              ");}catch(__err){try{if(typeof window.cefQuery==='function'){"
+              "window.cefQuery({request:JSON.stringify({__jsspace:'eval',id:")
+        + QString::fromLatin1(idJson)
+        + QStringLiteral(
+              ",result:null,error:String((__err&&__err.message)||__err)})});}"
+              "}catch(__e0){}return;}"
               "try{if(typeof window.cefQuery!=='function'){return;}"
               "var __v;try{__v=JSON.parse(JSON.stringify(__r));}"
               "catch(__x){__v=String(__r);}"
               "window.cefQuery({request:JSON.stringify("
-              "{__jsspace:'eval',id:__e.id,"
-              "result:__v===undefined?null:__v})});}catch(__e2){}})();");
+              "{__jsspace:'eval',id:")
+        + QString::fromLatin1(idJson)
+        + QStringLiteral(",result:__v===undefined?null:__v})});}catch(__e2){}})();");
     frame->ExecuteJavaScript(CefString(wrapper.toStdString()), CefString(), 0);
 }
 
