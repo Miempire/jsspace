@@ -1,7 +1,7 @@
 name: jsspace_client
 description: 静水空间客户端（Android / macOS 壳）
 publish_to: none
-version: 1.6.4+8
+version: 1.6.5+9
 
 environment:
   sdk: ^3.9.0

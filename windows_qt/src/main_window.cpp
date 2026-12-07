@@ -8,6 +8,7 @@
 #include "proxy/proxy_settings_dialog.h"
 #include "proxy/xray_core.h"
 #include "settings_dialog.h"
+#include "startup_trace.h"
 #include "tools.h"
 #include "updater.h"
 #include "video_player.h"
@@ -76,7 +77,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.4";
+constexpr char kAppVersion[] = "1.6.5";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -679,6 +680,7 @@ void MainWindow::buildWebView()
     });
 
     connect(m_view, &JsspaceCefView::loadFinished, this, [this](bool ok) {
+        startupTrace(QStringLiteral("mw loadFinished ok=%1").arg(ok));
         if (m_progress) {
             m_progress->hide();
         }
@@ -687,11 +689,16 @@ void MainWindow::buildWebView()
             m_pageReady = true;
             m_view->runJavaScript(QString::fromUtf8(kHideChromeScript));
             injectNotificationBridge();
+            startupTrace(QStringLiteral("mw injected notify"));
             injectAppBridge(m_view);
+            startupTrace(QStringLiteral("mw injected app"));
             injectMusicBridge();
+            startupTrace(QStringLiteral("mw injected music"));
             // 默认视频在 CEF 网页内播放；设置切到 MDK 时改由原生播放器接管。
             injectVideoBridge();
+            startupTrace(QStringLiteral("mw injected video"));
             refreshShell();
+            startupTrace(QStringLiteral("mw refreshed shell"));
             // 记录页面快照，断网时可以还原出上次看到的界面。
             savePageSnapshot(m_view->url());
             // 携带了待导入的网页文件时，等「我的网页」加载完成后填入表单。

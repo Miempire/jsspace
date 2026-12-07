@@ -23,6 +23,7 @@
 #include "cef_app.h"
 #include "main_window.h"
 #include "shell_integration.h"
+#include "startup_trace.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -33,22 +34,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.4";
-
-/// 启动阶段诊断日志：CEF 初始化期间崩溃时，靠它定位停在哪一步。
-void startupTrace(const QString &message)
-{
-    const QString dir =
-        qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/JSSpace/JSSpace");
-    QDir().mkpath(dir);
-    QFile file(dir + QStringLiteral("/startup.log"));
-    if (file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
-        file.write(QDateTime::currentDateTime().toString(Qt::ISODateWithMs).toUtf8());
-        file.write(" ");
-        file.write(message.toUtf8());
-        file.write("\n");
-    }
-}
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.5";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -90,7 +76,11 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.4"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.5"));
+    // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
+    qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
+        startupTrace(QStringLiteral("qt: ") + message);
+    });
 
     QApplication app(argc, argv);
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。

@@ -42,6 +42,8 @@
 #include <windows.h>
 #endif
 
+#include "startup_trace.h"
+
 namespace {
 
 QString fromCef(const CefString &value)
@@ -287,6 +289,8 @@ public:
 
     void OnAfterCreated(CefRefPtr<CefBrowser> browser) override
     {
+        startupTrace(QStringLiteral("cef OnAfterCreated id=%1")
+                         .arg(browser ? browser->GetIdentifier() : -1));
         state_->browser = browser;
         state_->resizeBrowser();
         // 网页内容默认持有键盘焦点，F11/Esc 等按键才能直达浏览器。
@@ -308,6 +312,7 @@ public:
 
     void OnBeforeClose(CefRefPtr<CefBrowser> browser) override
     {
+        startupTrace(QStringLiteral("cef OnBeforeClose"));
         if (state_->router) {
             state_->router->OnBeforeClose(browser);
         }
@@ -323,6 +328,7 @@ public:
         Q_UNUSED(browser);
         Q_UNUSED(canGoBack);
         Q_UNUSED(canGoForward);
+        startupTrace(QStringLiteral("cef loading=%1").arg(isLoading ? 1 : 0));
         if (!state_->q) {
             return;
         }
@@ -347,6 +353,7 @@ public:
         }
         state_->loadFailed = false;
         const QString url = fromCef(frame->GetURL());
+        startupTrace(QStringLiteral("cef loadStart %1").arg(url));
         if (state_->synthetic && url == state_->pendingUrl) {
             // loadHtml 合成的页面自身加载，地址仍按原站点地址展示。
             return;
@@ -372,6 +379,7 @@ public:
         if (!frame || !frame->IsMain()) {
             return;
         }
+        startupTrace(QStringLiteral("cef loadError code=%1").arg(static_cast<int>(errorCode)));
         // 用户主动中止导航不算加载失败。
         if (errorCode == ERR_ABORTED) {
             return;
@@ -669,11 +677,13 @@ JsspaceCefView::JsspaceCefView(QWidget *parent)
 
 JsspaceCefView::~JsspaceCefView()
 {
+    startupTrace(QStringLiteral("cef view destructor"));
     closeBrowser();
 }
 
 void JsspaceCefView::ensureCreated()
 {
+    startupTrace(QStringLiteral("cef ensureCreated"));
     ViewState *state = m_impl->state.get();
     if (!state || state->created) {
         return;
@@ -698,6 +708,7 @@ void JsspaceCefView::ensureCreated()
     CefBrowserHost::CreateBrowser(windowInfo, new ViewClient(m_impl->state),
                                   CefString(initial.toStdString()), settings, extraInfo,
                                   nullptr);
+    startupTrace(QStringLiteral("cef CreateBrowser returned"));
 }
 
 void JsspaceCefView::load(const QUrl &url)
