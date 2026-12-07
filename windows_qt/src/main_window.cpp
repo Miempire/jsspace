@@ -78,7 +78,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.11";
+constexpr char kAppVersion[] = "1.6.12";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -3015,11 +3015,14 @@ bool MainWindow::handleWindowCommand(
     JsspaceCefView *source, const QString &method, const QJsonObject &params,
     const std::function<void(bool, const QJsonObject &)> &reply)
 {
-    const auto fail = [&reply](const QString &message) {
+    const auto fail = [&reply, &method](const QString &message) {
+        startupTrace(QStringLiteral("app fail %1: %2").arg(method, message));
         QJsonObject error;
         error.insert(QStringLiteral("error"), message);
         reply(false, error);
     };
+
+    startupTrace(QStringLiteral("app call %1").arg(method));
 
     if (method == QStringLiteral("window.create") || method == QStringLiteral("pet.create")) {
         if (source != m_view) {
