@@ -29,6 +29,8 @@ class QTimer;
 class QVBoxLayout;
 class JsspaceCefView;
 class CustomWindow;
+class PetWindow;
+class AssetService;
 class MediaSession;
 class Notifier;
 class ProxyService;
@@ -118,10 +120,26 @@ private:
     bool handleWindowCommand(JsspaceCefView *source, const QString &method,
                              const QJsonObject &params,
                              const std::function<void(bool, const QJsonObject &)> &reply);
+    /// 处理素材导入、下载、列表与删除。
+    bool handleAssetCommand(JsspaceCefView *source, const QString &method,
+                            const QJsonObject &params,
+                            const std::function<void(bool, const QJsonObject &)> &reply);
+    /// 处理精灵桌宠的播放、移动、特效、互动与声音。
+    bool handlePetCommand(JsspaceCefView *source, const QString &method,
+                          const QJsonObject &params,
+                          const std::function<void(bool, const QJsonObject &)> &reply);
+    /// 把桌宠事件转发给主页面（window.__jsspacePetEvent）。
+    void dispatchPetEvent(const QString &id, const QString &type, const QJsonObject &data);
     /// 当前页面是否属于站点自身（只有同源页面能调用开放接口）。
     bool isTrustedPage(const QUrl &url) const;
     /// 关闭并清理所有由网页创建的窗口。
     void closeCustomWindows();
+    /// 关闭并清理所有由网页创建的精灵桌宠。
+    void closePetWindows();
+    /// 按 id 找到桌宠；id 为空时仅在只有一个桌宠时返回它。
+    PetWindow *findPet(const QJsonObject &params) const;
+    /// 懒加载素材服务。
+    AssetService *assetService();
 
     JsspaceCefView *m_view = nullptr;
     QProgressBar *m_progress = nullptr;
@@ -198,4 +216,8 @@ private:
     QHash<QString, CustomWindow *> m_customWindows;
     QSet<JsspaceCefView *> m_customViews;
     int m_customWindowSeq = 0;
+
+    // 精灵桌宠（sprite 模式）与素材服务。
+    QHash<QString, PetWindow *> m_petWindows;
+    AssetService *m_assets = nullptr;
 };

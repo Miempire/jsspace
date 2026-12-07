@@ -1,7 +1,9 @@
 #include "main_window.h"
 
+#include "asset_service.h"
 #include "cef_view.h"
 #include "custom_window.h"
+#include "pet_window.h"
 #include "media_session.h"
 #include "notifier.h"
 #include "proxy/proxy_service.h"
@@ -38,6 +40,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
@@ -78,7 +81,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.14";
+constexpr char kAppVersion[] = "1.6.15";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -631,8 +634,9 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
-    // 网页创建的桌面窗口没有父窗口，需要主动关闭。
+    // 网页创建的桌面窗口/桌宠没有父窗口，需要主动关闭。
     closeCustomWindows();
+    closePetWindows();
 }
 
 void MainWindow::buildWebView()
@@ -2739,9 +2743,26 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
       }
     });
   }
+  // 桌宠事件订阅：原生窗口通过 window.__jsspacePetEvent 把互动事件回调到这里。
+  var petListeners = [];
+  window.__jsspacePetEvent = function (id, type, data) {
+    data = data || {};
+    for (var i = 0; i < petListeners.length; i++) {
+      var item = petListeners[i];
+      if (item.type && item.type !== type) continue;
+      try { item.fn(data, id, type); } catch (e) {}
+    }
+    try {
+      document.dispatchEvent(new CustomEvent('jsspace-pet-event',
+        { detail: { id: id, type: type, data: data } }));
+    } catch (e) {}
+  };
+
   window.jsSpace = {
     call: call,
     systemInfo: function () { return call('system.info'); },
+    // 兼容两种写法：jsSpace.assets 与 jsSpace.asset。
+    asset: null,
     openUrl: function (url) { return call('system.openUrl', { url: url }); },
     openPath: function (path) { return call('system.openPath', { path: path }); },
     notify: function (options) { return call('app.notify', options || {}); },
@@ -2753,12 +2774,67 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
       list: function () { return call('window.list'); },
       moveBy: function (id, dx, dy) {
         return call('window.moveBy', { id: id, dx: dx, dy: dy });
+      },
+      setClickThrough: function (id, on) {
+        return call('window.update', { id: id, clickThrough: !!on });
       }
     },
+    assets: {
+      pickImages: function (options) {
+        var opts = options || {};
+        return call('asset.pickImages',
+          { multiple: opts.multiple === undefined ? true : !!opts.multiple });
+      },
+      pickAudio: function () { return call('asset.pickAudio'); },
+      download: function (options) { return call('asset.download', options || {}); },
+      list: function (type) { return call('asset.list', { type: type || '' }); },
+      remove: function (name) { return call('asset.remove', { name: name }); },
+      dir: function () { return call('asset.dir'); }
+    },
     pet: {
-      create: function (options) { return call('pet.create', options || {}); }
+      create: function (options) { return call('pet.create', options || {}); },
+      play: function (options) { return call('pet.play', options || {}); },
+      defineAnimation: function (options) { return call('pet.defineAnimation', options || {}); },
+      animate: function (options) { return call('pet.animate', options || {}); },
+      moveTo: function (options) { return call('pet.moveTo', options || {}); },
+      moveBy: function (options) { return call('pet.moveBy', options || {}); },
+      jump: function (options) { return call('pet.jump', options || {}); },
+      shake: function (options) { return call('pet.shake', options || {}); },
+      scale: function (options) { return call('pet.scale', options || {}); },
+      opacity: function (options) { return call('pet.opacity', options || {}); },
+      bubble: function (options) { return call('pet.bubble', options || {}); },
+      say: function (options) {
+        if (typeof options === 'string') { options = { text: options }; }
+        return call('pet.bubble', options || {});
+      },
+      sound: function (options) { return call('pet.sound', options || {}); },
+      stopSound: function (id) { return call('pet.stopSound', { id: id }); },
+      followCursor: function (options) { return call('pet.followCursor', options || {}); },
+      patrol: function (options) { return call('pet.patrol', options || {}); },
+      stop: function (id) { return call('pet.stop', { id: id }); },
+      hitbox: function (options) { return call('pet.hitbox', options || {}); },
+      setClickThrough: function (options) { return call('pet.setClickThrough', options || {}); },
+      state: function (id) { return call('pet.state', { id: id }); },
+      on: function (type, fn) {
+        if (typeof type === 'function') { fn = type; type = ''; }
+        var item = { type: type || '', fn: fn };
+        petListeners.push(item);
+        return function () {
+          var index = petListeners.indexOf(item);
+          if (index >= 0) { petListeners.splice(index, 1); }
+        };
+      },
+      off: function (type, fn) {
+        for (var i = petListeners.length - 1; i >= 0; i--) {
+          if ((!type || petListeners[i].type === type)
+              && (!fn || petListeners[i].fn === fn)) {
+            petListeners.splice(i, 1);
+          }
+        }
+      }
     }
   };
+  window.jsSpace.asset = window.jsSpace.assets;
   // 页面侧可监听 document 的 'jsspace-ready' 事件确认桥接已注入。
   try {
     document.dispatchEvent(new Event('jsspace-ready'));
@@ -3002,6 +3078,14 @@ void MainWindow::handleAppRequest(JsspaceCefView *source, const QJsonObject &dat
         return;
     }
 
+    if (handleAssetCommand(source, method, params, reply)) {
+        return;
+    }
+
+    if (handlePetCommand(source, method, params, reply)) {
+        return;
+    }
+
     if (handleWindowCommand(source, method, params, reply)) {
         return;
     }
@@ -3027,7 +3111,7 @@ bool MainWindow::handleWindowCommand(
             fail(QStringLiteral("当前窗口无权创建新窗口"));
             return true;
         }
-        if (m_customWindows.size() >= 8) {
+        if (m_customWindows.size() + m_petWindows.size() >= 8) {
             fail(QStringLiteral("最多同时创建 8 个窗口"));
             return true;
         }
@@ -3039,8 +3123,74 @@ bool MainWindow::handleWindowCommand(
         if (id.isEmpty()) {
             id = QStringLiteral("w%1").arg(++m_customWindowSeq);
         }
-        if (m_customWindows.contains(id)) {
+        if (m_customWindows.contains(id) || m_petWindows.contains(id)) {
             fail(QStringLiteral("窗口 id 已存在: ") + id);
+            return true;
+        }
+
+        // sprite 模式：不嵌入 CEF，用 Qt 直接绘制图片/序列帧，支持真透明与特效。
+        if (pet && params.value(QStringLiteral("mode")).toString().toLower()
+                       == QStringLiteral("sprite")) {
+            PetWindow::Options petOptions;
+            petOptions.size =
+                QSize(qBound(16, params.value(QStringLiteral("width")).toInt(200), 2000),
+                      qBound(16, params.value(QStringLiteral("height")).toInt(200), 2000));
+            petOptions.position =
+                QPoint(params.value(QStringLiteral("x")).toInt(-1),
+                       params.value(QStringLiteral("y")).toInt(-1));
+            petOptions.frameless = params.value(QStringLiteral("frameless")).toBool(true);
+            petOptions.alwaysOnTop =
+                params.value(QStringLiteral("alwaysOnTop")).toBool(true);
+            petOptions.skipTaskbar =
+                params.value(QStringLiteral("skipTaskbar")).toBool(true);
+            petOptions.clickThrough =
+                params.value(QStringLiteral("clickThrough")).toBool(false);
+            petOptions.draggable = params.value(QStringLiteral("draggable")).toBool(true);
+            petOptions.fps = params.value(QStringLiteral("fps")).toInt(8);
+            petOptions.loop = params.value(QStringLiteral("loop")).toBool(true);
+
+            const QJsonArray frames = params.value(QStringLiteral("frames")).toArray();
+            if (!frames.isEmpty()) {
+                for (const QJsonValue value : frames) {
+                    QString local;
+                    if (!assetService()->resolveLocal(value.toString(), &local)) {
+                        fail(QStringLiteral("frames 必须是素材库里的本地文件：")
+                             + value.toString());
+                        return true;
+                    }
+                    petOptions.frames.append(local);
+                }
+            } else {
+                QString local;
+                if (!assetService()->resolveLocal(
+                        params.value(QStringLiteral("image")).toString(), &local)) {
+                    fail(QStringLiteral(
+                        "image 必须是素材库里的本地文件，请先用 assets.download / "
+                        "assets.pickImages 导入"));
+                    return true;
+                }
+                petOptions.image = local;
+            }
+
+            const QJsonObject hitbox = params.value(QStringLiteral("hitbox")).toObject();
+            if (!hitbox.isEmpty()) {
+                const int hx = hitbox.value(QStringLiteral("x")).toInt();
+                const int hy = hitbox.value(QStringLiteral("y")).toInt();
+                const int hw = hitbox.value(QStringLiteral("w"))
+                                   .toInt(hitbox.value(QStringLiteral("width")).toInt());
+                const int hh = hitbox.value(QStringLiteral("h"))
+                                   .toInt(hitbox.value(QStringLiteral("height")).toInt());
+                if (hw > 0 && hh > 0) {
+                    petOptions.hitbox = QRect(hx, hy, hw, hh);
+                }
+            }
+
+            auto *window = new PetWindow(id, petOptions);
+            m_petWindows.insert(id, window);
+            connect(window, &PetWindow::closed, this,
+                    [this](const QString &windowId) { m_petWindows.remove(windowId); });
+            connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
+            reply(true, window->state());
             return true;
         }
 
@@ -3110,45 +3260,62 @@ bool MainWindow::handleWindowCommand(
 
     if (method == QStringLiteral("window.update")) {
         const QString id = params.value(QStringLiteral("id")).toString();
-        CustomWindow *window = m_customWindows.value(id, nullptr);
-        if (!window) {
-            fail(QStringLiteral("窗口不存在: ") + id);
+        if (CustomWindow *window = m_customWindows.value(id, nullptr)) {
+            window->applyUpdate(params);
+            reply(true, window->state());
             return true;
         }
-        window->applyUpdate(params);
-        reply(true, window->state());
+        if (PetWindow *window = m_petWindows.value(id, nullptr)) {
+            window->applyUpdate(params);
+            reply(true, window->state());
+            return true;
+        }
+        fail(QStringLiteral("窗口不存在: ") + id);
         return true;
     }
 
     if (method == QStringLiteral("window.moveBy")) {
         const QString id = params.value(QStringLiteral("id")).toString();
-        CustomWindow *window = m_customWindows.value(id, nullptr);
-        if (!window) {
-            fail(QStringLiteral("窗口不存在: ") + id);
-            return true;
-        }
         const int dx = params.value(QStringLiteral("dx")).toInt();
         const int dy = params.value(QStringLiteral("dy")).toInt();
-        window->move(window->x() + dx, window->y() + dy);
-        reply(true, window->state());
+        if (CustomWindow *window = m_customWindows.value(id, nullptr)) {
+            window->move(window->x() + dx, window->y() + dy);
+            reply(true, window->state());
+            return true;
+        }
+        if (PetWindow *window = m_petWindows.value(id, nullptr)) {
+            window->move(window->x() + dx, window->y() + dy);
+            reply(true, window->state());
+            return true;
+        }
+        fail(QStringLiteral("窗口不存在: ") + id);
         return true;
     }
 
     if (method == QStringLiteral("window.close")) {
         const QString id = params.value(QStringLiteral("id")).toString();
-        CustomWindow *window = m_customWindows.value(id, nullptr);
-        if (!window) {
-            fail(QStringLiteral("窗口不存在: ") + id);
+        if (CustomWindow *window = m_customWindows.value(id, nullptr)) {
+            window->close();
+            reply(true, QJsonObject());
             return true;
         }
-        window->close();
-        reply(true, QJsonObject());
+        if (PetWindow *window = m_petWindows.value(id, nullptr)) {
+            window->close();
+            reply(true, QJsonObject());
+            return true;
+        }
+        fail(QStringLiteral("窗口不存在: ") + id);
         return true;
     }
 
     if (method == QStringLiteral("window.list")) {
         QJsonArray list;
         for (CustomWindow *window : m_customWindows) {
+            if (window) {
+                list.append(window->state());
+            }
+        }
+        for (PetWindow *window : m_petWindows) {
             if (window) {
                 list.append(window->state());
             }
@@ -3160,6 +3327,397 @@ bool MainWindow::handleWindowCommand(
     }
 
     return false;
+}
+
+AssetService *MainWindow::assetService()
+{
+    if (!m_assets) {
+        m_assets = new AssetService(this);
+    }
+    return m_assets;
+}
+
+void MainWindow::closePetWindows()
+{
+    const QList<PetWindow *> windows = m_petWindows.values();
+    m_petWindows.clear();
+    for (PetWindow *window : windows) {
+        if (window) {
+            window->close();
+        }
+    }
+}
+
+PetWindow *MainWindow::findPet(const QJsonObject &params) const
+{
+    const QString id = params.value(QStringLiteral("id")).toString();
+    if (!id.isEmpty()) {
+        return m_petWindows.value(id, nullptr);
+    }
+    // 只有一个桌宠时允许省略 id，方便页面写更短的调用。
+    if (m_petWindows.size() == 1) {
+        return m_petWindows.constBegin().value();
+    }
+    return nullptr;
+}
+
+bool MainWindow::handleAssetCommand(
+    JsspaceCefView *source, const QString &method, const QJsonObject &params,
+    const std::function<void(bool, const QJsonObject &)> &reply)
+{
+    if (!method.startsWith(QStringLiteral("asset."))) {
+        return false;
+    }
+    if (source != m_view) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), QStringLiteral("只有主页面可以管理素材"));
+        reply(false, error);
+        return true;
+    }
+
+    // 选择文件与外部下载都是异步的，页面可能已经跳走，这里用 QPointer 兜底。
+    const QPointer<JsspaceCefView> guard(source);
+    const auto safeReply = [guard, reply](bool ok, const QJsonObject &payload) {
+        if (guard) {
+            reply(ok, payload);
+        }
+    };
+    const auto fail = [&safeReply](const QString &message) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), message);
+        safeReply(false, error);
+    };
+
+    AssetService *assets = assetService();
+
+    if (method == QStringLiteral("asset.dir")) {
+        QJsonObject result;
+        result.insert(QStringLiteral("dir"), assets->rootDir());
+        safeReply(true, result);
+        return true;
+    }
+
+    if (method == QStringLiteral("asset.list")) {
+        safeReply(true, assets->list(params.value(QStringLiteral("type")).toString()));
+        return true;
+    }
+
+    if (method == QStringLiteral("asset.remove")) {
+        QString error;
+        if (!assets->removeAsset(params.value(QStringLiteral("name")).toString(), &error)) {
+            fail(error);
+            return true;
+        }
+        safeReply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("asset.pickImages")
+        || method == QStringLiteral("asset.pickAudio")) {
+        const bool audio = method == QStringLiteral("asset.pickAudio");
+        const bool multiple =
+            params.contains(QStringLiteral("multiple"))
+                ? params.value(QStringLiteral("multiple")).toBool()
+                : !audio;
+        QString error;
+        const QStringList files =
+            assets->pick(this, audio ? QStringLiteral("audio") : QStringLiteral("image"),
+                         multiple, &error);
+        if (files.isEmpty() && !error.isEmpty()) {
+            fail(error);
+            return true;
+        }
+
+        QJsonArray list;
+        for (const QString &path : files) {
+            const QFileInfo info(path);
+            QJsonObject item;
+            item.insert(QStringLiteral("name"), info.fileName());
+            item.insert(QStringLiteral("path"), info.absoluteFilePath());
+            item.insert(QStringLiteral("type"),
+                        audio ? QStringLiteral("audio") : QStringLiteral("image"));
+            item.insert(QStringLiteral("size"), static_cast<double>(info.size()));
+            list.append(item);
+        }
+        QJsonObject result;
+        result.insert(QStringLiteral("files"), list);
+        result.insert(QStringLiteral("path"), files.value(0));
+        result.insert(QStringLiteral("dir"), assets->rootDir());
+        safeReply(true, result);
+        return true;
+    }
+
+    if (method == QStringLiteral("asset.download")) {
+        const QString url = params.value(QStringLiteral("url")).toString();
+        if (url.isEmpty()) {
+            fail(QStringLiteral("缺少 url"));
+            return true;
+        }
+        assets->download(
+            url, params.value(QStringLiteral("name")).toString(),
+            params.value(QStringLiteral("type")).toString(), this,
+            [safeReply](bool ok, const QJsonObject &result, const QString &error) {
+                if (ok) {
+                    safeReply(true, result);
+                } else {
+                    QJsonObject payload;
+                    payload.insert(QStringLiteral("error"), error);
+                    safeReply(false, payload);
+                }
+            });
+        return true;
+    }
+
+    fail(QStringLiteral("未知接口: ") + method);
+    return true;
+}
+
+bool MainWindow::handlePetCommand(
+    JsspaceCefView *source, const QString &method, const QJsonObject &params,
+    const std::function<void(bool, const QJsonObject &)> &reply)
+{
+    if (!method.startsWith(QStringLiteral("pet."))) {
+        return false;
+    }
+    // pet.create 走窗口创建流程（见 handleWindowCommand）。
+    if (method == QStringLiteral("pet.create")) {
+        return false;
+    }
+    if (source != m_view) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), QStringLiteral("只有主页面可以控制桌宠"));
+        reply(false, error);
+        return true;
+    }
+
+    const auto fail = [&reply, &method](const QString &message) {
+        startupTrace(QStringLiteral("pet fail %1: %2").arg(method, message));
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), message);
+        reply(false, error);
+    };
+    const auto ok = [&reply]() { reply(true, QJsonObject()); };
+
+    PetWindow *pet = findPet(params);
+    if (!pet) {
+        fail(QStringLiteral("桌宠不存在：请提供 id，或先创建桌宠"));
+        return true;
+    }
+
+    const auto resolveFrames = [this](const QJsonArray &frames, QStringList *out,
+                                      QString *error) -> bool {
+        for (const QJsonValue value : frames) {
+            QString local;
+            if (!assetService()->resolveLocal(value.toString(), &local)) {
+                *error = QStringLiteral("素材必须是素材库里的本地文件：") + value.toString();
+                return false;
+            }
+            out->append(local);
+        }
+        return true;
+    };
+
+    if (method == QStringLiteral("pet.play")) {
+        const QJsonArray frames = params.value(QStringLiteral("frames")).toArray();
+        if (frames.isEmpty()) {
+            fail(QStringLiteral("缺少 frames"));
+            return true;
+        }
+        QStringList local;
+        QString error;
+        if (!resolveFrames(frames, &local, &error)) {
+            fail(error);
+            return true;
+        }
+        pet->setFrames(local, params.value(QStringLiteral("fps")).toInt(8),
+                       params.value(QStringLiteral("loop")).toBool(true));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.defineAnimation")) {
+        const QString name = params.value(QStringLiteral("name")).toString().trimmed();
+        const QJsonArray frames = params.value(QStringLiteral("frames")).toArray();
+        if (name.isEmpty() || frames.isEmpty()) {
+            fail(QStringLiteral("需要 name 和 frames"));
+            return true;
+        }
+        QStringList local;
+        QString error;
+        if (!resolveFrames(frames, &local, &error)) {
+            fail(error);
+            return true;
+        }
+        pet->defineAnimation(name, local, params.value(QStringLiteral("fps")).toInt(8),
+                             params.value(QStringLiteral("loop")).toBool(true));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.animate")) {
+        const QString name = params.value(QStringLiteral("name")).toString();
+        if (!pet->playAnimation(name)) {
+            fail(QStringLiteral("动画不存在：") + name);
+            return true;
+        }
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.moveTo")) {
+        pet->moveToPoint(
+            QPoint(params.value(QStringLiteral("x")).toInt(pet->x()),
+                   params.value(QStringLiteral("y")).toInt(pet->y())),
+            params.value(QStringLiteral("duration")).toInt(400),
+            params.value(QStringLiteral("easing")).toString());
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.moveBy")) {
+        pet->moveByDelta(params.value(QStringLiteral("dx")).toInt(),
+                         params.value(QStringLiteral("dy")).toInt(),
+                         params.value(QStringLiteral("duration")).toInt(400),
+                         params.value(QStringLiteral("easing")).toString());
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.jump")) {
+        pet->jump(params.value(QStringLiteral("height")).toInt(60),
+                  params.value(QStringLiteral("duration")).toInt(600));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.shake")) {
+        pet->shake(params.value(QStringLiteral("intensity")).toInt(8),
+                   params.value(QStringLiteral("duration")).toInt(400));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.scale")) {
+        pet->scaleTo(params.value(QStringLiteral("factor")).toDouble(1.0),
+                     params.value(QStringLiteral("duration")).toInt(300));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.opacity")) {
+        pet->fadeTo(params.value(QStringLiteral("value")).toDouble(1.0),
+                    params.value(QStringLiteral("duration")).toInt(300));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.bubble")) {
+        pet->showBubble(params.value(QStringLiteral("text")).toString(),
+                        params.value(QStringLiteral("duration")).toInt(3000),
+                        params.value(QStringLiteral("style")).toObject());
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.sound")) {
+        QString local;
+        const QString name = params.value(QStringLiteral("name")).toString();
+        const QString url = params.value(QStringLiteral("url")).toString();
+        if (!assetService()->resolveLocal(name.isEmpty() ? url : name, &local)) {
+            fail(QStringLiteral("声音素材不存在，请先用 assets.download / assets.pickAudio 导入"));
+            return true;
+        }
+        qreal volume = params.value(QStringLiteral("volume")).toDouble(0.8);
+        if (volume > 1.0) {
+            volume /= 100.0; // 同时兼容 0-1 与 0-100 两种写法
+        }
+        pet->playSound(local, volume, params.value(QStringLiteral("loop")).toBool(false));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.stopSound")) {
+        pet->stopSound();
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.followCursor")) {
+        pet->setFollowCursor(params.value(QStringLiteral("enabled")).toBool(true),
+                             params.value(QStringLiteral("offsetX")).toInt(0),
+                             params.value(QStringLiteral("offsetY")).toInt(0));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.patrol")) {
+        QRect area;
+        if (QScreen *screen = QGuiApplication::screenAt(pet->geometry().center())) {
+            area = screen->availableGeometry();
+        } else if (QScreen *primary = QGuiApplication::primaryScreen()) {
+            area = primary->availableGeometry();
+        }
+        const int left = params.value(QStringLiteral("left")).toInt(area.left());
+        const int right =
+            params.value(QStringLiteral("right")).toInt(area.right() - pet->width());
+        pet->patrol(left, right, params.value(QStringLiteral("speed")).toInt(60));
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.stop")) {
+        pet->stopMotion();
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.hitbox")) {
+        const int x = params.value(QStringLiteral("x")).toInt();
+        const int y = params.value(QStringLiteral("y")).toInt();
+        const int w = params.value(QStringLiteral("w"))
+                          .toInt(params.value(QStringLiteral("width")).toInt());
+        const int h = params.value(QStringLiteral("h"))
+                          .toInt(params.value(QStringLiteral("height")).toInt());
+        pet->setHitbox(w > 0 && h > 0 ? QRect(x, y, w, h) : QRect());
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.setClickThrough")) {
+        pet->setClickThrough(params.value(QStringLiteral("enabled")).toBool());
+        ok();
+        return true;
+    }
+
+    if (method == QStringLiteral("pet.state")) {
+        reply(true, pet->state());
+        return true;
+    }
+
+    fail(QStringLiteral("未知接口: ") + method);
+    return true;
+}
+
+void MainWindow::dispatchPetEvent(const QString &id, const QString &type,
+                                  const QJsonObject &data)
+{
+    if (!m_view || id.isEmpty() || type.isEmpty()) {
+        return;
+    }
+    // 把字符串安全转成 JS 字面量：借 QJsonArray 转义后再去掉方括号。
+    const auto quote = [](const QString &text) {
+        QJsonArray array;
+        array.append(text);
+        const QString json =
+            QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
+        return json.mid(1, json.size() - 2);
+    };
+    const QString payload =
+        QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact));
+    m_view->runJavaScript(
+        QStringLiteral("(function(){if(window.__jsspacePetEvent){"
+                       "window.__jsspacePetEvent(%1,%2,%3);}})();")
+            .arg(quote(id), quote(type), payload));
 }
 
 void MainWindow::showFromTray()
