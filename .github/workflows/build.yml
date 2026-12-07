@@ -291,11 +291,31 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
           $log = "$env:GITHUB_WORKSPACE\logs\cef.log"
-          $url = "https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_windows64.tar.bz2"
+          # 优先使用带 H.264/AAC 的第三方 CEF 构建：官方公开构建不带专利编解码，
+          # 会导致 hls.js 的 isSupported() 恒为 false、HLS 视频无法播放。
+          # 可用 JSSPACE_CEF_URL 覆盖为自建包的地址。
+          $candidates = @(
+            $env:JSSPACE_CEF_URL,
+            "https://github.com/ashwardy/loopy-cef-builds/releases/download/cef-154.0.34-chromium-154.0.8037.98-c1/loopy-windows-x86_64.tar.bz2",
+            "https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_windows64.tar.bz2"
+          ) | Where-Object { $_ }
           New-Item -ItemType Directory -Force "windows_qt/cef-sdk" | Out-Null
           $file = "cef.tar.bz2"
-          Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
-          Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+          $downloaded = $false
+          foreach ($url in $candidates) {
+            try {
+              Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+              Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -ErrorAction Stop
+              if ((Get-Item $file).Length -lt 100MB) { throw "文件过小，可能不是有效 CEF 包" }
+              $downloaded = $true
+              break
+            }
+            catch {
+              Write-Output "下载失败：$($_.Exception.Message)" | Tee-Object -FilePath $log -Append
+              if (Test-Path $file) { Remove-Item $file -Force }
+            }
+          }
+          if (-not $downloaded) { throw "所有 CEF 下载地址均失败" }
           tar -xjf $file -C "windows_qt/cef-sdk" --strip-components=1
           if ($LASTEXITCODE -ne 0) { throw "CEF 解压失败" }
           Remove-Item $file -Force
@@ -405,7 +425,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.6.10"
+          $shellVer = "1.6.11"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -459,7 +479,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.6.10"
+          $ver = "1.6.11"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

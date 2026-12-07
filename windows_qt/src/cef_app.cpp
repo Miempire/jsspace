@@ -32,6 +32,10 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // 非沙箱运行，GPU 进程同样关闭沙箱，避免部分显卡驱动初始化失败。
     commandLine->AppendSwitch("disable-gpu-sandbox");
     commandLine->AppendSwitch("disable-gpu-watchdog");
+    // Chromium 138+ 移除了 WebGL 的 SwiftShader 自动回退：没有可用 GPU 时
+    // WebGL 上下文创建会直接失败。站内 3D/游戏页面需要 WebGL，显式允许
+    // 软件渲染作为兜底（仅在硬件加速不可用时才生效）。
+    commandLine->AppendSwitch("enable-unsafe-swiftshader");
 
     // 站内页面会调用第三方与局域网接口，放宽同源/跨域与混合内容限制。
     // 注意：新版 Chromium 要求启用 --disable-web-security 时必须同时指定
