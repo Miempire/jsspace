@@ -39,8 +39,8 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // 部分机器（虚拟机、远程桌面、旧驱动）硬件 GPU 完全不可用，
     // 仅允许回退仍不足以创建 WebGL 上下文，这里直接把 GL 后端固定到
     // ANGLE + SwiftShader，保证 3D 页面可用。
-    commandLine->AppendSwitchASCII("use-gl", "angle");
-    commandLine->AppendSwitchASCII("use-angle", "swiftshader");
+    commandLine->AppendSwitchWithValue("use-gl", "angle");
+    commandLine->AppendSwitchWithValue("use-angle", "swiftshader");
 
     // 站内页面会调用第三方与局域网接口，放宽同源/跨域与混合内容限制。
     // 注意：新版 Chromium 要求启用 --disable-web-security 时必须同时指定
