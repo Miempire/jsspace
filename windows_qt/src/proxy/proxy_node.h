@@ -125,6 +125,7 @@ struct ProxySettings
     // 分流
     QString routingMode = QStringLiteral("bypass-lan"); ///< global / bypass-lan / bypass-cn / custom
     QString customDirect;                               ///< 自定义直连规则，一行一条
+    bool bypassClientSite = true;                       ///< jsspace.xyz 始终直连，避免站点被代理影响
 
     // 系统代理
     bool enableSystemProxy = true;   ///< 内核启动时同时设置 Windows 系统代理

@@ -300,6 +300,7 @@ QJsonObject ProxySettings::toJson() const
     object.insert(QStringLiteral("dnsViaProxy"), dnsViaProxy);
     object.insert(QStringLiteral("routingMode"), routingMode);
     putString(object, "customDirect", customDirect);
+    object.insert(QStringLiteral("bypassClientSite"), bypassClientSite);
     object.insert(QStringLiteral("enableSystemProxy"), enableSystemProxy);
     putString(object, "bypassList", bypassList);
     object.insert(QStringLiteral("restoreOnExit"), restoreOnExit);
@@ -341,6 +342,7 @@ ProxySettings ProxySettings::fromJson(const QJsonObject &object)
         settings.routingMode = QStringLiteral("bypass-lan");
     }
     settings.customDirect = readString(object, "customDirect");
+    settings.bypassClientSite = object.value(QStringLiteral("bypassClientSite")).toBool(true);
     settings.enableSystemProxy = object.value(QStringLiteral("enableSystemProxy")).toBool(true);
     settings.bypassList = readString(object, "bypassList");
     settings.restoreOnExit = object.value(QStringLiteral("restoreOnExit")).toBool(true);

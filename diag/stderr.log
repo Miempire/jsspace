@@ -1,0 +1,5 @@
+[540:26840:1207/110427.211:ERROR:chrome\installer\util\google_update_settings_win.cc:272] Failed opening key Software\Chromium to set usagestats; result: 5
+[540:10696:1207/110427.225:WARNING:chrome\browser\signin\account_consistency_mode_manager.cc:75] Desktop Identity Consistency cannot be enabled as no OAuth client ID and client secret have been configured.
+[540:26840:1207/110427.236:ERROR:chrome\browser\extensions\external_registry_loader_win.cc:147] Missing value path for key Software\Google\Chrome\Extensions\dngcpimnedloihjnnfngkgjoidhnaolf.
+[540:26840:1207/110427.236:ERROR:chrome\browser\extensions\external_registry_loader_win.cc:147] Missing value path for key Software\Google\Chrome\Extensions\fcoeoabgfenejglbffodgkkbkcdhcgfn.
+[540:26840:1207/110427.237:ERROR:chrome\browser\extensions\external_registry_loader_win.cc:161] File C:\Users\ADMIN\AppData\Local\ChromeExtensionCache\xl_ext_chrome.crx for key Software\Google\Chrome\Extensions\ncennffkjdiamlpmcbajkmaiiiddgioo does not exist or is not readable.

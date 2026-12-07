@@ -10,9 +10,11 @@
 #include "proxy_store.h"
 #include "subscription_fetcher.h"
 #include "xray_core.h"
+#include "xray_log.h"
 
 class QTcpSocket;
 class QTimer;
+class XrayUpdater;
 
 /// 代理功能的总入口。
 ///
@@ -35,7 +37,14 @@ public:
     bool systemProxyActive() const { return m_systemProxyActive; }
     QString lastError() const { return m_lastError; }
     QStringList logHistory() const { return m_log; }
+    /// 最近的访问记录（「连接」页用，像 v2rayN 那样逐条展示）。
+    QList<XrayAccessEvent> accessHistory() const { return m_accessHistory; }
     QString coreVersion();
+
+    // ---- 内核更新 ----
+    void checkCoreUpdate();
+    void installCoreUpdate();
+    bool coreUpdateBusy() const;
 
     /// 启动内核；成功后按设置同步系统代理与客户端自身代理。
     bool start(QString *error = nullptr);
@@ -78,6 +87,15 @@ signals:
     void latencyMeasured(const QString &nodeId, qint64 milliseconds);
     /// 一批测速全部结束（用于恢复按钮状态）。
     void latencyBatchFinished();
+    /// 内核 access 日志解析出来的一条访问记录。
+    void accessEvent(const XrayAccessEvent &event);
+
+    // ---- 内核更新 ----
+    void coreUpdateChecked(bool hasUpdate, const QString &current, const QString &latest,
+                           const QString &assetName);
+    void coreUpdateProgress(qint64 received, qint64 total);
+    void coreUpdateInstalled(const QString &version);
+    void coreUpdateFailed(const QString &message);
 
 private:
     void applyApplicationProxy(bool on);
@@ -98,8 +116,13 @@ private:
     ProxyStore m_store;
     XrayCore m_core;
     SubscriptionFetcher m_fetcher;
+    XrayUpdater *m_updater = nullptr;
     QTimer *m_updateTimer = nullptr;
     QStringList m_log;
+    QList<XrayAccessEvent> m_accessHistory;
+    QString m_pendingUpdateUrl;
+    QString m_pendingUpdateTag;
+    bool m_restartAfterUpdate = false;
     QSet<QString> m_inFlight;
     QSet<QString> m_directRetry;
     QQueue<QString> m_latencyQueue;

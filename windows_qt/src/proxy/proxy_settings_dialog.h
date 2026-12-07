@@ -1,15 +1,18 @@
 #pragma once
 
 #include <QDialog>
+#include <QPoint>
 #include <QString>
 
 #include "proxy_node.h"
+#include "xray_log.h"
 
 class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QProgressBar;
 class QPushButton;
 class QSpinBox;
 class QTableWidget;
@@ -37,6 +40,7 @@ private:
     QWidget *buildServerTab();
     QWidget *buildSubscriptionTab();
     QWidget *buildProxyTab();
+    QWidget *buildConnectionTab();
     QWidget *buildLogTab();
     QWidget *buildBottomBar();
 
@@ -45,6 +49,23 @@ private:
     /// 只刷新某一行的延迟单元格，测速时不再整表重建。
     void updateLatencyCell(const QString &nodeId, qint64 milliseconds);
     void updateLatencyButtons();
+    /// 服务器列表的搜索过滤与按钮可用状态。
+    bool serverRowMatches(const ProxyNode &node) const;
+    void refreshServerButtons();
+    void showServerContextMenu(const QPoint &pos);
+
+    // ---- 连接页 ----
+    void appendAccessEvent(const XrayAccessEvent &event);
+    void applyConnectionFilter();
+    void clearConnectionTable();
+    bool connectionRowVisible(int row) const;
+    void updateConnectionSummary();
+
+    // ---- 内核更新 ----
+    void checkCoreUpdate();
+    void installCoreUpdate();
+    void onCoreUpdateChecked(bool hasUpdate, const QString &current, const QString &latest,
+                             const QString &assetName);
     void loadSettingsToUi();
     void saveUiToSettings(bool apply);
     void updatePortHint();
@@ -86,11 +107,21 @@ private:
     // 服务器页
     QTableWidget *m_serverTable = nullptr;
     QLabel *m_serverSummary = nullptr;
+    QLineEdit *m_serverFilter = nullptr;
     QPushButton *m_testButton = nullptr;
     QPushButton *m_testAllButton = nullptr;
+    QPushButton *m_editButton = nullptr;
+    QPushButton *m_removeButton = nullptr;
+    QPushButton *m_currentButton = nullptr;
     /// 本轮测速的进度，用于在汇总行显示「测速中 3/20」。
     int m_latencyTotal = 0;
     int m_latencyDone = 0;
+
+    // 连接页
+    QTableWidget *m_connTable = nullptr;
+    QComboBox *m_connFilter = nullptr;
+    QLineEdit *m_connSearch = nullptr;
+    QLabel *m_connSummary = nullptr;
 
     // 订阅页
     QTableWidget *m_subscriptionTable = nullptr;
@@ -109,6 +140,7 @@ private:
     QCheckBox *m_restoreOnExit = nullptr;
     QComboBox *m_routingMode = nullptr;
     QPlainTextEdit *m_customDirect = nullptr;
+    QCheckBox *m_bypassSite = nullptr;
     QCheckBox *m_dnsEnabled = nullptr;
     QLineEdit *m_dnsDomestic = nullptr;
     QLineEdit *m_dnsForeign = nullptr;
@@ -124,7 +156,14 @@ private:
     QPlainTextEdit *m_logView = nullptr;
     QLabel *m_coreInfo = nullptr;
     QLabel *m_logStatus = nullptr;
+    QLabel *m_coreVersion = nullptr;
+    QLabel *m_updateStatus = nullptr;
+    QPushButton *m_checkUpdateButton = nullptr;
+    QPushButton *m_installUpdateButton = nullptr;
+    QProgressBar *m_updateProgress = nullptr;
+    bool m_updateAvailable = false;
 
     // 底部状态
     QLabel *m_stateLabel = nullptr;
+    QLabel *m_saveHint = nullptr;
 };

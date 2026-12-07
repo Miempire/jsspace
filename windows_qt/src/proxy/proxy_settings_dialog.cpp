@@ -13,6 +13,7 @@
 #include <QFileDialog>
 #include <QFont>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGroupBox>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -20,11 +21,14 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTabWidget>
@@ -238,8 +242,8 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
 {
     setWindowTitle(QStringLiteral("代理设置"));
     applyProxyTheme(this);
-    resize(920, 680);
-    setMinimumSize(760, 560);
+    resize(980, 720);
+    setMinimumSize(860, 600);
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(16, 16, 16, 16);
@@ -249,6 +253,7 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
     m_tabs->addTab(buildServerTab(), QStringLiteral("服务器"));
     m_tabs->addTab(buildSubscriptionTab(), QStringLiteral("订阅"));
     m_tabs->addTab(buildProxyTab(), QStringLiteral("代理"));
+    m_tabs->addTab(buildConnectionTab(), QStringLiteral("连接"));
     m_tabs->addTab(buildLogTab(), QStringLiteral("日志"));
     outer->addWidget(m_tabs, 1);
     outer->addWidget(buildBottomBar());
@@ -259,6 +264,16 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
     refreshCoreInfo();
     updateStatus();
     updateLatencyButtons();
+    refreshServerButtons();
+
+    // 记住窗口大小，下次打开还是老样子。
+    const QByteArray geometry = QSettings().value(QStringLiteral("proxy/dialogGeometry")).toByteArray();
+    if (!geometry.isEmpty()) {
+        restoreGeometry(geometry);
+    }
+    connect(this, &QDialog::finished, this, [this](int) {
+        QSettings().setValue(QStringLiteral("proxy/dialogGeometry"), saveGeometry());
+    });
 
     if (m_service) {
         connect(m_service, &ProxyService::stateChanged, this, [this](bool) { updateStatus(); });
@@ -303,6 +318,68 @@ ProxySettingsDialog::ProxySettingsDialog(ProxyService *service, QWidget *parent)
                 m_logView->setPlainText(history.join(QLatin1Char('\n')));
             }
         }
+
+        // ---- 连接页：实时访问记录 ----
+        connect(m_service, &ProxyService::accessEvent, this,
+                [this](const XrayAccessEvent &event) { appendAccessEvent(event); });
+        const QList<XrayAccessEvent> accessHistory = m_service->accessHistory();
+        for (const XrayAccessEvent &event : accessHistory) {
+            appendAccessEvent(event);
+        }
+
+        // ---- 内核更新 ----
+        connect(m_service, &ProxyService::coreUpdateChecked, this,
+                [this](bool hasUpdate, const QString &current, const QString &latest,
+                       const QString &assetName) {
+                    onCoreUpdateChecked(hasUpdate, current, latest, assetName);
+                });
+        connect(m_service, &ProxyService::coreUpdateProgress, this,
+                [this](qint64 received, qint64 total) {
+                    if (!m_updateProgress) {
+                        return;
+                    }
+                    m_updateProgress->setVisible(true);
+                    if (total > 0) {
+                        m_updateProgress->setRange(0, 100);
+                        m_updateProgress->setValue(
+                            static_cast<int>(received * 100 / total));
+                    } else {
+                        m_updateProgress->setRange(0, 0);
+                    }
+                });
+        connect(m_service, &ProxyService::coreUpdateInstalled, this,
+                [this](const QString &version) {
+                    if (m_updateProgress) {
+                        m_updateProgress->setVisible(false);
+                    }
+                    m_updateAvailable = false;
+                    if (m_updateStatus) {
+                        m_updateStatus->setText(QStringLiteral("已更新到 %1").arg(version));
+                    }
+                    if (m_installUpdateButton) {
+                        m_installUpdateButton->setEnabled(false);
+                    }
+                    refreshCoreInfo();
+                    updateStatus();
+                });
+        connect(m_service, &ProxyService::coreUpdateFailed, this,
+                [this](const QString &message) {
+                    if (m_updateProgress) {
+                        m_updateProgress->setVisible(false);
+                    }
+                    if (m_checkUpdateButton) {
+                        m_checkUpdateButton->setEnabled(true);
+                    }
+                    if (m_updateStatus) {
+                        m_updateStatus->setText(QStringLiteral("更新失败：%1").arg(message));
+                    }
+                    appendNote(QStringLiteral("内核更新失败：%1").arg(message));
+                });
+
+        if (m_coreVersion) {
+            const QString version = m_service->coreVersion();
+            m_coreVersion->setText(version.isEmpty() ? QStringLiteral("未知") : version);
+        }
     }
 }
 
@@ -320,6 +397,14 @@ QWidget *ProxySettingsDialog::buildServerTab()
     m_serverSummary->setWordWrap(true);
     layout->addWidget(m_serverSummary);
 
+    auto *filterRow = new QHBoxLayout();
+    m_serverFilter = new QLineEdit(page);
+    m_serverFilter->setPlaceholderText(
+        QStringLiteral("搜索名称 / 地址 / 协议 / 来源（支持直接粘贴关键字）"));
+    m_serverFilter->setClearButtonEnabled(true);
+    filterRow->addWidget(m_serverFilter, 1);
+    layout->addLayout(filterRow);
+
     m_serverTable = new QTableWidget(0, 7, page);
     m_serverTable->setHorizontalHeaderLabels(
         {QStringLiteral("名称"), QStringLiteral("协议"), QStringLiteral("传输"),
@@ -329,6 +414,8 @@ QWidget *ProxySettingsDialog::buildServerTab()
     m_serverTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_serverTable->setSelectionMode(QAbstractItemView::SingleSelection);
     m_serverTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_serverTable->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_serverTable->verticalHeader()->setDefaultSectionSize(26);
     m_serverTable->setAlternatingRowColors(true);
     m_serverTable->setWordWrap(false);
     // 列宽按内容撑开；内容超宽时自动出现横向滚动条，不再把列压扁。
@@ -351,16 +438,16 @@ QWidget *ProxySettingsDialog::buildServerTab()
     auto *row1 = new QHBoxLayout();
     auto *addBtn = new QPushButton(QStringLiteral("添加节点"), page);
     addBtn->setObjectName(QStringLiteral("primary"));
-    auto *editBtn = new QPushButton(QStringLiteral("编辑"), page);
-    auto *removeBtn = new QPushButton(QStringLiteral("删除"), page);
-    removeBtn->setObjectName(QStringLiteral("danger"));
-    auto *currentBtn = new QPushButton(QStringLiteral("设为当前"), page);
+    m_editButton = new QPushButton(QStringLiteral("编辑"), page);
+    m_removeButton = new QPushButton(QStringLiteral("删除"), page);
+    m_removeButton->setObjectName(QStringLiteral("danger"));
+    m_currentButton = new QPushButton(QStringLiteral("设为当前"), page);
     m_testButton = new QPushButton(QStringLiteral("测速"), page);
     m_testAllButton = new QPushButton(QStringLiteral("全部测速"), page);
     row1->addWidget(addBtn);
-    row1->addWidget(editBtn);
-    row1->addWidget(removeBtn);
-    row1->addWidget(currentBtn);
+    row1->addWidget(m_editButton);
+    row1->addWidget(m_removeButton);
+    row1->addWidget(m_currentButton);
     row1->addSpacing(12);
     row1->addWidget(m_testButton);
     row1->addWidget(m_testAllButton);
@@ -380,9 +467,10 @@ QWidget *ProxySettingsDialog::buildServerTab()
     layout->addLayout(row2);
 
     connect(addBtn, &QPushButton::clicked, this, &ProxySettingsDialog::addServer);
-    connect(editBtn, &QPushButton::clicked, this, &ProxySettingsDialog::editServer);
-    connect(removeBtn, &QPushButton::clicked, this, &ProxySettingsDialog::removeServer);
-    connect(currentBtn, &QPushButton::clicked, this, &ProxySettingsDialog::setCurrentServer);
+    connect(m_editButton, &QPushButton::clicked, this, &ProxySettingsDialog::editServer);
+    connect(m_removeButton, &QPushButton::clicked, this, &ProxySettingsDialog::removeServer);
+    connect(m_currentButton, &QPushButton::clicked, this,
+            &ProxySettingsDialog::setCurrentServer);
     connect(m_testButton, &QPushButton::clicked, this, &ProxySettingsDialog::testSelected);
     connect(m_testAllButton, &QPushButton::clicked, this, &ProxySettingsDialog::testAll);
     connect(importBtn, &QPushButton::clicked, this, &ProxySettingsDialog::importLinks);
@@ -391,6 +479,13 @@ QWidget *ProxySettingsDialog::buildServerTab()
     connect(exportBtn, &QPushButton::clicked, this, &ProxySettingsDialog::exportLinks);
     connect(m_serverTable, &QTableWidget::cellDoubleClicked, this,
             [this](int, int) { editServer(); });
+    connect(m_serverTable, &QTableWidget::itemSelectionChanged, this,
+            [this]() { refreshServerButtons(); });
+    connect(m_serverTable, &QTableWidget::customContextMenuRequested, this,
+            &ProxySettingsDialog::showServerContextMenu);
+    connect(m_serverFilter, &QLineEdit::textChanged, this, [this](const QString &) {
+        refreshServerTable(selectedNodeId());
+    });
 
     return page;
 }
@@ -479,6 +574,17 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     scroll->setWidget(content);
     outer->addWidget(scroll);
 
+    // 两列排布：左边是「怎么连」，右边是「怎么分流」，屏幕不用来回滚。
+    auto *columns = new QHBoxLayout();
+    columns->setSpacing(14);
+    auto *leftColumn = new QVBoxLayout();
+    leftColumn->setSpacing(12);
+    auto *rightColumn = new QVBoxLayout();
+    rightColumn->setSpacing(12);
+    columns->addLayout(leftColumn, 1);
+    columns->addLayout(rightColumn, 1);
+    layout->addLayout(columns);
+
     // ---- 本地代理 ----
     auto *localGroup = new QGroupBox(QStringLiteral("本地代理"), content);
     auto *localLayout = new QVBoxLayout(localGroup);
@@ -512,7 +618,7 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     m_portHint->setObjectName(QStringLiteral("hint"));
     m_portHint->setWordWrap(true);
     localLayout->addWidget(m_portHint);
-    layout->addWidget(localGroup);
+    leftColumn->addWidget(localGroup);
 
     // ---- 系统代理 ----
     auto *systemGroup = new QGroupBox(QStringLiteral("Windows 系统代理"), content);
@@ -543,7 +649,7 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     systemHint->setObjectName(QStringLiteral("hint"));
     systemHint->setWordWrap(true);
     systemLayout->addWidget(systemHint);
-    layout->addWidget(systemGroup);
+    leftColumn->addWidget(systemGroup);
 
     // ---- 分流 ----
     auto *routingGroup = new QGroupBox(QStringLiteral("分流"), content);
@@ -565,6 +671,11 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     m_customDirect->setMinimumHeight(88);
     routingLayout->addWidget(m_customDirect);
 
+    m_bypassSite = new QCheckBox(QStringLiteral("jsspace.xyz 始终直连（推荐）"), routingGroup);
+    m_bypassSite->setToolTip(
+        QStringLiteral("客户端自己的站点不经过节点：既避免被站点风控，也不会因为节点挂了打不开主界面"));
+    routingLayout->addWidget(m_bypassSite);
+
     auto *routingHint = new QLabel(
         QStringLiteral("「大陆直连」需要 geoip.dat / geosite.dat，"
                        "安装包里已随内核一起提供。"),
@@ -572,7 +683,7 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     routingHint->setObjectName(QStringLiteral("hint"));
     routingHint->setWordWrap(true);
     routingLayout->addWidget(routingHint);
-    layout->addWidget(routingGroup);
+    rightColumn->addWidget(routingGroup);
 
     // ---- DNS ----
     auto *dnsGroup = new QGroupBox(QStringLiteral("DNS"), content);
@@ -610,7 +721,7 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     dnsHint->setObjectName(QStringLiteral("hint"));
     dnsHint->setWordWrap(true);
     dnsLayout->addWidget(dnsHint);
-    layout->addWidget(dnsGroup);
+    rightColumn->addWidget(dnsGroup);
 
     // ---- 其它 ----
     auto *miscGroup = new QGroupBox(QStringLiteral("其它"), content);
@@ -662,6 +773,75 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     return page;
 }
 
+// -------------------------------------------------------------------- 连接页
+
+QWidget *ProxySettingsDialog::buildConnectionTab()
+{
+    auto *page = new QWidget(this);
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(10);
+
+    auto *toolbar = new QHBoxLayout();
+    toolbar->setSpacing(8);
+    m_connFilter = new QComboBox(page);
+    m_connFilter->addItem(QStringLiteral("全部流量"), QStringLiteral("all"));
+    m_connFilter->addItem(QStringLiteral("仅走代理"), QStringLiteral("proxy"));
+    m_connFilter->addItem(QStringLiteral("仅直连"), QStringLiteral("direct"));
+    m_connFilter->addItem(QStringLiteral("仅拦截"), QStringLiteral("block"));
+    m_connFilter->setMinimumWidth(120);
+    toolbar->addWidget(m_connFilter);
+    m_connSearch = new QLineEdit(page);
+    m_connSearch->setPlaceholderText(QStringLiteral("搜索域名 / 端口 / 出站…"));
+    m_connSearch->setClearButtonEnabled(true);
+    toolbar->addWidget(m_connSearch, 1);
+    auto *clearBtn = new QPushButton(QStringLiteral("清空列表"), page);
+    toolbar->addWidget(clearBtn);
+    layout->addLayout(toolbar);
+
+    m_connSummary = new QLabel(page);
+    m_connSummary->setObjectName(QStringLiteral("hint"));
+    layout->addWidget(m_connSummary);
+
+    m_connTable = new QTableWidget(0, 5, page);
+    m_connTable->setHorizontalHeaderLabels({QStringLiteral("时间"), QStringLiteral("访问的目标地址"),
+                                            QStringLiteral("网络"), QStringLiteral("出站"),
+                                            QStringLiteral("来源")});
+    m_connTable->verticalHeader()->setVisible(false);
+    m_connTable->verticalHeader()->setDefaultSectionSize(24);
+    m_connTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_connTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_connTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_connTable->setAlternatingRowColors(true);
+    m_connTable->setWordWrap(false);
+    m_connTable->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_connTable->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_connTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_connTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    m_connTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    m_connTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    m_connTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+    layout->addWidget(m_connTable, 1);
+
+    auto *hint = new QLabel(
+        QStringLiteral("数据来自内核访问日志：谁访问了哪个地址、走的是节点还是直连，都会实时出现在这里。"
+                       "只保留最近 600 条。"),
+        page);
+    hint->setObjectName(QStringLiteral("hint"));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    connect(m_connFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int) { applyConnectionFilter(); });
+    connect(m_connSearch, &QLineEdit::textChanged, this,
+            [this](const QString &) { applyConnectionFilter(); });
+    connect(clearBtn, &QPushButton::clicked, this,
+            &ProxySettingsDialog::clearConnectionTable);
+
+    applyConnectionFilter();
+    return page;
+}
+
 // -------------------------------------------------------------------- 日志页
 
 QWidget *ProxySettingsDialog::buildLogTab()
@@ -681,6 +861,34 @@ QWidget *ProxySettingsDialog::buildLogTab()
     m_coreInfo->setWordWrap(true);
     m_coreInfo->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(m_coreInfo);
+
+    // 内核更新：检查 → 下载并替换 → 自动重启（原来在跑的话）。
+    auto *updateRow = new QHBoxLayout();
+    updateRow->setSpacing(8);
+    updateRow->addWidget(new QLabel(QStringLiteral("内核版本"), page));
+    m_coreVersion = new QLabel(page);
+    m_coreVersion->setObjectName(QStringLiteral("hint"));
+    m_coreVersion->setMinimumWidth(120);
+    updateRow->addWidget(m_coreVersion);
+    m_checkUpdateButton = new QPushButton(QStringLiteral("检查更新"), page);
+    updateRow->addWidget(m_checkUpdateButton);
+    m_installUpdateButton = new QPushButton(QStringLiteral("下载并更新"), page);
+    m_installUpdateButton->setObjectName(QStringLiteral("primary"));
+    m_installUpdateButton->setEnabled(false);
+    updateRow->addWidget(m_installUpdateButton);
+    m_updateProgress = new QProgressBar(page);
+    m_updateProgress->setRange(0, 100);
+    m_updateProgress->setTextVisible(false);
+    m_updateProgress->setMaximumHeight(12);
+    m_updateProgress->setMinimumWidth(140);
+    m_updateProgress->setVisible(false);
+    updateRow->addWidget(m_updateProgress, 1);
+    layout->addLayout(updateRow);
+
+    m_updateStatus = new QLabel(page);
+    m_updateStatus->setObjectName(QStringLiteral("hint"));
+    m_updateStatus->setWordWrap(true);
+    layout->addWidget(m_updateStatus);
 
     m_logView = new QPlainTextEdit(page);
     m_logView->setReadOnly(true);
@@ -712,24 +920,35 @@ QWidget *ProxySettingsDialog::buildLogTab()
     });
     connect(reloadBtn, &QPushButton::clicked, this, &ProxySettingsDialog::refreshCoreInfo);
     connect(openDirBtn, &QPushButton::clicked, this, &ProxySettingsDialog::openConfigDir);
+    connect(m_checkUpdateButton, &QPushButton::clicked, this,
+            &ProxySettingsDialog::checkCoreUpdate);
+    connect(m_installUpdateButton, &QPushButton::clicked, this,
+            &ProxySettingsDialog::installCoreUpdate);
 
     return page;
 }
 
 QWidget *ProxySettingsDialog::buildBottomBar()
 {
-    auto *bar = new QWidget(this);
+    auto *bar = new QFrame(this);
+    bar->setObjectName(QStringLiteral("bottomBar"));
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(4, 6, 4, 0);
     layout->setSpacing(10);
 
     m_stateLabel = new QLabel(bar);
     m_stateLabel->setObjectName(QStringLiteral("hint"));
     layout->addWidget(m_stateLabel, 1);
 
+    m_saveHint = new QLabel(bar);
+    m_saveHint->setObjectName(QStringLiteral("hint"));
+    layout->addWidget(m_saveHint);
+
     auto *saveBtn = new QPushButton(QStringLiteral("保存并应用"), bar);
     saveBtn->setObjectName(QStringLiteral("primary"));
+    saveBtn->setMinimumWidth(112);
     auto *closeBtn = new QPushButton(QStringLiteral("关闭"), bar);
+    closeBtn->setMinimumWidth(72);
     layout->addWidget(saveBtn);
     layout->addWidget(closeBtn);
 
@@ -737,8 +956,13 @@ QWidget *ProxySettingsDialog::buildBottomBar()
         saveUiToSettings(true);
         refreshCoreInfo();
         updateStatus();
-        m_tabs->setCurrentIndex(3);
-        appendNote(QStringLiteral("设置已保存"));
+        // 保存后留在当前页，只给一行轻提示，不再把用户弹到日志页。
+        if (m_saveHint) {
+            m_saveHint->setText(
+                QStringLiteral("已保存 %1")
+                    .arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss"))));
+        }
+        appendNote(QStringLiteral("设置已保存并应用"));
     });
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
     return bar;
@@ -818,15 +1042,105 @@ void ProxySettingsDialog::refreshServerTable(const QString &selectId)
     if (keepRow >= 0) {
         m_serverTable->setCurrentCell(keepRow, 0);
     }
+
+    // 搜索框只影响可见性，不重建数据。
+    int visible = 0;
+    for (int i = 0; i < nodes.size(); ++i) {
+        const bool show = serverRowMatches(nodes[i]);
+        m_serverTable->setRowHidden(i, !show);
+        if (show) {
+            ++visible;
+        }
+    }
     m_serverTable->blockSignals(false);
 
     const ProxyNode active = store->activeNode();
-    m_serverSummary->setText(
-        QStringLiteral("共 %1 个节点%2")
-            .arg(nodes.size())
-            .arg(active.isValid()
-                     ? QStringLiteral("　当前：%1（%2）").arg(active.name, active.endpoint())
-                     : QStringLiteral("　当前未选择节点")));
+    QString summary = QStringLiteral("共 %1 个节点").arg(nodes.size());
+    if (visible != nodes.size()) {
+        summary += QStringLiteral("，筛选后 %1 个").arg(visible);
+    }
+    summary += active.isValid()
+                   ? QStringLiteral("　当前：%1（%2）").arg(active.name, active.endpoint())
+                   : QStringLiteral("　当前未选择节点");
+    m_serverSummary->setText(summary);
+    refreshServerButtons();
+}
+
+bool ProxySettingsDialog::serverRowMatches(const ProxyNode &node) const
+{
+    if (!m_serverFilter) {
+        return true;
+    }
+    const QString keyword = m_serverFilter->text().trimmed();
+    if (keyword.isEmpty()) {
+        return true;
+    }
+    const QString haystack = QStringLiteral("%1 %2 %3 %4 %5 %6")
+                                 .arg(node.name, node.address, node.endpoint(),
+                                      node.protocolLabel(), networkLabel(node),
+                                      securityLabel(node));
+    return haystack.contains(keyword, Qt::CaseInsensitive);
+}
+
+void ProxySettingsDialog::refreshServerButtons()
+{
+    const bool hasSelection = !selectedNodeId().isEmpty();
+    if (m_editButton) {
+        m_editButton->setEnabled(hasSelection);
+    }
+    if (m_removeButton) {
+        m_removeButton->setEnabled(hasSelection);
+    }
+    if (m_currentButton) {
+        m_currentButton->setEnabled(hasSelection);
+    }
+    updateLatencyButtons();
+}
+
+void ProxySettingsDialog::showServerContextMenu(const QPoint &pos)
+{
+    if (!m_serverTable || !m_service) {
+        return;
+    }
+    const QTableWidgetItem *item = m_serverTable->itemAt(pos);
+    if (!item) {
+        return;
+    }
+    m_serverTable->setCurrentCell(item->row(), 0);
+    const QString id = selectedNodeId();
+    if (id.isEmpty()) {
+        return;
+    }
+
+    QMenu menu(this);
+    menu.setStyleSheet(proxyDialogStyle());
+    QAction *editAction = menu.addAction(QStringLiteral("编辑节点"));
+    QAction *currentAction = menu.addAction(QStringLiteral("设为当前节点"));
+    QAction *testAction = menu.addAction(QStringLiteral("测速"));
+    menu.addSeparator();
+    QAction *copyAction = menu.addAction(QStringLiteral("复制分享链接"));
+    menu.addSeparator();
+    QAction *removeAction = menu.addAction(QStringLiteral("删除节点"));
+
+    const QAction *chosen = menu.exec(m_serverTable->viewport()->mapToGlobal(pos));
+    if (!chosen) {
+        return;
+    }
+    if (chosen == editAction) {
+        editServer();
+    } else if (chosen == currentAction) {
+        setCurrentServer();
+    } else if (chosen == testAction) {
+        testSelected();
+    } else if (chosen == copyAction) {
+        const ProxyNode node = m_service->store()->nodeById(id);
+        if (QClipboard *clipboard = QGuiApplication::clipboard()) {
+            clipboard->setText(nodeToLink(node));
+        }
+        appendNote(QStringLiteral("已复制分享链接：%1").arg(node.name));
+    } else if (chosen == removeAction) {
+        removeServer();
+    }
 }
 
 void ProxySettingsDialog::refreshSubscriptionTable(const QString &selectId)
@@ -933,6 +1247,7 @@ void ProxySettingsDialog::loadSettingsToUi()
     m_routingMode->setCurrentIndex(routingIndex >= 0 ? routingIndex : 1);
     m_customDirect->setPlainText(settings.customDirect);
     m_customDirect->setEnabled(settings.routingMode == QStringLiteral("custom"));
+    m_bypassSite->setChecked(settings.bypassClientSite);
 
     m_dnsEnabled->setChecked(settings.dnsEnabled);
     m_dnsDomestic->setText(settings.dnsDomestic);
@@ -990,6 +1305,7 @@ void ProxySettingsDialog::saveUiToSettings(bool apply)
 
     settings.routingMode = m_routingMode->currentData().toString();
     settings.customDirect = m_customDirect->toPlainText();
+    settings.bypassClientSite = m_bypassSite->isChecked();
 
     settings.dnsEnabled = m_dnsEnabled->isChecked();
     settings.dnsDomestic = m_dnsDomestic->text().trimmed();
@@ -1068,6 +1384,9 @@ void ProxySettingsDialog::refreshCoreInfo()
         return;
     }
     const QString version = m_service->coreVersion();
+    if (m_coreVersion) {
+        m_coreVersion->setText(version.isEmpty() ? QStringLiteral("未知") : version);
+    }
     m_coreInfo->setText(QStringLiteral("内核：%1（%2）\n路径：%3\n配置：%4")
                             .arg(version.isEmpty() ? QStringLiteral("Xray") : version,
                                  XrayCore::targetArchitecture(), corePath,
@@ -1518,4 +1837,186 @@ void ProxySettingsDialog::openConfigDir()
 void ProxySettingsDialog::closeEvent(QCloseEvent *event)
 {
     QDialog::closeEvent(event);
+}
+
+// ------------------------------------------------------------------- 连接页
+
+bool ProxySettingsDialog::connectionRowVisible(int row) const
+{
+    if (!m_connTable) {
+        return false;
+    }
+    const QString mode =
+        m_connFilter ? m_connFilter->currentData().toString() : QStringLiteral("all");
+    const QString keyword = m_connSearch ? m_connSearch->text().trimmed() : QString();
+
+    const QTableWidgetItem *outboundItem = m_connTable->item(row, 3);
+    const QString tag = outboundItem ? outboundItem->data(Qt::UserRole).toString() : QString();
+    if (mode == QStringLiteral("proxy") && tag != QStringLiteral("proxy")) {
+        return false;
+    }
+    if (mode == QStringLiteral("direct") && tag != QStringLiteral("direct")) {
+        return false;
+    }
+    if (mode == QStringLiteral("block") && tag != QStringLiteral("block")) {
+        return false;
+    }
+    if (!keyword.isEmpty()) {
+        bool hit = false;
+        for (int column = 0; column < m_connTable->columnCount() && !hit; ++column) {
+            const QTableWidgetItem *item = m_connTable->item(row, column);
+            if (item && item->text().contains(keyword, Qt::CaseInsensitive)) {
+                hit = true;
+            }
+        }
+        if (!hit) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ProxySettingsDialog::updateConnectionSummary()
+{
+    if (!m_connSummary || !m_connTable) {
+        return;
+    }
+    int visible = 0;
+    const int total = m_connTable->rowCount();
+    for (int row = 0; row < total; ++row) {
+        if (!m_connTable->isRowHidden(row)) {
+            ++visible;
+        }
+    }
+    m_connSummary->setText(QStringLiteral("显示 %1 / 共 %2 条连接记录").arg(visible).arg(total));
+}
+
+void ProxySettingsDialog::applyConnectionFilter()
+{
+    if (!m_connTable) {
+        return;
+    }
+    m_connTable->setUpdatesEnabled(false);
+    for (int row = 0; row < m_connTable->rowCount(); ++row) {
+        m_connTable->setRowHidden(row, !connectionRowVisible(row));
+    }
+    m_connTable->setUpdatesEnabled(true);
+    updateConnectionSummary();
+}
+
+void ProxySettingsDialog::appendAccessEvent(const XrayAccessEvent &event)
+{
+    if (!m_connTable) {
+        return;
+    }
+    m_connTable->insertRow(m_connTable->rowCount());
+    const int row = m_connTable->rowCount() - 1;
+
+    auto *timeItem = new QTableWidgetItem(
+        event.time.isValid() ? event.time.toString(QStringLiteral("HH:mm:ss"))
+                             : QStringLiteral("--:--:--"));
+    timeItem->setForeground(QColor(QStringLiteral("#7f8ea3")));
+    m_connTable->setItem(row, 0, timeItem);
+
+    auto *destinationItem = new QTableWidgetItem(event.destination);
+    destinationItem->setToolTip(QStringLiteral("%1　←　%2（入站 %3）")
+                                    .arg(event.destination, event.source, event.inbound));
+    m_connTable->setItem(row, 1, destinationItem);
+
+    m_connTable->setItem(row, 2, new QTableWidgetItem(event.network.toUpper()));
+
+    const QString nodeName = m_service ? m_service->store()->activeNode().name : QString();
+    auto *outboundItem = new QTableWidgetItem(describeOutbound(event.outbound, nodeName));
+    outboundItem->setData(Qt::UserRole, event.outbound);
+    if (event.outbound == QStringLiteral("proxy")) {
+        outboundItem->setForeground(QColor(QStringLiteral("#2dd4bf")));
+    } else if (event.outbound == QStringLiteral("direct")) {
+        outboundItem->setForeground(QColor(QStringLiteral("#94a3b8")));
+    } else {
+        outboundItem->setForeground(QColor(QStringLiteral("#f87171")));
+    }
+    m_connTable->setItem(row, 3, outboundItem);
+
+    auto *sourceItem = new QTableWidgetItem(event.source);
+    sourceItem->setForeground(QColor(QStringLiteral("#7f8ea3")));
+    m_connTable->setItem(row, 4, sourceItem);
+
+    // 上限 600 条，超出丢最旧的；删行后新行下标会前移，所以重新取一次。
+    while (m_connTable->rowCount() > 600) {
+        m_connTable->removeRow(0);
+    }
+    const int lastRow = m_connTable->rowCount() - 1;
+    m_connTable->setRowHidden(lastRow, !connectionRowVisible(lastRow));
+
+    if (QScrollBar *bar = m_connTable->verticalScrollBar()) {
+        if (bar->value() >= bar->maximum() - 4) {
+            bar->setValue(bar->maximum());
+        }
+    }
+    updateConnectionSummary();
+}
+
+void ProxySettingsDialog::clearConnectionTable()
+{
+    if (!m_connTable) {
+        return;
+    }
+    m_connTable->setRowCount(0);
+    updateConnectionSummary();
+}
+
+// ------------------------------------------------------------------- 内核更新
+
+void ProxySettingsDialog::checkCoreUpdate()
+{
+    if (!m_service) {
+        return;
+    }
+    if (m_checkUpdateButton) {
+        m_checkUpdateButton->setEnabled(false);
+    }
+    if (m_updateStatus) {
+        m_updateStatus->setText(QStringLiteral("正在向 GitHub 查询最新内核版本…"));
+    }
+    m_service->checkCoreUpdate();
+}
+
+void ProxySettingsDialog::installCoreUpdate()
+{
+    if (!m_service || !m_updateAvailable) {
+        return;
+    }
+    if (m_installUpdateButton) {
+        m_installUpdateButton->setEnabled(false);
+    }
+    if (m_updateProgress) {
+        m_updateProgress->setRange(0, 0);
+        m_updateProgress->setVisible(true);
+    }
+    if (m_updateStatus) {
+        m_updateStatus->setText(QStringLiteral("正在下载内核，完成后会自动替换并重启…"));
+    }
+    m_service->installCoreUpdate();
+}
+
+void ProxySettingsDialog::onCoreUpdateChecked(bool hasUpdate, const QString &current,
+                                              const QString &latest, const QString &assetName)
+{
+    m_updateAvailable = hasUpdate;
+    if (m_checkUpdateButton) {
+        m_checkUpdateButton->setEnabled(true);
+    }
+    if (m_installUpdateButton) {
+        m_installUpdateButton->setEnabled(hasUpdate);
+    }
+    if (m_coreVersion) {
+        m_coreVersion->setText(current.isEmpty() ? QStringLiteral("未知") : current);
+    }
+    if (m_updateStatus) {
+        m_updateStatus->setText(
+            hasUpdate ? QStringLiteral("发现新版本 %1，点「下载并更新」自动替换内核（%2）")
+                            .arg(latest, assetName)
+                      : QStringLiteral("已是最新版本（本地 %1 / 最新 %2）")
+                            .arg(current.isEmpty() ? QStringLiteral("未知") : current, latest));
+    }
 }

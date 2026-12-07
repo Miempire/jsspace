@@ -571,6 +571,15 @@ QByteArray XrayCore::buildConfig(const ProxyNode &node, const ProxySettings &set
         domainStrategy = QStringLiteral("IPIfNonMatch");
     }
 
+    // 客户端自身的站点始终直连：这些请求走代理既慢又容易被站点风控，
+    // 代理挂掉时还会连带把主界面打进「断网」状态。
+    if (settings.bypassClientSite) {
+        QStringList siteDomains;
+        siteDomains.append(QStringLiteral("domain:jsspace.xyz"));
+        siteDomains.append(QStringLiteral("full:jsspace.xyz"));
+        rules.append(makeRule(QStringLiteral("direct"), QStringList(), siteDomains));
+    }
+
     const QString mode = settings.routingMode;
     if (mode != QStringLiteral("global")) {
         directIps.append(QStringLiteral("geoip:private"));

@@ -236,6 +236,17 @@ QToolTip {
     padding: 4px 8px;
 }
 QStatusBar { color: #94a3b8; background: transparent; }
+QFrame#bottomBar { border: none; border-top: 1px solid rgba(148,163,184,.16); }
+QProgressBar {
+    background: #0a1421;
+    border: 1px solid rgba(148,163,184,.22);
+    border-radius: 6px;
+    color: #dbe6f2;
+}
+QProgressBar::chunk {
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #14b8a6,stop:1 #0ea5e9);
+    border-radius: 5px;
+}
 )QSS");
 }
 

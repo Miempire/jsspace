@@ -43,6 +43,8 @@ public:
     QString lastConfigPath() const { return m_configPath; }
     /// 读取内核版本（结果会缓存，失败返回空）。
     QString versionText();
+    /// 内核文件被替换后清掉版本缓存。
+    void clearVersionCache() { m_versionCache.clear(); }
 
 signals:
     void logLine(const QString &line);

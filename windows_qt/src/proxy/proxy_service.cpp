@@ -13,6 +13,7 @@
 
 #include "proxy_link.h"
 #include "system_proxy.h"
+#include "xray_updater.h"
 
 namespace {
 
@@ -144,6 +145,51 @@ QString ProxyService::coreVersion()
     return m_core.versionText();
 }
 
+bool ProxyService::coreUpdateBusy() const
+{
+    return m_updater && m_updater->busy();
+}
+
+void ProxyService::checkCoreUpdate()
+{
+    if (!m_updater) {
+        return;
+    }
+    if (m_updater->busy()) {
+        return;
+    }
+    logEvent(QStringLiteral("正在检查 Xray 内核更新…"));
+    m_updater->checkLatest();
+}
+
+void ProxyService::installCoreUpdate()
+{
+    if (!m_updater || m_pendingUpdateUrl.isEmpty()) {
+        emit coreUpdateFailed(QStringLiteral("还没有可用的更新，请先点「检查更新」"));
+        return;
+    }
+    if (m_updater->busy()) {
+        return;
+    }
+    const QString dir = XrayCore::resolveCoreDir();
+    if (dir.isEmpty()) {
+        emit coreUpdateFailed(QStringLiteral("找不到内核目录，无法更新"));
+        return;
+    }
+
+    // 正在执行的 xray.exe 无法覆盖，先停内核再替换；系统代理保持指向本地端口，
+    // 换完之后立刻重新拉起，用户几乎无感。
+    m_restartAfterUpdate = m_core.isRunning();
+    if (m_restartAfterUpdate) {
+        m_core.stop();
+        emit stateChanged(false);
+        logEvent(QStringLiteral("已暂停内核，准备替换文件"));
+    }
+    logEvent(QStringLiteral("正在下载内核 %1…").arg(m_pendingUpdateTag));
+    m_updater->install(m_pendingUpdateUrl, dir, m_pendingUpdateTag);
+}
+
+
 void ProxyService::initialize()
 {
     if (m_initialized) {
@@ -162,10 +208,65 @@ void ProxyService::initialize()
 
     connect(&m_core, &XrayCore::logLine, this, &ProxyService::appendLog);
     connect(&m_core, &XrayCore::logLine, this, &ProxyService::logLine);
+    // access 日志单独解析成「谁访问了哪里、走了哪条出站」，供连接页展示。
+    connect(&m_core, &XrayCore::logLine, this, [this](const QString &line) {
+        XrayAccessEvent event;
+        if (!parseXrayAccessLine(line, &event)) {
+            return;
+        }
+        m_accessHistory.append(event);
+        while (m_accessHistory.size() > 400) {
+            m_accessHistory.removeFirst();
+        }
+        emit accessEvent(event);
+    });
     connect(&m_core, &XrayCore::failed, this, [this](const QString &message) {
         fail(message);
     });
     connect(&m_core, &XrayCore::stopped, this, &ProxyService::handleCoreStopped);
+
+    // ---- 内核更新 ----
+    m_updater = new XrayUpdater(this);
+    connect(m_updater, &XrayUpdater::latestRelease, this,
+            [this](const QString &tag, const QString &assetName, const QString &url) {
+                const QString current = coreVersion();
+                const QString currentNumber = current.split(QLatin1Char(' ')).value(0);
+                m_pendingUpdateUrl = url;
+                m_pendingUpdateTag = tag;
+                const bool hasUpdate = compareXrayVersion(currentNumber, tag) < 0;
+                logEvent(QStringLiteral("内核检查：本地 %1，最新 %2%3")
+                             .arg(currentNumber.isEmpty() ? QStringLiteral("未知") : currentNumber,
+                                  tag,
+                                  hasUpdate ? QStringLiteral("，可更新")
+                                            : QStringLiteral("，已是最新")));
+                emit coreUpdateChecked(hasUpdate, currentNumber, tag, assetName);
+            });
+    connect(m_updater, &XrayUpdater::progress, this, &ProxyService::coreUpdateProgress);
+    connect(m_updater, &XrayUpdater::failed, this, [this](const QString &message) {
+        logEvent(QStringLiteral("内核更新失败：%1").arg(message));
+        emit coreUpdateFailed(message);
+        if (m_restartAfterUpdate) {
+            m_restartAfterUpdate = false;
+            QString error;
+            if (!start(&error)) {
+                emit errorOccurred(error);
+            }
+        }
+    });
+    connect(m_updater, &XrayUpdater::installed, this, [this](const QString &tag) {
+        m_core.clearVersionCache();
+        m_pendingUpdateUrl.clear();
+        m_pendingUpdateTag.clear();
+        logEvent(QStringLiteral("内核已更新到 %1").arg(tag));
+        emit coreUpdateInstalled(tag);
+        if (m_restartAfterUpdate) {
+            m_restartAfterUpdate = false;
+            QString error;
+            if (!start(&error)) {
+                emit errorOccurred(error);
+            }
+        }
+    });
 
     connect(&m_fetcher, &SubscriptionFetcher::finished, this,
             [this](const QString &id, const QByteArray &payload, const QByteArray &userInfo) {
@@ -316,9 +417,16 @@ bool ProxyService::start(QString *error)
     }
 
     if (settings.enableSystemProxy) {
+        // 系统代理的绕过列表里也带上客户端站点，浏览器层就不把它送进隧道。
+        QString bypass = settings.bypassList;
+        if (settings.bypassClientSite) {
+            if (!bypass.isEmpty() && !bypass.endsWith(QLatin1Char(';'))) {
+                bypass.append(QLatin1Char(';'));
+            }
+            bypass.append(QStringLiteral("jsspace.xyz;*.jsspace.xyz"));
+        }
         QString systemError;
-        if (SystemProxy::enable(QStringLiteral("127.0.0.1"), httpPort, settings.bypassList,
-                                &systemError)) {
+        if (SystemProxy::enable(QStringLiteral("127.0.0.1"), httpPort, bypass, &systemError)) {
             m_systemProxyActive = true;
             logEvent(QStringLiteral("已设置 Windows 系统代理 → 127.0.0.1:%1").arg(httpPort));
             emit systemProxyChanged(true);

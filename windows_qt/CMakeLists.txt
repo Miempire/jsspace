@@ -88,6 +88,10 @@ set(APP_SOURCES
     src/proxy/proxy_link.cpp
     src/proxy/xray_core.h
     src/proxy/xray_core.cpp
+    src/proxy/xray_log.h
+    src/proxy/xray_log.cpp
+    src/proxy/xray_updater.h
+    src/proxy/xray_updater.cpp
     src/proxy/system_proxy.h
     src/proxy/system_proxy.cpp
     src/proxy/proxy_store.h
