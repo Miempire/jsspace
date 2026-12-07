@@ -41,3 +41,7 @@ Thumbs.db
 *.user
 .vs/
 .idea/
+
+# 临时实验/诊断脚本（不进仓库）
+calc-pwn/
+diag/
