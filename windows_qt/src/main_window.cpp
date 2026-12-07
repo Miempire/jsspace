@@ -78,7 +78,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.9";
+constexpr char kAppVersion[] = "1.6.10";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -669,6 +669,11 @@ void MainWindow::buildWebView()
         m_progress->setVisible(progress > 0 && progress < 100);
     });
 
+    // 文档就绪即注入开放接口，站点内联脚本在解析阶段就能看到 window.jsSpace；
+    // loadFinished 后还会再注入一次兜底（脚本自带幂等保护）。
+    connect(m_view, &JsspaceCefView::documentAvailable, this, [this]() {
+        injectAppBridge(m_view);
+    });
     connect(m_view, &JsspaceCefView::loadStarted, this, [this]() {
         m_pageReady = false;
         // 换页后网页音频会随页面销毁，同时收起原生播放条。
@@ -2055,10 +2060,16 @@ void MainWindow::injectVideoBridge()
         return;
     }
     // 默认在 CEF 网页内播放；设置切到 MDK 时才把视频接管到原生播放器。
+    // 构建未包含 mdk-sdk 时（JSSPACE_HAS_MDK 未定义）实际后端是 Qt
+    // Multimedia 的 WMF，不支持 HLS m3u8，此时一律按网页内播放处理。
+#ifdef JSSPACE_HAS_MDK
     const bool native =
         QSettings().value(QStringLiteral("video/engine"), QStringLiteral("cef"))
             .toString()
         == QStringLiteral("mdk");
+#else
+    const bool native = false;
+#endif
     const QString flag = native ? QStringLiteral("true") : QStringLiteral("false");
     m_view->runJavaScript(
         QStringLiteral("window.__jsspaceNativeVideo=%1;").arg(flag));
@@ -2750,6 +2761,10 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
       create: function (options) { return call('pet.create', options || {}); }
     }
   };
+  // 页面侧可监听 document 的 'jsspace-ready' 事件确认桥接已注入。
+  try {
+    document.dispatchEvent(new Event('jsspace-ready'));
+  } catch (e) {}
 })();
 )JS");
     view->runJavaScript(script);
@@ -2805,8 +2820,11 @@ bool MainWindow::isTrustedPage(const QUrl &url) const
     if (scheme != QStringLiteral("http") && scheme != QStringLiteral("https")) {
         return false;
     }
-    const QString host = m_homeUrl.host();
-    return !host.isEmpty() && url.host().compare(host, Qt::CaseInsensitive) == 0;
+    // 信任主域与它的全部子域（如 www.jsspace.xyz）；只比较主机名，端口不影响判定。
+    const QString home = m_homeUrl.host().toLower();
+    const QString host = url.host().toLower();
+    return !home.isEmpty()
+           && (host == home || host.endsWith(QStringLiteral(".") + home));
 }
 
 void MainWindow::closeCustomWindows()

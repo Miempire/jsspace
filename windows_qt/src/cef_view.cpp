@@ -360,6 +360,17 @@ public:
         }
     }
 
+    void OnDocumentAvailableInMainFrame(
+        CefRefPtr<CefBrowser> browser) override
+    {
+        Q_UNUSED(browser);
+        if (!state_->q) {
+            return;
+        }
+        // 文档已就绪：主窗口在这里注入 window.jsSpace，页面内联脚本即可检测到。
+        emit state_->q->documentAvailable();
+    }
+
     void OnLoadStart(CefRefPtr<CefBrowser> browser,
                      CefRefPtr<CefFrame> frame,
                      TransitionType transitionType) override

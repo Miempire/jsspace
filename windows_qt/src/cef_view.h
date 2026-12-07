@@ -64,6 +64,8 @@ public:
 
 signals:
     void loadStarted();
+    /// 主框架文档已创建，可以安全执行脚本（比 loadStarted 更早且有效）。
+    void documentAvailable();
     void loadProgress(int progress);
     void loadFinished(bool ok);
     void urlChanged(const QUrl &url);
