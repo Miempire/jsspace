@@ -45,7 +45,8 @@ public:
     bool resolveLocal(const QString &value, QString *fullPath) const;
 
 private:
-    QString typeFromSuffix(const QString &suffix) const;
+    /// 按扩展名推断素材类型（无成员依赖，下载回调里也能直接调用）。
+    static QString typeFromSuffix(const QString &suffix);
     bool suffixAllowed(const QString &type, const QString &suffix) const;
     bool isAllowedHost(const QString &host) const;
     void allowHost(const QString &host);

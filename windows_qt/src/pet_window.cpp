@@ -54,6 +54,8 @@ QEasingCurve easingFor(const QString &name)
     return QEasingCurve(QEasingCurve::InOutCubic);
 }
 
+} // namespace
+
 /// 桌宠气泡：独立置顶小窗口，不抢焦点、不接收鼠标。
 class PetBubble : public QWidget
 {

@@ -335,7 +335,7 @@ bool AssetService::resolveLocal(const QString &value, QString *fullPath) const
     return true;
 }
 
-QString AssetService::typeFromSuffix(const QString &suffix) const
+QString AssetService::typeFromSuffix(const QString &suffix)
 {
     if (imageSuffixes().contains(suffix)) {
         return QStringLiteral("image");
