@@ -26,10 +26,9 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     if (!commandLine->HasSwitch("autoplay-policy")) {
         commandLine->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
     }
-    commandLine->AppendSwitch("ignore-gpu-blocklist");
-    commandLine->AppendSwitch("enable-gpu-rasterization");
-    commandLine->AppendSwitch("enable-zero-copy");
-    commandLine->AppendSwitch("enable-accelerated-video-decode");
+    // 不强行开启 GPU 光栅化/零拷贝/硬件解码：虚拟机或驱动异常时这些开关会让
+    // GPU 进程在初始化阶段反复崩溃，而 Chromium 的媒体服务跑在 GPU 进程里，
+    // 会连带导致网页内视频无法起播。交给 Chromium 自行探测、失败时自动降级。
     // 非沙箱运行，GPU 进程同样关闭沙箱，避免部分显卡驱动初始化失败。
     commandLine->AppendSwitch("disable-gpu-sandbox");
     commandLine->AppendSwitch("disable-gpu-watchdog");

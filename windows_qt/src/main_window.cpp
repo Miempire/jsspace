@@ -77,7 +77,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.7";
+constexpr char kAppVersion[] = "1.6.8";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -2892,6 +2892,13 @@ void MainWindow::handleAppRequest(JsspaceCefView *source, const QJsonObject &dat
         if (!url.isValid() || (scheme != QStringLiteral("http")
                                && scheme != QStringLiteral("https"))) {
             fail(QStringLiteral("只允许打开 http/https 链接"));
+            return;
+        }
+        // 站内链接留在客户端内导航；只有站外链接才交给系统浏览器。
+        const QUrl current = m_view ? m_view->url() : QUrl();
+        if (m_view && !url.host().isEmpty() && url.host() == current.host()) {
+            m_view->load(url);
+            reply(true, QJsonObject());
             return;
         }
         if (!QDesktopServices::openUrl(url)) {

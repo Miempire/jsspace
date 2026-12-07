@@ -24,6 +24,7 @@
 #include "include/wrapper/cef_message_router.h"
 
 #include <QByteArray>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -284,9 +285,22 @@ public:
         Q_UNUSED(extraInfo);
         Q_UNUSED(noJavascriptAccess);
 
-        // 新窗口统一在当前视图内打开，保持单窗口体验。
-        if (!targetUrl.empty() && browser && browser->GetMainFrame()) {
-            browser->GetMainFrame()->LoadURL(targetUrl);
+        // 站内链接在当前视图内导航，只有站外链接才交给系统浏览器。
+        if (!targetUrl.empty()) {
+            const QUrl target(QString::fromStdString(targetUrl.ToString()));
+            QString currentHost;
+            if (browser && browser->GetMainFrame()) {
+                currentHost = QUrl(QString::fromStdString(
+                                       browser->GetMainFrame()->GetURL().ToString()))
+                                  .host();
+            }
+            if (!target.host().isEmpty() && target.host() == currentHost) {
+                if (browser && browser->GetMainFrame()) {
+                    browser->GetMainFrame()->LoadURL(targetUrl);
+                }
+            } else if (target.isValid()) {
+                QDesktopServices::openUrl(target);
+            }
         }
         return true;
     }
@@ -420,6 +434,20 @@ public:
         if (state_->q) {
             emit state_->q->titleChanged(state_->title);
         }
+    }
+
+    bool OnConsoleMessage(CefRefPtr<CefBrowser> browser,
+                          cef_log_severity_t level,
+                          const CefString &message,
+                          const CefString &source,
+                          int line) override
+    {
+        Q_UNUSED(browser);
+        startupTrace(QStringLiteral("js[%1] %2 (%3:%4)")
+                         .arg(static_cast<int>(level))
+                         .arg(fromCef(message), fromCef(source))
+                         .arg(line));
+        return false;
     }
 
     void OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double progress) override

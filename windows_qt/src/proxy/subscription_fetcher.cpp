@@ -38,7 +38,7 @@ void SubscriptionFetcher::fetch(const QString &subscriptionId, const QString &ur
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(20000);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpace/1.6.7 (Windows) Xray/26"));
+                      QStringLiteral("JSSpace/1.6.8 (Windows) Xray/26"));
     request.setRawHeader("Accept", "*/*");
 
     QNetworkReply *reply = manager->get(request);
