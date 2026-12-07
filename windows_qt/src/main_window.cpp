@@ -24,6 +24,7 @@
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QDesktopServices>
 #include <QFile>
@@ -77,7 +78,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.8";
+constexpr char kAppVersion[] = "1.6.9";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -573,8 +574,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_updater, &Updater::checkFinished, this, &MainWindow::handleUpdateCheck);
 
     // 载入节点与设置，按设置决定是否自动拉起内核、自动更新订阅。
-    m_proxy->initialize();
+    // 这一步包含文件读取、内核版本探测与内核启动，可能阻塞数百毫秒以上，
+    // 推迟到事件循环启动后执行，保证首帧先绘制出来不卡顿。
     refreshProxyMenu();
+    QTimer::singleShot(0, this, [this]() {
+        m_proxy->initialize();
+        refreshProxyMenu();
+    });
 
     // 系统媒体控制：把音乐/视频的标题与作者同步到音量浮层和媒体键提示。
     m_mediaSession = new MediaSession(this);
@@ -904,8 +910,9 @@ void MainWindow::buildMusicBar(QWidget *parent, QVBoxLayout *outer)
     });
 
     // 播放状态以网页音频为准，定时同步到原生控件。
+    // 1 秒足够跟上播放状态，同时把 CEF 往返调用降到每秒一次。
     m_musicTimer = new QTimer(this);
-    m_musicTimer->setInterval(700);
+    m_musicTimer->setInterval(1000);
     connect(m_musicTimer, &QTimer::timeout, this, &MainWindow::pollMusicState);
     m_musicTimer->start();
 
@@ -1191,8 +1198,22 @@ void MainWindow::applyShell(const QJsonObject &data)
     if (m_logoutButton) {
         m_logoutButton->setVisible(data.value(QStringLiteral("loggedIn")).toBool(false));
     }
-    rebuildCapsules(data.value(QStringLiteral("nav")).toArray(),
-                    data.value(QStringLiteral("more")).toArray());
+
+    const QJsonArray nav = data.value(QStringLiteral("nav")).toArray();
+    const QJsonArray more = data.value(QStringLiteral("more")).toArray();
+
+    // 导航结构在站内基本不变：同一套链接时只刷新高亮，
+    // 避免每次页面加载都销毁并重建整排侧栏按钮。
+    const QString signature =
+        QString::fromUtf8(QJsonDocument(nav).toJson(QJsonDocument::Compact))
+        + QLatin1Char('|')
+        + QString::fromUtf8(QJsonDocument(more).toJson(QJsonDocument::Compact));
+    if (signature == m_shellSignature) {
+        updateTabHighlight(m_view ? m_view->url() : QUrl());
+        return;
+    }
+    m_shellSignature = signature;
+    rebuildCapsules(nav, more);
 }
 
 void MainWindow::rebuildCapsules(const QJsonArray &items, const QJsonArray &more)
@@ -2101,7 +2122,8 @@ void MainWindow::runMusic(const QString &call)
 
 void MainWindow::pollMusicState()
 {
-    if (!m_view || !m_musicBar) {
+    // 页面加载/切换期间不做状态轮询，避免与首屏渲染争抢 CEF 消息通道。
+    if (!m_view || !m_musicBar || !m_pageReady) {
         return;
     }
     m_view->runJavaScript(
@@ -2292,26 +2314,44 @@ void MainWindow::savePageSnapshot(const QUrl &url)
     }
     // 脚本求值是异步回调，捕获当时的地址，避免页面跳转后存错位置。
     const QUrl target = url;
-    m_view->runJavaScript(QStringLiteral("document.documentElement.outerHTML"),
-                          [target](const QVariant &value) {
-        const QString html = value.toString();
-        if (html.size() < 512) {
+    // 序列化整个 DOM 并回传文本开销不小，推迟到首屏渲染完成后再做；
+    // 同一地址短时间内的重复加载（刷新、前进后退）也跳过，减少 IPC 与写盘。
+    QTimer::singleShot(1200, this, [this, target]() {
+        if (!m_view) {
             return;
         }
-        const QString dir = snapshotDir();
-        QFile file(dir + QStringLiteral("/") + snapshotKey(target)
-                   + QStringLiteral(".html"));
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        const QString key = snapshotKey(target);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (key == m_lastSnapshotKey && now - m_lastSnapshotMs < 15000) {
             return;
         }
-        file.write(html.toUtf8());
-        file.close();
-        // 只保留最近 30 个页面，避免快照长期占用磁盘。
-        const QFileInfoList files = QDir(dir).entryInfoList(
-            QStringList{QStringLiteral("*.html")}, QDir::Files, QDir::Time);
-        for (int i = 30; i < files.size(); ++i) {
-            QFile::remove(files.at(i).absoluteFilePath());
+        // 页面已经跳走时不再保存，避免把新页面的内容写到旧地址名下。
+        if (m_view->url().path() != target.path()) {
+            return;
         }
+        m_lastSnapshotKey = key;
+        m_lastSnapshotMs = now;
+        m_view->runJavaScript(QStringLiteral("document.documentElement.outerHTML"),
+                              [target](const QVariant &value) {
+            const QString html = value.toString();
+            if (html.size() < 512) {
+                return;
+            }
+            const QString dir = snapshotDir();
+            QFile file(dir + QStringLiteral("/") + snapshotKey(target)
+                       + QStringLiteral(".html"));
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                return;
+            }
+            file.write(html.toUtf8());
+            file.close();
+            // 只保留最近 30 个页面，避免快照长期占用磁盘。
+            const QFileInfoList files = QDir(dir).entryInfoList(
+                QStringList{QStringLiteral("*.html")}, QDir::Files, QDir::Time);
+            for (int i = 30; i < files.size(); ++i) {
+                QFile::remove(files.at(i).absoluteFilePath());
+            }
+        });
     });
 }
 

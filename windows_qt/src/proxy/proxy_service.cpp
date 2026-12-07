@@ -301,8 +301,10 @@ void ProxyService::initialize()
     m_updateTimer->start();
 
     const ProxySettings settings = m_store.settings();
+    // 只探测一次版本，避免启动阶段重复拉起内核做 version 检查。
+    const QString coreVer = coreVersion();
     logEvent(QStringLiteral("代理服务就绪 · 内核 %1 · 节点 %2 个 · 本地端口 %3")
-                 .arg(coreVersion().isEmpty() ? QStringLiteral("未知") : coreVersion())
+                 .arg(coreVer.isEmpty() ? QStringLiteral("未知") : coreVer)
                  .arg(m_store.nodes().size())
                  .arg(settings.httpListenPort()));
     if (settings.autoStart && m_store.activeNode().isValid()) {

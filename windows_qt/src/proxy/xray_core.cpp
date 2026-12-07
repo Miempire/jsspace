@@ -647,7 +647,8 @@ XrayCore::~XrayCore()
         m_stopping = true;
         if (m_process->state() != QProcess::NotRunning) {
             m_process->kill();
-            m_process->waitForFinished(1500);
+            // 退出阶段只做短等待：内核进程已被强制结束，无需阻塞界面收尾。
+            m_process->waitForFinished(800);
         }
         m_process->deleteLater();
         m_process = nullptr;
@@ -679,9 +680,10 @@ QString XrayCore::versionText()
     });
 #endif
     probe.start();
-    if (!probe.waitForFinished(5000)) {
+    // 版本探测只在首次调用时发生，超时不宜过长，避免拖慢启动与设置页打开。
+    if (!probe.waitForFinished(2000)) {
         probe.kill();
-        probe.waitForFinished(1000);
+        probe.waitForFinished(500);
         return QString();
     }
     QString output = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
@@ -778,7 +780,9 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
     m_lastErrorLine.clear();
 
     m_process->start();
-    if (!m_process->waitForStarted(8000)) {
+    // 内核是本地小进程，正常在百毫秒级完成加载；超时缩短到 4 秒，
+    // 避免异常环境（杀软拦截等）把界面卡住更久。
+    if (!m_process->waitForStarted(4000)) {
         m_starting = false;
         const QString message =
             QStringLiteral("内核进程启动超时：%1").arg(m_process->errorString());
@@ -793,9 +797,10 @@ bool XrayCore::start(const ProxyNode &node, const ProxySettings &settings, QStri
 
     // 配置被内核拒绝时进程会立刻退出。这里等一小会儿把它抓出来，
     // 直接把「VLESS 明文不允许」这类原话交给调用方，而不是先报启动成功。
+    // 等待窗口不宜过长：超时后配置错误仍会通过 finished 信号异步上报，不会漏报。
     bool exitedEarly = false;
     if (m_process) {
-        exitedEarly = m_process->waitForFinished(700);
+        exitedEarly = m_process->waitForFinished(300);
     }
     m_starting = false;
 
@@ -834,11 +839,18 @@ void XrayCore::stop()
     m_pid = 0;
     disconnect(process, nullptr, this, nullptr);
     if (process->state() != QProcess::NotRunning) {
+#ifdef Q_OS_WIN
+        // Windows 下 terminate() 对没有窗口的控制台进程通常无效，只会让界面
+        // 干等到超时。内核进程本身无状态，直接结束再短等待即可。
+        process->kill();
+        process->waitForFinished(800);
+#else
         process->terminate();
-        if (!process->waitForFinished(2500)) {
+        if (!process->waitForFinished(800)) {
             process->kill();
-            process->waitForFinished(1500);
+            process->waitForFinished(400);
         }
+#endif
     }
     process->deleteLater();
 }

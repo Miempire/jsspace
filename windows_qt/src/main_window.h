@@ -178,6 +178,11 @@ private:
     QWidget *m_moreBox = nullptr;
     bool m_moreOpen = false;
     QString m_userUrl;
+    /// 上一次导航结构的指纹，用于跳过重复的侧栏重建。
+    QString m_shellSignature;
+    /// 页面快照去重：同一地址短时间内不重复序列化 DOM。
+    QString m_lastSnapshotKey;
+    qint64 m_lastSnapshotMs = 0;
     QUrl m_homeUrl;
     QRect m_windowedGeometry;
     bool m_showingError = false;
