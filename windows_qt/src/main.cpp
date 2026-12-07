@@ -34,7 +34,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.5";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.6";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -76,7 +76,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.5"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.6"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
@@ -113,8 +113,10 @@ int main(int argc, char *argv[])
     // 浏览器缓存/登录态放在用户数据目录，保证 Cookie 持久化。
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dataDir);
-    const std::string cachePath = (dataDir + QStringLiteral("/cef")).toStdString();
-    cefApp->setUserDataDir(cachePath);
+    // CEF 会用 root_cache_path 作为 --user-data-dir 追加到命令行（--disable-web-security
+    // 要求非默认值）。沿用历史目录 <数据目录>/cef，避免用户升级后丢失登录态。
+    const QString userDataDir = dataDir + QStringLiteral("/cef");
+    QDir().mkpath(userDataDir);
 
     CefSettings settings;
     settings.no_sandbox = 1;
@@ -125,9 +127,9 @@ int main(int argc, char *argv[])
     // 与客户端深色背景一致，避免首帧闪白。
     settings.background_color = 0xFF0B1220;
     CefString(&settings.log_file).FromString((dataDir + QStringLiteral("/cef.log")).toStdString());
-    // cache_path 必须是 root_cache_path 的子目录，两者不能指向同一层。
-    CefString(&settings.cache_path).FromString(cachePath);
-    CefString(&settings.root_cache_path).FromString(dataDir.toStdString());
+    // 只设置 root_cache_path：缓存与 profile 都由 CEF 在该目录下统一管理，
+    // 避免再手工追加 --user-data-dir 造成同一开关出现两个不同取值。
+    CefString(&settings.root_cache_path).FromString(userDataDir.toStdString());
     CefString(&settings.locale).FromString(std::string("zh-CN"));
     CefString(&settings.user_agent).FromString(std::string(kUserAgent));
 

@@ -36,10 +36,6 @@ public:
         relaunchHandler_ = std::move(handler);
     }
 
-    /// 浏览器进程的 user-data-dir。新版 Chromium 在校验 --disable-web-security 时
-    /// 要求命令行里必须有非默认的 --user-data-dir，否则会直接崩溃在 libcef 内。
-    void setUserDataDir(const std::string &dir) { userDataDir_ = dir; }
-
     // ---- CefRenderProcessHandler ----
     void OnContextCreated(CefRefPtr<CefBrowser> browser,
                           CefRefPtr<CefFrame> frame,
@@ -55,7 +51,6 @@ public:
 private:
     CefRefPtr<CefMessageRouterRendererSide> rendererRouter_;
     std::function<void(const std::string &)> relaunchHandler_;
-    std::string userDataDir_;
 
     IMPLEMENT_REFCOUNTING(JSSpaceCefApp);
 };

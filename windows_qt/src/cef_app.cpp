@@ -8,6 +8,8 @@
 #include "include/cef_process_message.h"
 #include "include/cef_v8.h"
 
+#include <string>
+
 void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     const CefString &processType,
     CefRefPtr<CefCommandLine> commandLine)
@@ -34,17 +36,29 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
 
     // 站内页面会调用第三方与局域网接口，放宽同源/跨域与混合内容限制。
     // 注意：新版 Chromium 要求启用 --disable-web-security 时必须同时指定
-    // 非默认的 --user-data-dir，否则会在初始化阶段直接崩溃。
-    if (!userDataDir_.empty() && !commandLine->HasSwitch("user-data-dir")) {
-        commandLine->AppendSwitchWithValue("user-data-dir", userDataDir_);
-    }
+    // 非默认的 --user-data-dir。该开关由 CEF 依据 root_cache_path 自动追加，
+    // 这里不能再自行添加，否则会出现两个取值不一致的 --user-data-dir。
     commandLine->AppendSwitch("disable-web-security");
     commandLine->AppendSwitch("disable-site-isolation-trials");
     commandLine->AppendSwitch("allow-running-insecure-content");
-    commandLine->AppendSwitchWithValue(
-        "disable-features",
+
+    // CEF 会在 --disable-features 中预先放入一批「初始化阶段会导致崩溃」的特性，
+    // 其中包含 GlicActorUi（CEF issue #3982：Chrome 的 Actor UI 在嵌入场景下
+    // 会拿到空 WebContents 并在创建浏览器时崩溃）。Chromium 对同名开关是
+    // 后写覆盖先写，直接 AppendSwitchWithValue 会把这整份名单冲掉，因此必须
+    // 读取现有值后追加，并显式保留 GlicActorUi 等关键项。
+    std::string disableFeatures;
+    if (commandLine->HasSwitch("disable-features")) {
+        disableFeatures = commandLine->GetSwitchValue("disable-features").ToString();
+    }
+    if (!disableFeatures.empty()) {
+        disableFeatures += ",";
+    }
+    disableFeatures +=
         "IsolateOrigins,site-per-process,BlockInsecurePrivateNetworkRequests,"
-        "PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults");
+        "PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,"
+        "GlicActorUi,AutofillActorMode";
+    commandLine->AppendSwitchWithValue("disable-features", disableFeatures);
 }
 
 bool JSSpaceCefApp::OnAlreadyRunningAppRelaunch(
