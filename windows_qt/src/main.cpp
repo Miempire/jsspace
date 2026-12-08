@@ -35,7 +35,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.19";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.20";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.19"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.20"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
