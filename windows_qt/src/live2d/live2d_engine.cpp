@@ -7,6 +7,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 
+// glew.h 必须先于任何会引入 GL/gl.h 的头文件（包括 Qt 的 QOpenGLContext）。
+#include <GL/glew.h>
+
 #include "live2d_engine.h"
 
 #include <QByteArray>
@@ -28,8 +31,6 @@
 #include <QtDebug>
 
 #include <cstring>
-
-#include <GL/glew.h>
 
 #include <CubismFramework.hpp>
 #include <CubismModelSettingJson.hpp>
