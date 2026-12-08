@@ -30,6 +30,8 @@
 #include <QVector>
 #include <QtDebug>
 
+#include "crash_handler.h"
+
 #include <cstring>
 
 #include <CubismFramework.hpp>
@@ -139,9 +141,8 @@ Csm::CubismIdHandle idOf(const char *name)
 /// 有了这个文件至少能知道挂在「加载模型 / 建纹理 / 首帧绘制」哪一步。
 void live2dTrace(const QString &message)
 {
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dir);
-    QFile file(QDir(dir).filePath(QStringLiteral("live2d.log")));
+    QDir().mkpath(crashLogDir());
+    QFile file(QDir(crashLogDir()).filePath(QStringLiteral("live2d.log")));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
         return;
     }
@@ -871,9 +872,21 @@ Live2DModel::~Live2DModel()
 
 bool Live2DModel::load(const QString &modelJsonPath, int width, int height, QString *error)
 {
+    // 关键顺序：CubismUserModel 的构造函数里就会用 SDK 分配器
+    // （CubismMotionManager / ExpressionManager / DragManager 都在构造函数里 new），
+    // 所以必须先把框架 StartUp + Initialize 起来，否则分配器是空指针，
+    // 构造函数里第一次 Allocate 就会访问冲突——表现为「召唤即崩」。
+    QString message;
+    if (!ensureFramework(&message)) {
+        if (error) {
+            *error = message.isEmpty() ? QStringLiteral("Live2D 框架初始化失败") : message;
+        }
+        live2dTrace(QStringLiteral("框架未就绪，拒绝构造模型：%1").arg(message));
+        return false;
+    }
+
     release();
     auto *impl = new Live2DModelImpl();
-    QString message;
     if (!impl->load(modelJsonPath, width, height, &message)) {
         delete impl;
         if (error) {
