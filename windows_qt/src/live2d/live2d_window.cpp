@@ -5,6 +5,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 
+// glew.h 必须先于任何会引入 GL/gl.h 的 Qt 头文件。
+#include <GL/glew.h>
+
 #include "live2d_window.h"
 
 #include <QFileInfo>
@@ -17,8 +20,6 @@
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QtDebug>
-
-#include <GL/glew.h>
 
 #include <cmath>
 

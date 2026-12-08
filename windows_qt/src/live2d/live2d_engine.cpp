@@ -175,13 +175,13 @@ private:
     int m_width = 1;
     int m_height = 1;
     float m_lipSync = -1.0f;
-    const Csm::CubismIdHandle m_idAngleX = nullptr;
-    const Csm::CubismIdHandle m_idAngleY = nullptr;
-    const Csm::CubismIdHandle m_idAngleZ = nullptr;
-    const Csm::CubismIdHandle m_idBodyAngleX = nullptr;
-    const Csm::CubismIdHandle m_idEyeBallX = nullptr;
-    const Csm::CubismIdHandle m_idEyeBallY = nullptr;
-    const Csm::CubismIdHandle m_idBreath = nullptr;
+    Csm::CubismIdHandle m_idAngleX = nullptr;
+    Csm::CubismIdHandle m_idAngleY = nullptr;
+    Csm::CubismIdHandle m_idAngleZ = nullptr;
+    Csm::CubismIdHandle m_idBodyAngleX = nullptr;
+    Csm::CubismIdHandle m_idEyeBallX = nullptr;
+    Csm::CubismIdHandle m_idEyeBallY = nullptr;
+    Csm::CubismIdHandle m_idBreath = nullptr;
 };
 
 bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QString *error)
