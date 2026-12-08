@@ -22,6 +22,7 @@
 #include <string>
 
 #include "cef_app.h"
+#include "crash_handler.h"
 #include "main_window.h"
 #include "shell_integration.h"
 #include "startup_trace.h"
@@ -93,6 +94,8 @@ int main(int argc, char *argv[])
     QSurfaceFormat::setDefaultFormat(surfaceFormat);
 
     QApplication app(argc, argv);
+    // 崩溃现场（异常码 / 出错模块 / 调用栈）写进 %LOCALAPPDATA%\JSSpace\crash.txt。
+    installCrashHandler();
     // Cubism 渲染器按相对路径读取 FrameworkShaders，统一以可执行文件目录为工作目录。
     QDir::setCurrent(QCoreApplication::applicationDirPath());
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。

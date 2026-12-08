@@ -63,6 +63,8 @@ set(APP_SOURCES
     src/cef_app.cpp
     src/cef_view.h
     src/cef_view.cpp
+    src/crash_handler.h
+    src/crash_handler.cpp
     src/media_session.h
     src/media_session.cpp
     src/notifier.h

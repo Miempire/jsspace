@@ -27,10 +27,13 @@ Live2DCanvas::Live2DCanvas(QWidget *parent)
     : QOpenGLWidget(parent)
 {
     // 透明画布：输出预乘 Alpha，与 Qt 的窗口合成保持一致。
+    // 注意：WA_TranslucentBackground 只能设在顶层窗口上；
+    // 设在 QOpenGLWidget 上会让 Qt 走分层窗口（layered child）路径，
+    // 在这类驱动上表现为「召唤即崩溃」。这里只关掉系统背景。
     QSurfaceFormat format = QSurfaceFormat::defaultFormat();
     format.setAlphaBufferSize(8);
     setFormat(format);
-    setAttribute(Qt::WA_TranslucentBackground, true);
+    setAttribute(Qt::WA_NoSystemBackground, true);
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setAutoFillBackground(false);
 
@@ -65,16 +68,36 @@ void Live2DCanvas::setModelPath(const QString &path)
 
 void Live2DCanvas::initializeGL()
 {
+    live2dTraceLog(QStringLiteral("initializeGL 进入"));
     glewExperimental = GL_TRUE;
     const GLenum status = glewInit();
     if (status != GLEW_OK) {
         m_error = QStringLiteral("OpenGL 初始化失败：")
                   + QString::fromLatin1(reinterpret_cast<const char *>(glewGetErrorString(status)));
+        live2dTraceLog(m_error);
         qWarning("live2d: %s", qPrintable(m_error));
         return;
     }
     // GLEW 初始化会故意留下一个 GL_INVALID_ENUM，清空避免影响后续判断。
     while (glGetError() != GL_NO_ERROR) {
+    }
+
+    // 记下实际拿到的 GL 环境：软件渲染（llvmpipe）与显卡驱动差别巨大，
+    // 出问题时这几行最有价值。
+    const auto *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+    const auto *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+    const auto *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+    live2dTraceLog(QStringLiteral("GL：%1 | %2 | %3")
+                       .arg(vendor ? QString::fromLatin1(vendor) : QStringLiteral("?"),
+                            renderer ? QString::fromLatin1(renderer) : QStringLiteral("?"),
+                            version ? QString::fromLatin1(version) : QStringLiteral("?")));
+
+    // 函数指针缺失时直接放弃渲染：调用空指针就是访问冲突。
+    if (!glGenTextures || !glTexImage2D || !glBindTexture || !glDrawElements
+        || !glCreateShader || !glUseProgram) {
+        m_error = QStringLiteral("当前 OpenGL 环境缺少必要函数，无法渲染 Live2D");
+        live2dTraceLog(m_error);
+        return;
     }
 
     connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, [this]() {
@@ -250,6 +273,11 @@ Live2DWindow::Live2DWindow(const QString &id, const Options &options,
     m_canvas->setGeometry(rect());
     m_canvas->show();
     m_canvas->raise();
+    live2dTraceLog(QStringLiteral("窗口构造完成：画布已创建（%1）").arg(modelJsonPath));
+    live2dTraceLog(QStringLiteral("窗口信息：%1x%2 translucent=%3")
+                       .arg(size().width())
+                       .arg(size().height())
+                       .arg(testAttribute(Qt::WA_TranslucentBackground) ? 1 : 0));
 }
 
 Live2DWindow::~Live2DWindow() = default;

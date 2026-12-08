@@ -3663,6 +3663,10 @@ bool MainWindow::handleLive2DCommand(
             fail(packageError);
             return true;
         }
+        live2dTraceLog(QStringLiteral("live2d.create 开始建窗口：id=%1 model=%2 %3x%4")
+                           .arg(id, modelPath)
+                           .arg(params.value(QStringLiteral("width")).toInt(320))
+                           .arg(params.value(QStringLiteral("height")).toInt(420)));
 
         PetWindow::Options options;
         options.size =
@@ -3677,6 +3681,7 @@ bool MainWindow::handleLive2DCommand(
         options.draggable = params.value(QStringLiteral("draggable")).toBool(true);
 
         auto *window = new Live2DWindow(id, options, modelPath);
+        live2dTraceLog(QStringLiteral("live2d.create 窗口已创建并显示：%1").arg(id));
         m_petWindows.insert(id, window);
         connect(window, &PetWindow::closed, this,
                 [this](const QString &windowId) { m_petWindows.remove(windowId); });
