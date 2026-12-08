@@ -365,7 +365,7 @@ if(WIN32)
 
     # ---------------------------------------------------------- Live2D 运行库
     if(JSSPACE_LIVE2D)
-        target_link_libraries(JSSpaceClient PRIVATE Framework)
+        target_link_libraries(JSSpaceClient PRIVATE Framework opengl32)
         target_compile_definitions(JSSpaceClient PRIVATE JSSPACE_HAS_LIVE2D=1 GLEW_STATIC)
         target_include_directories(JSSpaceClient PRIVATE "${JSSPACE_GLEW_ROOT}/include")
         # Cubism 渲染器在运行时从 FrameworkShaders 目录读取着色器（路径相对工作目录）。
