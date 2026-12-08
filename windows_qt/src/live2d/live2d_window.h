@@ -52,6 +52,7 @@ private:
     qint64 m_lastMs = 0;
     bool m_loaded = false;
     bool m_contextLost = false;
+    bool m_paintLogged = false;
 };
 
 /// Live2D 桌宠窗口：透明置顶窗口 + OpenGL 画布。

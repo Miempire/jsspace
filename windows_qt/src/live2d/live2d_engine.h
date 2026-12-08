@@ -7,6 +7,14 @@
 
 class Live2DModelImpl;
 
+/// 写一行 Live2D 排查日志（数据目录下的 live2d.log）。
+/// 引擎里的崩溃多为访问冲突、没有异常可捕获，日志用来定位阶段。
+void live2dTraceLog(const QString &message);
+
+/// 创建窗口前粗检模型包：moc3 与所有纹理是否齐全。
+/// 返回空字符串表示通过，否则是给用户看的原因。
+QString live2dValidatePackage(const QString &modelJsonPath);
+
 /// Live2D Cubism 模型的加载、更新与绘制封装。
 ///
 /// 只负责模型本身，不涉及窗口与 Qt 交互；所有 OpenGL 调用都要求调用方

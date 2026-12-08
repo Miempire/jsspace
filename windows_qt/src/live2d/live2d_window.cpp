@@ -42,7 +42,15 @@ Live2DCanvas::Live2DCanvas(QWidget *parent)
 Live2DCanvas::~Live2DCanvas()
 {
     m_timer->stop();
-    if (m_loaded && context()) {
+    // 上下文已经失效时不要再 makeCurrent，否则容易崩在驱动里；
+    // 这时 GL 对象交给进程退出回收。
+    QOpenGLContext *ctx = context();
+    if (ctx && !ctx->isValid()) {
+        live2dTraceLog(QStringLiteral("析构：上下文已失效，跳过 GL 释放"));
+        m_loaded = false;
+        return;
+    }
+    if (m_loaded && ctx) {
         makeCurrent();
         m_model.release();
         doneCurrent();
@@ -97,13 +105,16 @@ void Live2DCanvas::loadModel()
         m_error = QStringLiteral("未指定模型文件");
         return;
     }
+    live2dTraceLog(QStringLiteral("画布加载：%1").arg(m_path));
     QString error;
     if (!m_model.load(m_path, qMax(1, width()), qMax(1, height()), &error)) {
         m_error = error;
+        live2dTraceLog(QStringLiteral("画布加载失败：%1").arg(error));
         qWarning("live2d: %s", qPrintable(error));
         return;
     }
     m_loaded = true;
+    live2dTraceLog(QStringLiteral("画布就绪，等待首帧"));
 }
 
 void Live2DCanvas::paintGL()
@@ -111,7 +122,15 @@ void Live2DCanvas::paintGL()
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     if (!m_loaded || m_contextLost) {
+        if (!m_paintLogged) {
+            m_paintLogged = true;
+            live2dTraceLog(QStringLiteral("首帧：模型未加载，只清屏"));
+        }
         return;
+    }
+    if (!m_paintLogged) {
+        m_paintLogged = true;
+        live2dTraceLog(QStringLiteral("首帧：开始绘制模型"));
     }
 
     const qint64 now = m_clock.elapsed();

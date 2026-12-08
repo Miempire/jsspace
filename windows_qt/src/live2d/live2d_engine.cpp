@@ -10,11 +10,20 @@
 #include "live2d_engine.h"
 
 #include <QByteArray>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QOpenGLContext>
 #include <QPair>
 #include <QRandomGenerator>
+#include <QStandardPaths>
+#include <QStringList>
 #include <QVector>
 #include <QtDebug>
 
@@ -125,7 +134,110 @@ Csm::CubismIdHandle idOf(const char *name)
     return Csm::CubismFramework::GetIdManager()->GetId(name);
 }
 
+/// 逐阶段写日志：Live2D 崩溃多半是访问冲突，没有异常可抓，
+/// 有了这个文件至少能知道挂在「加载模型 / 建纹理 / 首帧绘制」哪一步。
+void live2dTrace(const QString &message)
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dir);
+    QFile file(QDir(dir).filePath(QStringLiteral("live2d.log")));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        return;
+    }
+    file.write(QStringLiteral("[%1] %2\n")
+                   .arg(QDateTime::currentDateTime().toString(Qt::ISODate), message)
+                   .toUtf8());
+}
+
+/// 在模型目录里解析声明过的文件。
+/// model3.json 里的路径大小写、子目录位置常常和实际解压结果对不上，
+/// 直接拼路径会读不到文件，缺纹理时渲染阶段就会越界崩溃。
+QString resolveModelFile(const QString &homeDir, const QString &declared)
+{
+    if (declared.isEmpty()) {
+        return QString();
+    }
+    const QDir home(homeDir);
+    const QString direct = home.filePath(declared);
+    if (QFileInfo::exists(direct)) {
+        return direct;
+    }
+
+    const QString fileName = QFileInfo(declared).fileName();
+    const QFileInfoList subdirs =
+        home.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &subdir : subdirs) {
+        const QString candidate = QDir(subdir.absoluteFilePath()).filePath(fileName);
+        if (QFileInfo::exists(candidate)) {
+            return candidate;
+        }
+    }
+
+    const QFileInfoList files = home.entryInfoList(QDir::Files, QDir::Name);
+    for (const QFileInfo &file : files) {
+        if (file.fileName().compare(fileName, Qt::CaseInsensitive) == 0) {
+            return file.absoluteFilePath();
+        }
+    }
+    for (const QFileInfo &subdir : subdirs) {
+        const QFileInfoList nested =
+            QDir(subdir.absoluteFilePath()).entryInfoList(QDir::Files, QDir::Name);
+        for (const QFileInfo &file : nested) {
+            if (file.fileName().compare(fileName, Qt::CaseInsensitive) == 0) {
+                return file.absoluteFilePath();
+            }
+        }
+    }
+    return QString();
+}
+
 } // namespace
+
+void live2dTraceLog(const QString &message)
+{
+    live2dTrace(message);
+}
+
+QString live2dValidatePackage(const QString &modelJsonPath)
+{
+    QFile file(modelJsonPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QStringLiteral("无法读取 model3.json");
+    }
+    QJsonParseError parseError{};
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (document.isNull()) {
+        return QStringLiteral("model3.json 解析失败");
+    }
+    const QString home = QFileInfo(modelJsonPath).absolutePath();
+    const QJsonObject references =
+        document.object().value(QStringLiteral("FileReferences")).toObject();
+
+    const QString model = references.value(QStringLiteral("Moc")).toString();
+    if (model.isEmpty()) {
+        return QStringLiteral("model3.json 缺少 Moc 字段");
+    }
+    if (resolveModelFile(home, model).isEmpty()) {
+        return QStringLiteral("缺少模型文件：%1").arg(model);
+    }
+
+    const QJsonArray textures = references.value(QStringLiteral("Textures")).toArray();
+    if (textures.isEmpty()) {
+        return QStringLiteral("model3.json 没有声明纹理");
+    }
+    QStringList missing;
+    for (const QJsonValue &value : textures) {
+        const QString name = value.toString();
+        if (name.isEmpty() || resolveModelFile(home, name).isEmpty()) {
+            missing.append(name.isEmpty() ? QStringLiteral("(空名)") : name);
+        }
+    }
+    if (!missing.isEmpty()) {
+        return QStringLiteral("模型缺少纹理：%1（模型包可能不完整）")
+            .arg(missing.mid(0, 4).join(QStringLiteral("、")));
+    }
+    return QString();
+}
 
 class Live2DModelImpl : public Csm::CubismUserModel
 {
@@ -174,6 +286,8 @@ private:
     QMap<QString, QPair<float, float>> m_customParameters;
     int m_width = 1;
     int m_height = 1;
+    /// 模型声明的纹理数量：实际加载数少于它时禁止绘制，避免渲染器越界。
+    int m_textureCount = 0;
     float m_lipSync = -1.0f;
     Csm::CubismIdHandle m_idAngleX = nullptr;
     Csm::CubismIdHandle m_idAngleY = nullptr;
@@ -186,7 +300,9 @@ private:
 
 bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QString *error)
 {
+    live2dTrace(QStringLiteral("开始加载模型：%1 (%2x%3)").arg(jsonPath).arg(width).arg(height));
     if (!ensureFramework(error)) {
+        live2dTrace(QStringLiteral("框架初始化失败：%1").arg(error ? *error : QString()));
         return false;
     }
     const QFileInfo info(jsonPath);
@@ -229,11 +345,14 @@ bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QStri
 
     m_width = qMax(1, width);
     m_height = qMax(1, height);
+    live2dTrace(QStringLiteral("创建渲染器 %1x%2").arg(m_width).arg(m_height));
     CreateRenderer(static_cast<Csm::csmUint32>(m_width),
                    static_cast<Csm::csmUint32>(m_height));
     if (!setupTextures(error)) {
+        live2dTrace(QStringLiteral("纹理阶段失败：%1").arg(error ? *error : QString()));
         return false;
     }
+    live2dTrace(QStringLiteral("模型加载完成"));
     return true;
 }
 
@@ -246,14 +365,18 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
 
     // ---- moc3 ----
     if (strcmp(setting->GetModelFileName(), "") != 0) {
-        path = m_homeDir + QLatin1Char('/') + QString::fromUtf8(setting->GetModelFileName());
-        const QByteArray buffer = readFile(path, nullptr);
+        const QString declared = QString::fromUtf8(setting->GetModelFileName());
+        path = resolveModelFile(m_homeDir, declared);
+        live2dTrace(QStringLiteral("moc3: %1 → %2")
+                        .arg(declared, path.isEmpty() ? QStringLiteral("(缺失)") : path));
+        const QByteArray buffer = path.isEmpty() ? QByteArray() : readFile(path, nullptr);
         if (!buffer.isEmpty()) {
             LoadModel(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
                       static_cast<Csm::csmSizeInt>(buffer.size()));
         }
     }
     if (!GetModel()) {
+        live2dTrace(QStringLiteral("moc3 加载失败，放弃该模型"));
         return;
     }
 
@@ -261,8 +384,8 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
     const int expressionCount = setting->GetExpressionCount();
     for (int i = 0; i < expressionCount; ++i) {
         const QString name = QString::fromUtf8(setting->GetExpressionName(i));
-        const QString file = m_homeDir + QLatin1Char('/')
-                             + QString::fromUtf8(setting->GetExpressionFileName(i));
+        const QString file =
+            resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetExpressionFileName(i)));
         const QByteArray buffer = readFile(file, nullptr);
         if (buffer.isEmpty()) {
             continue;
@@ -281,7 +404,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
 
     // ---- 物理 ----
     if (strcmp(setting->GetPhysicsFileName(), "") != 0) {
-        path = m_homeDir + QLatin1Char('/') + QString::fromUtf8(setting->GetPhysicsFileName());
+        path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetPhysicsFileName()));
         const QByteArray buffer = readFile(path, nullptr);
         if (!buffer.isEmpty()) {
             LoadPhysics(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
@@ -291,7 +414,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
 
     // ---- 姿势 ----
     if (strcmp(setting->GetPoseFileName(), "") != 0) {
-        path = m_homeDir + QLatin1Char('/') + QString::fromUtf8(setting->GetPoseFileName());
+        path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetPoseFileName()));
         const QByteArray buffer = readFile(path, nullptr);
         if (!buffer.isEmpty()) {
             LoadPose(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
@@ -326,7 +449,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
 
     // ---- 用户数据 ----
     if (strcmp(setting->GetUserDataFile(), "") != 0) {
-        path = m_homeDir + QLatin1Char('/') + QString::fromUtf8(setting->GetUserDataFile());
+        path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetUserDataFile()));
         const QByteArray buffer = readFile(path, nullptr);
         if (!buffer.isEmpty()) {
             LoadUserData(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
@@ -382,9 +505,9 @@ void Live2DModelImpl::preloadMotionGroup(const QString &group)
     const int count = m_setting->GetMotionCount(group.toStdString().c_str());
     for (int i = 0; i < count; ++i) {
         const QString key = QStringLiteral("%1_%2").arg(group).arg(i);
-        const QString file = m_homeDir + QLatin1Char('/')
-                             + QString::fromUtf8(m_setting->GetMotionFileName(
-                                   group.toStdString().c_str(), i));
+        const QString file = resolveModelFile(
+            m_homeDir,
+            QString::fromUtf8(m_setting->GetMotionFileName(group.toStdString().c_str(), i)));
         const QByteArray buffer = readFile(file, nullptr);
         if (buffer.isEmpty()) {
             continue;
@@ -418,14 +541,30 @@ bool Live2DModelImpl::setupTextures(QString *error)
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const int textureCount = m_setting->GetTextureCount();
+    live2dTrace(QStringLiteral("纹理声明数：%1").arg(textureCount));
+    if (textureCount <= 0) {
+        if (error) {
+            *error = QStringLiteral("模型没有声明任何纹理");
+        }
+        return false;
+    }
+
+    QStringList missing;
     for (int i = 0; i < textureCount; ++i) {
         const char *name = m_setting->GetTextureFileName(i);
         if (!name || strcmp(name, "") == 0) {
+            missing.append(QStringLiteral("#%1(未声明)").arg(i));
             continue;
         }
-        const QString path = m_homeDir + QLatin1Char('/') + QString::fromUtf8(name);
-        QImage image(path);
+        const QString declared = QString::fromUtf8(name);
+        const QString path = resolveModelFile(m_homeDir, declared);
+        QImage image;
+        if (!path.isEmpty()) {
+            image = QImage(path);
+        }
         if (image.isNull()) {
+            missing.append(declared);
+            live2dTrace(QStringLiteral("纹理缺失：%1").arg(declared));
             continue;
         }
         image = image.convertToFormat(QImage::Format_RGBA8888);
@@ -442,6 +581,18 @@ bool Live2DModelImpl::setupTextures(QString *error)
         m_textures.append(texture);
         renderer->BindTexture(static_cast<Csm::csmUint32>(i), texture);
     }
+
+    if (!missing.isEmpty()) {
+        // 缺纹理时渲染器会按下标取纹理，越界就是访问冲突（表现为「召唤即崩溃」）。
+        // 宁可不加载，也不能带着不完整的纹理去画。
+        if (error) {
+            *error = QStringLiteral("模型缺少纹理文件（%1），请确认模型包完整")
+                         .arg(missing.mid(0, 4).join(QStringLiteral("、")));
+        }
+        return false;
+    }
+    m_textureCount = textureCount;
+    live2dTrace(QStringLiteral("纹理加载完成：%1 张").arg(m_textures.size()));
     return true;
 }
 
@@ -455,10 +606,14 @@ void Live2DModelImpl::cleanup()
         _expressionManager->StopAllMotions();
     }
 
-    for (GLuint texture : m_textures) {
-        glDeleteTextures(1, &texture);
+    // 没有当前上下文时调 glDeleteTextures 可能直接崩在驱动里，直接放弃这些 GL 对象。
+    if (QOpenGLContext::currentContext()) {
+        for (GLuint texture : m_textures) {
+            glDeleteTextures(1, &texture);
+        }
     }
     m_textures.clear();
+    m_textureCount = 0;
 
     for (Csm::ACubismMotion *motion : m_motions) {
         Csm::ACubismMotion::Delete(motion);
@@ -475,7 +630,7 @@ void Live2DModelImpl::cleanup()
 
 void Live2DModelImpl::updateModel(float deltaTimeSeconds)
 {
-    if (!GetModel()) {
+    if (!GetModel() || !_motionManager) {
         return;
     }
     m_userTimeSeconds += deltaTimeSeconds;
@@ -529,6 +684,10 @@ void Live2DModelImpl::drawModel()
     if (!GetModel() || !_modelMatrix) {
         return;
     }
+    // 纹理不齐就不画：渲染器按 index 取纹理，缺一张就会越界。
+    if (m_textures.size() < m_textureCount) {
+        return;
+    }
     auto *renderer = GetRenderer<Csm::Rendering::CubismRenderer_OpenGLES2>();
     if (!renderer) {
         return;
@@ -567,6 +726,9 @@ bool Live2DModelImpl::playMotion(const QString &group, int index, int priority)
 
 bool Live2DModelImpl::startMotion(const QString &group, int index, int priority)
 {
+    if (!_motionManager) {
+        return false;
+    }
     const QString key = QStringLiteral("%1_%2").arg(group).arg(index);
     auto *motion = static_cast<Csm::CubismMotion *>(m_motions.value(key, nullptr));
     if (!motion) {

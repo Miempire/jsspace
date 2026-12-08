@@ -3655,6 +3655,14 @@ bool MainWindow::handleLive2DCommand(
                                 "或指定内置模型名（如 Haru）"));
             return true;
         }
+        // 缺纹理是「召唤即崩溃」最常见的原因，建窗口前先拦下来。
+        const QString packageError = live2dValidatePackage(modelPath);
+        if (!packageError.isEmpty()) {
+            live2dTraceLog(QStringLiteral("模型包校验失败：%1（%2）")
+                               .arg(packageError, modelPath));
+            fail(packageError);
+            return true;
+        }
 
         PetWindow::Options options;
         options.size =
