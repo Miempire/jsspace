@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QString>
+
 /// 安装进程级「未处理异常」过滤器。
 ///
 /// Live2D / OpenGL 的崩溃基本是访问冲突（0xC0000005），C++ 异常接不住，
