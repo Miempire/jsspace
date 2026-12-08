@@ -2840,6 +2840,8 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
       available: function () { return call('live2d.available'); },
       create: function (options) { return call('live2d.create', options || {}); },
       pickModel: function () { return call('live2d.pickModel'); },
+      downloadModel: function (options) { return call('live2d.downloadModel', options || {}); },
+      removeModel: function (name) { return call('live2d.removeModel', { name: name }); },
       playMotion: function (options) { return call('live2d.playMotion', options || {}); },
       expression: function (options) { return call('live2d.expression', options || {}); },
       lookAt: function (options) { return call('live2d.lookAt', options || {}); },
@@ -3525,7 +3527,7 @@ bool MainWindow::handleLive2DCommand(
 
     if (method == QStringLiteral("live2d.available")) {
         QJsonObject result;
-        QJsonArray models;
+        QStringList models;
 #ifdef JSSPACE_HAS_LIVE2D
         result.insert(QStringLiteral("available"), true);
         const QDir builtinDir(QCoreApplication::applicationDirPath()
@@ -3539,10 +3541,16 @@ bool MainWindow::handleLive2DCommand(
                 models.append(dir.fileName());
             }
         }
+        // 网页通过 live2d.downloadModel 下载到数据目录的模型也一并列出。
+        for (const QString &name : assetService()->modelNames()) {
+            if (!models.contains(name)) {
+                models.append(name);
+            }
+        }
 #else
         result.insert(QStringLiteral("available"), false);
 #endif
-        result.insert(QStringLiteral("models"), models);
+        result.insert(QStringLiteral("models"), QJsonArray::fromStringList(models));
         reply(true, result);
         return true;
     }
@@ -3557,6 +3565,39 @@ bool MainWindow::handleLive2DCommand(
             QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
         QJsonObject result;
         result.insert(QStringLiteral("dir"), dir);
+        reply(true, result);
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.downloadModel")) {
+        const QString url = params.value(QStringLiteral("url")).toString();
+        if (url.isEmpty()) {
+            fail(QStringLiteral("缺少 url"));
+            return true;
+        }
+        assetService()->downloadModel(
+            url, params.value(QStringLiteral("name")).toString(), this,
+            [reply](bool ok, const QJsonObject &result, const QString &error) {
+                if (ok) {
+                    reply(true, result);
+                } else {
+                    QJsonObject payload;
+                    payload.insert(QStringLiteral("error"), error);
+                    reply(false, payload);
+                }
+            });
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.removeModel")) {
+        const QString name = params.value(QStringLiteral("name")).toString();
+        QString error;
+        if (!assetService()->removeModel(name, &error)) {
+            fail(error);
+            return true;
+        }
+        QJsonObject result;
+        result.insert(QStringLiteral("name"), name);
         reply(true, result);
         return true;
     }
@@ -3604,6 +3645,10 @@ bool MainWindow::handleLive2DCommand(
             }
             modelPath = findModelJson(QCoreApplication::applicationDirPath()
                                       + QStringLiteral("/live2d/") + name);
+            if (modelPath.isEmpty()) {
+                // 退回到 live2d.downloadModel 下载到数据目录的模型。
+                modelPath = assetService()->findModelJson(name);
+            }
         }
         if (modelPath.isEmpty()) {
             fail(QStringLiteral("未找到 model3.json：请用 live2d.pickModel 选择模型文件夹，"

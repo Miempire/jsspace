@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -10,6 +11,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSharedPointer>
@@ -20,6 +22,8 @@
 namespace {
 
 constexpr qint64 kMaxAssetBytes = 20 * 1024 * 1024; // 单个素材最大 20MB
+constexpr qint64 kMaxModelPackageBytes = 100 * 1024 * 1024;   // 模型包最大 100MB
+constexpr qint64 kMaxModelExtractedBytes = 512 * 1024 * 1024; // 解压后最大 512MB
 
 QStringList imageSuffixes()
 {
@@ -32,6 +36,55 @@ QStringList audioSuffixes()
 {
     return {QStringLiteral("mp3"), QStringLiteral("wav"), QStringLiteral("ogg"),
             QStringLiteral("flac"), QStringLiteral("m4a"), QStringLiteral("aac")};
+}
+
+/// 在目录本身或下一层子目录中查找 model3.json（兼容 zip 内自带一层目录）。
+QString findModelJsonIn(const QString &dir)
+{
+    const QDir directory(dir);
+    if (!directory.exists()) {
+        return QString();
+    }
+    const QFileInfoList files = directory.entryInfoList(
+        QStringList{QStringLiteral("*.model3.json")}, QDir::Files, QDir::Name);
+    if (!files.isEmpty()) {
+        return files.first().absoluteFilePath();
+    }
+    const QFileInfoList subdirs =
+        directory.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &subdir : subdirs) {
+        const QFileInfoList nested = QDir(subdir.absoluteFilePath())
+            .entryInfoList(QStringList{QStringLiteral("*.model3.json")},
+                           QDir::Files, QDir::Name);
+        if (!nested.isEmpty()) {
+            return nested.first().absoluteFilePath();
+        }
+    }
+    return QString();
+}
+
+bool copyDirectory(const QString &from, const QString &to)
+{
+    QDir source(from);
+    if (!source.exists()) {
+        return false;
+    }
+    if (!QDir().mkpath(to)) {
+        return false;
+    }
+    const QFileInfoList entries =
+        source.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo &entry : entries) {
+        const QString target = QDir(to).filePath(entry.fileName());
+        if (entry.isDir()) {
+            if (!copyDirectory(entry.absoluteFilePath(), target)) {
+                return false;
+            }
+        } else if (!QFile::copy(entry.absoluteFilePath(), target)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -384,6 +437,325 @@ bool AssetService::resolveLocal(const QString &value, QString *fullPath) const
         *fullPath = info.absoluteFilePath();
     }
     return true;
+}
+
+QString AssetService::modelRootDir() const
+{
+    const QString base =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString root = QDir(base).filePath(QStringLiteral("live2d-assets"));
+    QDir().mkpath(root);
+    return root;
+}
+
+QStringList AssetService::modelNames() const
+{
+    QStringList names;
+    const QDir root(modelRootDir());
+    const QFileInfoList dirs =
+        root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &dir : dirs) {
+        if (dir.fileName().startsWith(QLatin1Char('.'))) {
+            continue;
+        }
+        if (!findModelJsonIn(dir.absoluteFilePath()).isEmpty()) {
+            names.append(dir.fileName());
+        }
+    }
+    return names;
+}
+
+QString AssetService::findModelJson(const QString &name) const
+{
+    const QString clean = sanitizeBase(name);
+    if (clean.isEmpty()) {
+        return QString();
+    }
+    return findModelJsonIn(QDir(modelRootDir()).filePath(clean));
+}
+
+bool AssetService::removeModel(const QString &name, QString *error)
+{
+    const QString clean = sanitizeBase(name);
+    if (clean.isEmpty() || name.contains(QLatin1Char('/'))
+        || name.contains(QLatin1Char('\\'))) {
+        if (error) {
+            *error = QStringLiteral("模型名称不合法");
+        }
+        return false;
+    }
+    const QString dir = QDir(modelRootDir()).filePath(clean);
+    if (!QFileInfo(dir).isDir()) {
+        if (error) {
+            *error = QStringLiteral("模型不存在：%1").arg(name);
+        }
+        return false;
+    }
+    if (!QDir(dir).removeRecursively()) {
+        if (error) {
+            *error = QStringLiteral("无法删除模型：%1").arg(name);
+        }
+        return false;
+    }
+    return true;
+}
+
+void AssetService::downloadModel(const QString &url, const QString &name,
+                                 QWidget *parent, DownloadCallback done)
+{
+    const QUrl remote(url);
+    const QString scheme = remote.scheme().toLower();
+    if (!remote.isValid()
+        || (scheme != QStringLiteral("http") && scheme != QStringLiteral("https"))) {
+        done(false, QJsonObject(), QStringLiteral("只允许下载 http/https 模型包"));
+        return;
+    }
+    const QString host = remote.host().toLower();
+    if (host.isEmpty()) {
+        done(false, QJsonObject(), QStringLiteral("无效的下载地址"));
+        return;
+    }
+
+    if (!isAllowedHost(host)) {
+        const auto answer = QMessageBox::question(
+            parent, QStringLiteral("允许下载 Live2D 模型"),
+            QStringLiteral("网页请求从外部站点下载 Live2D 模型：\n\n%1\n\n"
+                           "模型包会被解压并保存在本机，同意后记住这个站点。")
+                .arg(host),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            done(false, QJsonObject(), QStringLiteral("用户拒绝了该站点的下载"));
+            return;
+        }
+        allowHost(host);
+    }
+
+    QString base = QFileInfo(name).completeBaseName();
+    if (base.isEmpty()) {
+        base = QFileInfo(remote.fileName()).completeBaseName();
+    }
+    base = sanitizeBase(base);
+    if (base.isEmpty()) {
+        base = QStringLiteral("model");
+    }
+
+    const QString root = modelRootDir();
+    const QString finalDir = QDir(root).filePath(base);
+
+    // 同名模型已存在且结构完整时直接复用，避免每次创建都重新下载几十 MB。
+    const QString cachedJson = findModelJsonIn(finalDir);
+    if (!cachedJson.isEmpty()) {
+        QJsonObject result;
+        result.insert(QStringLiteral("name"), base);
+        result.insert(QStringLiteral("dir"), finalDir);
+        result.insert(QStringLiteral("model"),
+                      QFileInfo(cachedJson).completeBaseName());
+        result.insert(QStringLiteral("cached"), true);
+        done(true, result, QString());
+        return;
+    }
+    if (QFileInfo::exists(finalDir)) {
+        QDir(finalDir).removeRecursively(); // 上次失败留下的残缺目录
+    }
+
+    const QString zipPath = QDir(root).filePath(QLatin1Char('.') + base
+                                                + QStringLiteral(".zip.part"));
+    QFile::remove(zipPath);
+
+    QNetworkRequest request(remote);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("JSSpaceClient/1.6.18"));
+    QNetworkReply *reply = m_network->get(request);
+
+    auto file = QSharedPointer<QFile>::create(zipPath);
+    if (!file->open(QIODevice::WriteOnly)) {
+        reply->deleteLater();
+        done(false, QJsonObject(), QStringLiteral("无法写入模型目录"));
+        return;
+    }
+    auto total = QSharedPointer<qint64>::create(0);
+    auto stalled = QSharedPointer<bool>::create(false);
+
+    auto *watchdog = new QTimer(reply);
+    watchdog->setSingleShot(true);
+    watchdog->setInterval(60000);
+    connect(watchdog, &QTimer::timeout, this, [reply, stalled]() {
+        if (reply->isRunning()) {
+            *stalled = true;
+            reply->abort();
+        }
+    });
+    watchdog->start();
+
+    connect(reply, &QNetworkReply::readyRead, this,
+            [reply, file, total, watchdog]() {
+                const QByteArray chunk = reply->readAll();
+                if (chunk.isEmpty()) {
+                    return;
+                }
+                *total += chunk.size();
+                if (*total > kMaxModelPackageBytes) {
+                    reply->abort();
+                    return;
+                }
+                file->write(chunk);
+                watchdog->start();
+            });
+
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, file, total, stalled, zipPath, root, finalDir, base, done]() {
+                file->close();
+                const auto cleanupZip = [&zipPath]() { QFile::remove(zipPath); };
+
+                if (*stalled) {
+                    cleanupZip();
+                    reply->deleteLater();
+                    done(false, QJsonObject(),
+                         QStringLiteral("下载超时：60 秒没有收到数据，请检查网络后重试"));
+                    return;
+                }
+                if (*total > kMaxModelPackageBytes) {
+                    cleanupZip();
+                    reply->deleteLater();
+                    done(false, QJsonObject(), QStringLiteral("模型包超过 100MB 限制"));
+                    return;
+                }
+                if (reply->error() != QNetworkReply::NoError) {
+                    cleanupZip();
+                    const QString reason = reply->errorString();
+                    reply->deleteLater();
+                    done(false, QJsonObject(), QStringLiteral("下载失败：%1").arg(reason));
+                    return;
+                }
+                const QString contentType =
+                    reply->header(QNetworkRequest::ContentTypeHeader)
+                        .toString()
+                        .toLower();
+                if (contentType.startsWith(QStringLiteral("text/html"))) {
+                    cleanupZip();
+                    reply->deleteLater();
+                    done(false, QJsonObject(),
+                         QStringLiteral("下载地址返回的是网页，不是模型包"));
+                    return;
+                }
+                if (*total <= 0) {
+                    cleanupZip();
+                    reply->deleteLater();
+                    done(false, QJsonObject(), QStringLiteral("下载到的模型包是空文件"));
+                    return;
+                }
+                reply->deleteLater();
+
+                // Windows 10 1803+ 自带 bsdtar，可直接解压 zip，避免引入第三方解压库。
+                const QString tar = QStandardPaths::findExecutable(QStringLiteral("tar"));
+                if (tar.isEmpty()) {
+                    cleanupZip();
+                    done(false, QJsonObject(),
+                         QStringLiteral("系统缺少 tar，无法解压模型包"));
+                    return;
+                }
+                const QString tmpRoot =
+                    QDir(root).filePath(QStringLiteral(".tmp-%1-%2")
+                                            .arg(base)
+                                            .arg(QDateTime::currentMSecsSinceEpoch()));
+                QDir().mkpath(tmpRoot);
+
+                auto *process = new QProcess(this);
+                process->setProgram(tar);
+                process->setArguments({QStringLiteral("-xf"), zipPath,
+                                       QStringLiteral("-C"), tmpRoot});
+                connect(process,
+                        QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                        this,
+                        [process, zipPath, tmpRoot, finalDir, base, done](
+                            int exitCode, QProcess::ExitStatus status) {
+                            const QString stderrText =
+                                QString::fromLocal8Bit(process->readAllStandardError())
+                                    .trimmed();
+                            process->deleteLater();
+                            QFile::remove(zipPath);
+
+                            const auto fail = [&tmpRoot, &done](const QString &message) {
+                                QDir(tmpRoot).removeRecursively();
+                                done(false, QJsonObject(), message);
+                            };
+
+                            if (status != QProcess::NormalExit || exitCode != 0) {
+                                fail(QStringLiteral("解压模型包失败：%1")
+                                         .arg(stderrText.isEmpty()
+                                                  ? QStringLiteral("未知错误")
+                                                  : stderrText));
+                                return;
+                            }
+
+                            // 防止 zip 路径穿越：解压结果必须全部位于临时目录内。
+                            const QString canonicalRoot =
+                                QFileInfo(tmpRoot).canonicalFilePath();
+                            qint64 extracted = 0;
+                            QDirIterator it(tmpRoot, QDir::Files | QDir::NoDotAndDotDot,
+                                            QDirIterator::Subdirectories);
+                            while (it.hasNext()) {
+                                const QFileInfo info(it.next());
+                                extracted += info.size();
+                                if (extracted > kMaxModelExtractedBytes) {
+                                    fail(QStringLiteral("解压后的模型超过 512MB 限制"));
+                                    return;
+                                }
+                                const QString canonical = info.canonicalFilePath();
+                                if (canonicalRoot.isEmpty()
+                                    || !canonical.startsWith(canonicalRoot
+                                                             + QLatin1Char('/'))) {
+                                    fail(QStringLiteral("模型包目录结构不合法"));
+                                    return;
+                                }
+                            }
+
+                            const QString json = findModelJsonIn(tmpRoot);
+                            if (json.isEmpty()) {
+                                fail(QStringLiteral("模型包里没有 .model3.json"));
+                                return;
+                            }
+                            const QString sourceDir =
+                                QFileInfo(json).absolutePath();
+
+                            if (QFileInfo::exists(finalDir)) {
+                                QDir(finalDir).removeRecursively();
+                            }
+                            bool moved = false;
+                            if (sourceDir == tmpRoot) {
+                                moved = QDir().rename(tmpRoot, finalDir);
+                            } else {
+                                moved = QDir().rename(sourceDir, finalDir);
+                            }
+                            if (!moved) {
+                                if (!copyDirectory(sourceDir, finalDir)) {
+                                    fail(QStringLiteral("无法保存模型目录"));
+                                    return;
+                                }
+                            }
+                            if (QDir(tmpRoot).exists()) {
+                                QDir(tmpRoot).removeRecursively();
+                            }
+                            const QString savedJson = findModelJsonIn(finalDir);
+                            if (savedJson.isEmpty()) {
+                                QDir(finalDir).removeRecursively();
+                                done(false, QJsonObject(),
+                                     QStringLiteral("模型保存后校验失败"));
+                                return;
+                            }
+
+                            QJsonObject result;
+                            result.insert(QStringLiteral("name"), base);
+                            result.insert(QStringLiteral("dir"), finalDir);
+                            result.insert(QStringLiteral("model"),
+                                          QFileInfo(savedJson).completeBaseName());
+                            result.insert(QStringLiteral("cached"), false);
+                            done(true, result, QString());
+                        });
+                process->start();
+            });
 }
 
 QString AssetService::typeFromSuffix(const QString &suffix)

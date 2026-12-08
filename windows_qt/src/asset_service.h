@@ -42,6 +42,18 @@ public:
     /// 删除指定素材（名称或素材目录内的路径）。
     bool removeAsset(const QString &name, QString *error);
 
+    /// Live2D 模型存放目录（数据目录下的 live2d-assets）。
+    QString modelRootDir() const;
+    /// 已下载并校验通过的模型目录名。
+    QStringList modelNames() const;
+    /// 按模型名查找已下载模型的 model3.json，找不到返回空。
+    QString findModelJson(const QString &name) const;
+    /// 下载 .zip 模型包，解压并校验后保存到模型目录，返回 { name, dir }。
+    void downloadModel(const QString &url, const QString &name, QWidget *parent,
+                       DownloadCallback done);
+    /// 删除已下载的模型目录。
+    bool removeModel(const QString &name, QString *error);
+
     /// 把网页传来的名称/路径解析成素材目录内的本地绝对路径。
     bool resolveLocal(const QString &value, QString *fullPath) const;
 
