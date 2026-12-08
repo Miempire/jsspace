@@ -10,9 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
-#include <QList>
 #include <QMessageBox>
-#include <QPair>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -43,56 +41,29 @@ QStringList audioSuffixes()
             QStringLiteral("flac"), QStringLiteral("m4a"), QStringLiteral("aac")};
 }
 
-/// 广度优先收集 model3.json，短路径优先。
-/// 仓库整包下载时模型可能挂在 repo/sub/models/x/x.model3.json 这种深层路径上。
-QStringList findModelJsonCandidates(const QString &dir, int maxDepth)
+/// 在目录本身或下一层子目录中查找 model3.json（兼容 zip 内自带一层目录）。
+QString findModelJsonIn(const QString &dir)
 {
-    QStringList found;
-    const QDir root(dir);
-    if (!root.exists()) {
-        return found;
-    }
-
-    QList<QPair<QString, int>> queue;
-    queue.append({root.absolutePath(), 0});
-    while (!queue.isEmpty()) {
-        const QPair<QString, int> item = queue.takeFirst();
-        const QDir current(item.first);
-        const QFileInfoList files = current.entryInfoList(
-            QStringList{QStringLiteral("*.model3.json")}, QDir::Files, QDir::Name);
-        for (const QFileInfo &file : files) {
-            found.append(file.absoluteFilePath());
-        }
-        if (item.second >= maxDepth) {
-            continue;
-        }
-        const QFileInfoList subdirs =
-            current.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        for (const QFileInfo &subdir : subdirs) {
-            queue.append({subdir.absoluteFilePath(), item.second + 1});
-        }
-    }
-    return found;
-}
-
-/// 查 model3.json；preferName 命中时优先返回路径里带这个名字的那个
-/// （整仓库下载时一个包里可能有好几个模型）。
-QString findModelJsonIn(const QString &dir, int maxDepth = 4,
-                        const QString &preferName = QString())
-{
-    const QStringList candidates = findModelJsonCandidates(dir, maxDepth);
-    if (candidates.isEmpty()) {
+    const QDir directory(dir);
+    if (!directory.exists()) {
         return QString();
     }
-    if (!preferName.isEmpty()) {
-        const QString needle = preferName.toLower();
-        for (const QString &candidate : candidates) {
-            if (candidate.toLower().contains(needle)) {
-                return candidate;
-            }
+    const QFileInfoList files = directory.entryInfoList(
+        QStringList{QStringLiteral("*.model3.json")}, QDir::Files, QDir::Name);
+    if (!files.isEmpty()) {
+        return files.first().absoluteFilePath();
+    }
+    const QFileInfoList subdirs =
+        directory.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &subdir : subdirs) {
+        const QFileInfoList nested = QDir(subdir.absoluteFilePath())
+            .entryInfoList(QStringList{QStringLiteral("*.model3.json")},
+                           QDir::Files, QDir::Name);
+        if (!nested.isEmpty()) {
+            return nested.first().absoluteFilePath();
         }
     }
-    return candidates.first();
+    return QString();
 }
 
 /// 网页常把「详情页 / GitHub blob 页」当下载地址传过来，这里换成真正的文件地址。
@@ -104,11 +75,7 @@ QString normalizeModelUrl(const QUrl &url)
     if ((host == QStringLiteral("github.com") || host == QStringLiteral("www.github.com"))
         && parts.size() >= 5) {
         // /owner/repo/blob/ref/path → raw.githubusercontent.com/owner/repo/ref/path
-        // 但 .model3.json 本身不能当文件下载，要留给「整仓 zip」那条路。
         if (parts.at(2) == QStringLiteral("blob") || parts.at(2) == QStringLiteral("raw")) {
-            if (parts.last().endsWith(QLatin1String(".model3.json"), Qt::CaseInsensitive)) {
-                return url.toString();
-            }
             const QString ref = parts.at(3);
             const QString filePath = parts.mid(4).join(QLatin1Char('/'));
             return QStringLiteral("https://raw.githubusercontent.com/%1/%2/%3/%4")
@@ -141,54 +108,6 @@ bool isGitHubPageUrl(const QUrl &url)
         return false;
     }
     return true;
-}
-
-/// GitHub 仓库页 / 目录页 / 模型描述文件 → 整仓 zip 地址（codeload）。
-/// Live2D 模型经常是仓库里的一个文件夹，既没有 Release 也没有 zip 资源，
-/// 这时直接下整仓 zip，再把里面那个模型目录摘出来。
-QString githubArchiveUrlFor(const QUrl &url)
-{
-    const QString host = url.host().toLower();
-    if (host != QStringLiteral("github.com") && host != QStringLiteral("www.github.com")) {
-        return QString();
-    }
-    const QStringList parts = url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
-    if (parts.size() < 2) {
-        return QString();
-    }
-    const QString owner = parts.at(0);
-    const QString repo = parts.at(1);
-    QString ref = QStringLiteral("HEAD");
-
-    if (parts.size() > 2) {
-        const QString kind = parts.at(2);
-        if (kind != QStringLiteral("tree") && kind != QStringLiteral("blob")) {
-            return QString(); // issues / pulls / wiki 等不按整仓处理
-        }
-        if (parts.size() < 4) {
-            return QString();
-        }
-        if (kind == QStringLiteral("blob")
-            && !parts.last().endsWith(QLatin1String(".model3.json"), Qt::CaseInsensitive)) {
-            return QString(); // 其它单文件走 raw 直链
-        }
-        ref = parts.at(3);
-    }
-    return QStringLiteral("https://codeload.github.com/%1/%2/zip/%3").arg(owner, repo, ref);
-}
-
-/// 下载失败的排查日志，写到数据目录，方便用户直接发过来。
-void appendDownloadLog(const QString &message)
-{
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dir);
-    QFile file(QDir(dir).filePath(QStringLiteral("live2d-download.log")));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) {
-        return;
-    }
-    file.write(QStringLiteral("[%1] %2\n")
-                   .arg(QDateTime::currentDateTime().toString(Qt::ISODate), message)
-                   .toUtf8());
 }
 
 /// 按文件头判断是不是 zip：不信任 Content-Type，很多站点会把它标成网页。
@@ -737,17 +656,6 @@ void AssetService::downloadModel(const QString &url, const QString &name,
     // 网页经常把「模型详情页 / GitHub 仓库页 / 发布页」直接当下载地址传过来。
     // 先归一化成文件地址；GitHub 页面则去 releases 接口里挑 .zip 资产。
     const QUrl normalized(normalizeModelUrl(remote));
-    appendDownloadLog(QStringLiteral("请求下载：%1（原始 %2）").arg(normalized.toString(),
-                                                                  remote.toString()));
-
-    // 仓库/目录页 → 先下整仓 zip；模型目录会在解压后按名字挑出来。
-    const QString archiveUrl = githubArchiveUrlFor(normalized);
-    if (!archiveUrl.isEmpty()) {
-        appendDownloadLog(QStringLiteral("按 GitHub 仓库整包下载：%1").arg(archiveUrl));
-        fetchModelPackage(QUrl(archiveUrl), base, finalDir, done, 0);
-        return;
-    }
-
     if (isGitHubPageUrl(normalized)) {
         resolveGitHubAsset(normalized,
                            [this, base, finalDir, done](const QUrl &asset, const QString &error) {
@@ -921,24 +829,14 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                 }
                 if (reply->error() != QNetworkReply::NoError) {
                     cleanupZip();
-                    const int status =
-                        reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                     const QString reason = reply->errorString();
-                    const QString where = reply->url().toString();
-                    appendDownloadLog(QStringLiteral("网络错误 status=%1 reason=%2 url=%3")
-                                          .arg(status)
-                                          .arg(reason, where));
                     reply->deleteLater();
-                    done(false, QJsonObject(),
-                         QStringLiteral("下载失败（HTTP %1）：%2　地址：%3")
-                             .arg(status)
-                             .arg(reason, where));
+                    done(false, QJsonObject(), QStringLiteral("下载失败：%1").arg(reason));
                     return;
                 }
                 if (*total <= 0) {
                     cleanupZip();
                     reply->deleteLater();
-                    appendDownloadLog(QStringLiteral("空响应 url=%1").arg(reply->url().toString()));
                     done(false, QJsonObject(), QStringLiteral("下载到的模型包是空文件"));
                     return;
                 }
@@ -947,10 +845,6 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                     reply->header(QNetworkRequest::ContentTypeHeader)
                         .toString()
                         .toLower();
-                appendDownloadLog(QStringLiteral("收到 %1 字节 content-type=%2 url=%3")
-                                      .arg(*total)
-                                      .arg(contentType.isEmpty() ? QStringLiteral("(无)") : contentType,
-                                           reply->url().toString()));
                 // 以文件头为准判断 zip：很多站点把 zip 标成 octet-stream，
                 // 也有把网页当下载地址的情况。
                 if (!fileLooksLikeZip(zipPath)) {
@@ -970,26 +864,14 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                     }
                     cleanupZip();
                     reply->deleteLater();
-                    const QByteArray head = body.left(16);
-                    appendDownloadLog(QStringLiteral("不是 zip：content-type=%1 head=%2 url=%3")
-                                          .arg(contentType.isEmpty() ? QStringLiteral("(无)")
-                                                                     : contentType,
-                                               QString::fromLatin1(head.toHex()),
-                                               reply->url().toString()));
                     const QString hint =
                         contentType.startsWith(QStringLiteral("text/html"))
                             ? QStringLiteral("这个地址返回的是网页，不是模型包")
                             : QStringLiteral("下载到的文件不是 zip 模型包");
                     done(false, QJsonObject(),
-                         QStringLiteral("%1（HTTP %2，%3 字节，content-type %4，开头 %5）。"
-                                        "请传 .zip 直链：GitHub 用 raw 链接或 Release "
-                                        "资源地址；模型在仓库目录里的话直接传目录页地址。")
-                             .arg(hint)
-                             .arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)
-                                      .toInt())
-                             .arg(*total)
-                             .arg(contentType.isEmpty() ? QStringLiteral("未知") : contentType,
-                                  QString::fromLatin1(head.toHex())));
+                         QStringLiteral("%1。请传 .zip 直链：GitHub 用 raw 链接或 Release "
+                                        "资源地址，分享页请先拿到真实下载地址。")
+                             .arg(hint));
                     return;
                 }
                 reply->deleteLater();
@@ -1023,18 +905,12 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                             process->deleteLater();
                             QFile::remove(zipPath);
 
-                            const auto fail = [&tmpRoot, &zipPath, &done](const QString &message) {
+                            const auto fail = [&tmpRoot, &done](const QString &message) {
                                 QDir(tmpRoot).removeRecursively();
-                                QFile::remove(zipPath);
-                                appendDownloadLog(QStringLiteral("失败：%1").arg(message));
                                 done(false, QJsonObject(), message);
                             };
 
                             if (status != QProcess::NormalExit || exitCode != 0) {
-                                appendDownloadLog(
-                                    QStringLiteral("tar 解压失败（退出码 %1）：%2")
-                                        .arg(exitCode)
-                                        .arg(stderrText.left(400)));
                                 fail(QStringLiteral("解压模型包失败：%1")
                                          .arg(stderrText.isEmpty()
                                                   ? QStringLiteral("未知错误")
@@ -1064,15 +940,11 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                                 }
                             }
 
-                            // 整仓下载时模型可能埋在 repo/models/x/x.model3.json，
-                            // 所以搜到 4 层，并优先选路径里带模型名的那个。
-                            const QString json = findModelJsonIn(tmpRoot, 4, base);
+                            const QString json = findModelJsonIn(tmpRoot);
                             if (json.isEmpty()) {
-                                fail(QStringLiteral("模型包里没有 .model3.json"
-                                                    "（只支持 Cubism 3/4 模型）"));
+                                fail(QStringLiteral("模型包里没有 .model3.json"));
                                 return;
                             }
-                            appendDownloadLog(QStringLiteral("找到模型描述：%1").arg(json));
                             const QString sourceDir =
                                 QFileInfo(json).absolutePath();
 
@@ -1094,7 +966,7 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                             if (QDir(tmpRoot).exists()) {
                                 QDir(tmpRoot).removeRecursively();
                             }
-                            const QString savedJson = findModelJsonIn(finalDir, 4, base);
+                            const QString savedJson = findModelJsonIn(finalDir);
                             if (savedJson.isEmpty()) {
                                 QDir(finalDir).removeRecursively();
                                 done(false, QJsonObject(),
@@ -1108,7 +980,6 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
                             result.insert(QStringLiteral("model"),
                                           QFileInfo(savedJson).completeBaseName());
                             result.insert(QStringLiteral("cached"), false);
-                            appendDownloadLog(QStringLiteral("成功：%1 → %2").arg(base, finalDir));
                             done(true, result, QString());
                         });
                 process->start();
