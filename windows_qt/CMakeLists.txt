@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.6.17 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.6.18 LANGUAGES CXX)
 
 # CEF 158 的公开头文件使用了 C++20 的 concepts/requires，必须按 C++20 编译。
 set(CMAKE_CXX_STANDARD 20)
@@ -129,8 +129,8 @@ if(WIN32)
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,6,17,0
- PRODUCTVERSION 1,6,17,0
+ FILEVERSION 1,6,18,0
+ PRODUCTVERSION 1,6,18,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -143,12 +143,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.6.17"
+            VALUE "FileVersion", "1.6.18"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.6.17"
+            VALUE "ProductVersion", "1.6.18"
         END
     END
     BLOCK "VarFileInfo"
@@ -158,6 +158,63 @@ BEGIN
 END
 ]=])
     list(APPEND APP_SOURCES "${APP_VERSION_RC}")
+endif()
+
+# ---------------------------------------------------------------- Live2D
+# Cubism Native SDK 与 GLEW 由 CI 下载到 windows_qt/cubism-sdk、windows_qt/glew-sdk。
+# 两者都带有专有/第三方二进制，不进入仓库；缺失时自动关闭 Live2D 桌宠功能。
+set(JSSPACE_LIVE2D_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/cubism-sdk")
+set(JSSPACE_GLEW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/glew-sdk")
+set(JSSPACE_LIVE2D OFF)
+if(WIN32
+   AND EXISTS "${JSSPACE_LIVE2D_ROOT}/Framework/CMakeLists.txt"
+   AND EXISTS "${JSSPACE_LIVE2D_ROOT}/Core/include/Live2DCubismCore.h"
+   AND EXISTS "${JSSPACE_GLEW_ROOT}/include/GL/glew.h")
+    if(MSVC_VERSION GREATER_EQUAL 1930)
+        set(_jsspace_core_compiler 143)
+    elseif(MSVC_VERSION GREATER_EQUAL 1920)
+        set(_jsspace_core_compiler 142)
+    else()
+        set(_jsspace_core_compiler 141)
+    endif()
+    # 客户端使用 /MD，这里链接同运行库的静态 Core，避免额外分发 DLL。
+    set(_jsspace_core_lib
+        "${JSSPACE_LIVE2D_ROOT}/Core/lib/windows/x86_64/${_jsspace_core_compiler}/Live2DCubismCore_MD.lib")
+    file(GLOB _jsspace_glew_libs
+        "${JSSPACE_GLEW_ROOT}/lib/Release/x64/glew32s.lib"
+        "${JSSPACE_GLEW_ROOT}/lib/x64/glew32s.lib")
+    if(NOT _jsspace_glew_libs)
+        # 官方压缩包偶尔会换一层目录，兜底再找一次。
+        file(GLOB_RECURSE _jsspace_glew_libs "${JSSPACE_GLEW_ROOT}/lib/*/glew32s.lib")
+    endif()
+    if(EXISTS "${_jsspace_core_lib}" AND _jsspace_glew_libs)
+        list(GET _jsspace_glew_libs 0 _jsspace_glew_lib)
+        message(STATUS "启用 Live2D 引擎：${JSSPACE_LIVE2D_ROOT}")
+
+        add_library(Live2DCubismCore STATIC IMPORTED)
+        set_target_properties(Live2DCubismCore PROPERTIES
+            IMPORTED_LOCATION "${_jsspace_core_lib}"
+            INTERFACE_INCLUDE_DIRECTORIES "${JSSPACE_LIVE2D_ROOT}/Core/include")
+
+        # Cubism 官方 CMake 依赖这些变量来挑选渲染后端。
+        set(FRAMEWORK_SOURCE OpenGL)
+        add_subdirectory("${JSSPACE_LIVE2D_ROOT}/Framework"
+                         "${CMAKE_CURRENT_BINARY_DIR}/cubism-framework")
+        set_target_properties(Framework PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+        target_compile_definitions(Framework PUBLIC CSM_TARGET_WIN_GL GLEW_STATIC)
+        target_compile_definitions(Framework PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+        target_include_directories(Framework PUBLIC "${JSSPACE_GLEW_ROOT}/include")
+        target_link_libraries(Framework PUBLIC Live2DCubismCore "${_jsspace_glew_lib}")
+
+        list(APPEND APP_SOURCES
+            src/live2d/live2d_engine.h
+            src/live2d/live2d_engine.cpp
+            src/live2d/live2d_window.h
+            src/live2d/live2d_window.cpp)
+        set(JSSPACE_LIVE2D ON)
+    else()
+        message(WARNING "找到 Cubism SDK 但缺少 Core 库或 GLEW，Live2D 桌宠将被禁用")
+    endif()
 endif()
 
 qt_add_executable(JSSpaceClient WIN32
@@ -304,6 +361,27 @@ if(WIN32)
         endif()
     else()
         message(WARNING "未找到 mdk-sdk，视频回退到 Qt Multimedia")
+    endif()
+
+    # ---------------------------------------------------------- Live2D 运行库
+    if(JSSPACE_LIVE2D)
+        target_link_libraries(JSSpaceClient PRIVATE Framework)
+        target_compile_definitions(JSSpaceClient PRIVATE JSSPACE_HAS_LIVE2D=1 GLEW_STATIC)
+        target_include_directories(JSSpaceClient PRIVATE "${JSSPACE_GLEW_ROOT}/include")
+        # Cubism 渲染器在运行时从 FrameworkShaders 目录读取着色器（路径相对工作目录）。
+        add_custom_command(TARGET JSSpaceClient POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${JSSPACE_LIVE2D_ROOT}/Framework/src/Rendering/OpenGL/Shaders/Standard"
+                    "$<TARGET_FILE_DIR:JSSpaceClient>/FrameworkShaders"
+            COMMENT "复制 Live2D 着色器"
+            VERBATIM)
+        # 内置示例模型（Haru）随包分发，页面可用 model: "Haru" 直接创建。
+        add_custom_command(TARGET JSSpaceClient POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${JSSPACE_LIVE2D_ROOT}/Samples/Resources/Haru"
+                    "$<TARGET_FILE_DIR:JSSpaceClient>/live2d/Haru"
+            COMMENT "复制 Live2D 示例模型"
+            VERBATIM)
     endif()
 
     # 系统媒体控制（SMTC）依赖 Windows SDK 的 ABI/WRL 头文件。

@@ -4,6 +4,9 @@
 #include "cef_view.h"
 #include "custom_window.h"
 #include "pet_window.h"
+#ifdef JSSPACE_HAS_LIVE2D
+#include "live2d/live2d_window.h"
+#endif
 #include "media_session.h"
 #include "notifier.h"
 #include "proxy/proxy_service.h"
@@ -81,7 +84,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.17";
+constexpr char kAppVersion[] = "1.6.18";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -2832,6 +2835,29 @@ void MainWindow::injectAppBridge(JsspaceCefView *view)
           }
         }
       }
+    },
+    live2d: {
+      available: function () { return call('live2d.available'); },
+      create: function (options) { return call('live2d.create', options || {}); },
+      pickModel: function () { return call('live2d.pickModel'); },
+      playMotion: function (options) { return call('live2d.playMotion', options || {}); },
+      expression: function (options) { return call('live2d.expression', options || {}); },
+      lookAt: function (options) { return call('live2d.lookAt', options || {}); },
+      parameter: function (options) { return call('live2d.parameter', options || {}); },
+      mouth: function (options) { return call('live2d.mouth', options || {}); },
+      reset: function (id) { return call('live2d.reset', { id: id }); },
+      info: function (id) { return call('live2d.info', { id: id }); },
+      state: function (id) { return call('live2d.state', { id: id }); },
+      close: function (id) { return call('window.close', { id: id }); },
+      // 窗口级操作直接复用桌宠接口（Live2D 窗口同样继承这些能力）。
+      moveTo: function (options) { return call('pet.moveTo', options || {}); },
+      moveBy: function (options) { return call('pet.moveBy', options || {}); },
+      jump: function (options) { return call('pet.jump', options || {}); },
+      scale: function (options) { return call('pet.scale', options || {}); },
+      opacity: function (options) { return call('pet.opacity', options || {}); },
+      bubble: function (options) { return call('pet.bubble', options || {}); },
+      sound: function (options) { return call('pet.sound', options || {}); },
+      stopSound: function (id) { return call('pet.stopSound', { id: id }); }
     }
   };
   window.jsSpace.asset = window.jsSpace.assets;
@@ -3079,6 +3105,10 @@ void MainWindow::handleAppRequest(JsspaceCefView *source, const QJsonObject &dat
     }
 
     if (handleAssetCommand(source, method, params, reply)) {
+        return;
+    }
+
+    if (handleLive2DCommand(source, method, params, reply)) {
         return;
     }
 
@@ -3470,6 +3500,236 @@ bool MainWindow::handleAssetCommand(
 
     fail(QStringLiteral("未知接口: ") + method);
     return true;
+}
+
+bool MainWindow::handleLive2DCommand(
+    JsspaceCefView *source, const QString &method, const QJsonObject &params,
+    const std::function<void(bool, const QJsonObject &)> &reply)
+{
+    if (!method.startsWith(QStringLiteral("live2d."))) {
+        return false;
+    }
+    if (source != m_view) {
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), QStringLiteral("只有主页面可以控制桌宠"));
+        reply(false, error);
+        return true;
+    }
+
+    const auto fail = [&reply, &method](const QString &message) {
+        startupTrace(QStringLiteral("live2d fail %1: %2").arg(method, message));
+        QJsonObject error;
+        error.insert(QStringLiteral("error"), message);
+        reply(false, error);
+    };
+
+    if (method == QStringLiteral("live2d.available")) {
+        QJsonObject result;
+        QJsonArray models;
+#ifdef JSSPACE_HAS_LIVE2D
+        result.insert(QStringLiteral("available"), true);
+        const QDir builtinDir(QCoreApplication::applicationDirPath()
+                              + QStringLiteral("/live2d"));
+        const QFileInfoList dirs =
+            builtinDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QFileInfo &dir : dirs) {
+            const QFileInfoList files = QDir(dir.absoluteFilePath())
+                .entryInfoList(QStringList{QStringLiteral("*.model3.json")}, QDir::Files);
+            if (!files.isEmpty()) {
+                models.append(dir.fileName());
+            }
+        }
+#else
+        result.insert(QStringLiteral("available"), false);
+#endif
+        result.insert(QStringLiteral("models"), models);
+        reply(true, result);
+        return true;
+    }
+
+#ifndef JSSPACE_HAS_LIVE2D
+    fail(QStringLiteral("当前构建未启用 Live2D"));
+    return true;
+#else
+    if (method == QStringLiteral("live2d.pickModel")) {
+        const QString dir = QFileDialog::getExistingDirectory(
+            this, QStringLiteral("选择 Live2D 模型文件夹"),
+            QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
+        QJsonObject result;
+        result.insert(QStringLiteral("dir"), dir);
+        reply(true, result);
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.create")) {
+        if (m_customWindows.size() + m_petWindows.size() >= 8) {
+            fail(QStringLiteral("最多同时创建 8 个窗口"));
+            return true;
+        }
+        QString id = params.value(QStringLiteral("id")).toString().trimmed();
+        id.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")),
+                   QStringLiteral("_"));
+        if (id.isEmpty()) {
+            id = QStringLiteral("l%1").arg(++m_customWindowSeq);
+        }
+        if (m_customWindows.contains(id) || m_petWindows.contains(id)) {
+            fail(QStringLiteral("窗口 id 已存在: ") + id);
+            return true;
+        }
+
+        QString name = params.value(QStringLiteral("model")).toString().trimmed();
+        const QString folder = params.value(QStringLiteral("dir")).toString().trimmed();
+        const auto findModelJson = [](const QString &dir) -> QString {
+            QDir directory(dir);
+            if (!directory.exists()) {
+                return QString();
+            }
+            const QFileInfoList list = directory.entryInfoList(
+                QStringList{QStringLiteral("*.model3.json")}, QDir::Files, QDir::Name);
+            return list.isEmpty() ? QString() : list.first().absoluteFilePath();
+        };
+
+        QString modelPath;
+        if (!name.isEmpty()
+            && (name.endsWith(QStringLiteral(".model3.json"), Qt::CaseInsensitive)
+                || name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\')))) {
+            const QFileInfo info(name);
+            modelPath = info.isDir() ? findModelJson(info.absoluteFilePath())
+                                     : info.absoluteFilePath();
+        } else if (!folder.isEmpty()) {
+            modelPath = findModelJson(folder);
+        } else {
+            if (name.isEmpty()) {
+                name = QStringLiteral("Haru");
+            }
+            modelPath = findModelJson(QCoreApplication::applicationDirPath()
+                                      + QStringLiteral("/live2d/") + name);
+        }
+        if (modelPath.isEmpty()) {
+            fail(QStringLiteral("未找到 model3.json：请用 live2d.pickModel 选择模型文件夹，"
+                                "或指定内置模型名（如 Haru）"));
+            return true;
+        }
+
+        PetWindow::Options options;
+        options.size =
+            QSize(qBound(64, params.value(QStringLiteral("width")).toInt(320), 2000),
+                  qBound(64, params.value(QStringLiteral("height")).toInt(420), 2000));
+        options.position = QPoint(params.value(QStringLiteral("x")).toInt(-1),
+                                  params.value(QStringLiteral("y")).toInt(-1));
+        options.frameless = params.value(QStringLiteral("frameless")).toBool(true);
+        options.alwaysOnTop = params.value(QStringLiteral("alwaysOnTop")).toBool(true);
+        options.skipTaskbar = params.value(QStringLiteral("skipTaskbar")).toBool(true);
+        options.clickThrough = params.value(QStringLiteral("clickThrough")).toBool(false);
+        options.draggable = params.value(QStringLiteral("draggable")).toBool(true);
+
+        auto *window = new Live2DWindow(id, options, modelPath);
+        m_petWindows.insert(id, window);
+        connect(window, &PetWindow::closed, this,
+                [this](const QString &windowId) { m_petWindows.remove(windowId); });
+        connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
+        reply(true, window->state());
+        return true;
+    }
+
+    // 其余接口都需要定位到一个 Live2D 窗口。
+    Live2DWindow *window = nullptr;
+    const QString id = params.value(QStringLiteral("id")).toString();
+    if (!id.isEmpty()) {
+        window = qobject_cast<Live2DWindow *>(m_petWindows.value(id, nullptr));
+    } else if (m_petWindows.size() == 1) {
+        window = qobject_cast<Live2DWindow *>(m_petWindows.constBegin().value());
+    }
+    if (!window) {
+        fail(QStringLiteral("Live2D 桌宠不存在：") + id);
+        return true;
+    }
+    Live2DCanvas *canvas = window->canvas();
+    if (!canvas) {
+        fail(QStringLiteral("Live2D 画布未就绪"));
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.playMotion")) {
+        const QString group = params.value(QStringLiteral("group")).toString();
+        if (group.isEmpty()) {
+            fail(QStringLiteral("缺少 group"));
+            return true;
+        }
+        if (!canvas->playMotion(group, params.value(QStringLiteral("index")).toInt(-1),
+                                params.value(QStringLiteral("priority")).toInt(2))) {
+            fail(QStringLiteral("动作播放失败，请检查动作组名：") + group);
+            return true;
+        }
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.expression")) {
+        const QString name = params.value(QStringLiteral("name")).toString();
+        const bool random = params.value(QStringLiteral("random")).toBool(name.isEmpty());
+        if (!canvas->setExpression(name, random)) {
+            fail(QStringLiteral("表情不存在：") + name);
+            return true;
+        }
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.lookAt")) {
+        canvas->setLookAt(static_cast<float>(
+                              params.value(QStringLiteral("x")).toDouble()),
+                          static_cast<float>(
+                              params.value(QStringLiteral("y")).toDouble()));
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.parameter")) {
+        const QString name = params.value(QStringLiteral("name")).toString();
+        if (name.isEmpty()) {
+            fail(QStringLiteral("缺少参数名 name"));
+            return true;
+        }
+        canvas->setParameter(
+            name,
+            static_cast<float>(params.value(QStringLiteral("value")).toDouble()),
+            static_cast<float>(params.value(QStringLiteral("weight")).toDouble(1.0)));
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.mouth")) {
+        const double value = params.value(QStringLiteral("value")).toDouble();
+        canvas->setLipSync(value < 0.0
+                               ? -1.0f
+                               : static_cast<float>(qBound(0.0, value, 1.0)));
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.reset")) {
+        canvas->resetParameters();
+        reply(true, QJsonObject());
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.info")) {
+        QJsonObject info = canvas->info();
+        info.insert(QStringLiteral("id"), window->id());
+        info.insert(QStringLiteral("path"), window->modelPath());
+        reply(true, info);
+        return true;
+    }
+
+    if (method == QStringLiteral("live2d.state")) {
+        reply(true, window->state());
+        return true;
+    }
+
+    fail(QStringLiteral("未知接口: ") + method);
+    return true;
+#endif
 }
 
 bool MainWindow::handlePetCommand(

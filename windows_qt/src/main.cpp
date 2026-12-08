@@ -16,6 +16,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStyleFactory>
+#include <QSurfaceFormat>
 #include <QTimer>
 
 #include <string>
@@ -34,7 +35,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.17";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.18";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -76,13 +77,24 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.17"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.18"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
     });
 
+    // Live2D 画布需要透明背景的 OpenGL 表面；同时统一默认格式，避免首次创建画布时闪烁。
+    QSurfaceFormat surfaceFormat;
+    surfaceFormat.setAlphaBufferSize(8);
+    surfaceFormat.setDepthBufferSize(0);
+    surfaceFormat.setStencilBufferSize(0);
+    surfaceFormat.setProfile(QSurfaceFormat::NoProfile);
+    surfaceFormat.setVersion(2, 1);
+    QSurfaceFormat::setDefaultFormat(surfaceFormat);
+
     QApplication app(argc, argv);
+    // Cubism 渲染器按相对路径读取 FrameworkShaders，统一以可执行文件目录为工作目录。
+    QDir::setCurrent(QCoreApplication::applicationDirPath());
     // Fusion 样式对自定义样式表支持最完整，保证圆角与配色一致。
     QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     QApplication::setApplicationDisplayName(QStringLiteral("静水空间"));

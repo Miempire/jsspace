@@ -30,6 +30,7 @@ class QVBoxLayout;
 class JsspaceCefView;
 class CustomWindow;
 class PetWindow;
+class Live2DWindow;
 class AssetService;
 class MediaSession;
 class Notifier;
@@ -128,6 +129,10 @@ private:
     bool handlePetCommand(JsspaceCefView *source, const QString &method,
                           const QJsonObject &params,
                           const std::function<void(bool, const QJsonObject &)> &reply);
+    /// 处理 Live2D 桌宠的创建、动作、表情、视线、口型与参数。
+    bool handleLive2DCommand(JsspaceCefView *source, const QString &method,
+                             const QJsonObject &params,
+                             const std::function<void(bool, const QJsonObject &)> &reply);
     /// 把桌宠事件转发给主页面（window.__jsspacePetEvent）。
     void dispatchPetEvent(const QString &id, const QString &type, const QJsonObject &data);
     /// 当前页面是否属于站点自身（只有同源页面能调用开放接口）。

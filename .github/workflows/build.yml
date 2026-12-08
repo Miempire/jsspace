@@ -378,6 +378,35 @@ jobs:
             throw "MDK SDK 解压后未找到 Player.h"
           }
 
+      - name: 下载 Live2D 引擎
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\live2d.log"
+          # Cubism Native SDK：不进入仓库（Core 为专有库，需遵守 Live2D 许可）。
+          New-Item -ItemType Directory -Force "windows_qt/cubism-sdk" | Out-Null
+          $url = "https://cubism.live2d.com/sdk-native/bin/CubismSdkForNative-5-r.5.zip"
+          Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+          Invoke-WebRequest -Uri $url -OutFile cubism-sdk.zip -UseBasicParsing
+          Expand-Archive -Path cubism-sdk.zip -DestinationPath cubism-tmp -Force
+          # 压缩包自带一层 CubismSdkForNative-5-r.5 目录。
+          Copy-Item "cubism-tmp/CubismSdkForNative-5-r.5/*" "windows_qt/cubism-sdk/" -Recurse -Force
+          Remove-Item cubism-sdk.zip, cubism-tmp -Recurse -Force
+          if (-not (Test-Path "windows_qt/cubism-sdk/Framework/CMakeLists.txt")) { throw "Cubism SDK 解压不完整" }
+
+          # GLEW：Cubism OpenGL 渲染后端需要，复用官方 Windows 预编译包（静态库）。
+          $glew = "https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0-win32.zip"
+          Write-Output "下载 $glew" | Tee-Object -FilePath $log -Append
+          Invoke-WebRequest -Uri $glew -OutFile glew.zip -UseBasicParsing
+          Expand-Archive -Path glew.zip -DestinationPath glew-tmp -Force
+          New-Item -ItemType Directory -Force "windows_qt/glew-sdk" | Out-Null
+          Copy-Item "glew-tmp/glew-2.2.0/*" "windows_qt/glew-sdk/" -Recurse -Force
+          Remove-Item glew.zip, glew-tmp -Recurse -Force
+          if (-not (Test-Path "windows_qt/glew-sdk/include/GL/glew.h")) { throw "GLEW 解压不完整" }
+
+          Get-ChildItem "windows_qt/cubism-sdk" | Select-Object Name |
+            Format-Table -AutoSize | Tee-Object -FilePath $log -Append
+
       - name: 编译
         shell: pwsh
         run: |
@@ -410,6 +439,14 @@ jobs:
           if (Test-Path "build-win/locales") {
             Copy-Item "build-win/locales" "dist/locales" -Recurse -Force
           }
+          # Live2D 着色器与内置模型
+          foreach ($dir in @("FrameworkShaders", "live2d")) {
+            if (Test-Path "build-win/$dir") {
+              Copy-Item "build-win/$dir" "dist/$dir" -Recurse -Force
+            } else {
+              throw "构建产物缺少 $dir，Live2D 桌宠不可用"
+            }
+          }
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --dir dist "dist/JSSpace.exe" *>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -425,7 +462,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.6.17"
+          $shellVer = "1.6.18"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -479,7 +516,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.6.17"
+          $ver = "1.6.18"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

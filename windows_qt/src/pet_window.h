@@ -48,7 +48,7 @@ public:
     QString id() const { return m_id; }
 
     /// 当前窗口状态，字段与 CustomWindow::state 保持一致，并附带 mode。
-    QJsonObject state() const;
+    virtual QJsonObject state() const;
     /// 按网页传入的参数更新位置、大小、置顶、穿透与可见性。
     void applyUpdate(const QJsonObject &patch);
 
@@ -62,7 +62,7 @@ public:
     void moveByDelta(int dx, int dy, int duration, const QString &easing);
     void jump(int height, int duration);
     void shake(int intensity, int duration);
-    void scaleTo(qreal factor, int duration);
+    virtual void scaleTo(qreal factor, int duration);
     void fadeTo(qreal opacity, int duration);
 
     // ---- 互动 ----
