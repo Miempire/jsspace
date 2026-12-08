@@ -3570,10 +3570,19 @@ bool MainWindow::handleLive2DCommand(
     }
 
     if (method == QStringLiteral("live2d.downloadModel")) {
-        const QString url = params.value(QStringLiteral("url")).toString();
+        QString url = params.value(QStringLiteral("url")).toString().trimmed();
         if (url.isEmpty()) {
             fail(QStringLiteral("缺少 url"));
             return true;
+        }
+        // 网页可能传相对地址（/models/wendi.zip），按当前页面补全成绝对地址。
+        QUrl remote(url);
+        if (remote.isRelative() && m_view) {
+            const QUrl base = m_view->url();
+            if (!base.isEmpty()) {
+                remote = base.resolved(remote);
+                url = remote.toString();
+            }
         }
         assetService()->downloadModel(
             url, params.value(QStringLiteral("name")).toString(), this,
