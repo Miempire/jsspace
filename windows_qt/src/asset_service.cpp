@@ -281,7 +281,7 @@ void AssetService::download(const QString &url, const QString &name, const QStri
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.18"));
+                      QStringLiteral("JSSpaceClient/1.6.19"));
     QNetworkReply *reply = m_network->get(request);
 
     auto file = QSharedPointer<QFile>::create(path);
@@ -566,7 +566,7 @@ void AssetService::downloadModel(const QString &url, const QString &name,
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.18"));
+                      QStringLiteral("JSSpaceClient/1.6.19"));
     QNetworkReply *reply = m_network->get(request);
 
     auto file = QSharedPointer<QFile>::create(zipPath);
