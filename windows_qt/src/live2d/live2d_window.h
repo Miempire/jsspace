@@ -7,7 +7,7 @@
 #include <QStringList>
 
 #include "live2d_engine.h"
-#include "pet_window.h"
+#include "../pet_window.h"
 
 class QTimer;
 
