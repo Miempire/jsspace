@@ -7,6 +7,9 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -58,6 +61,96 @@ QString findModelJsonIn(const QString &dir)
                            QDir::Files, QDir::Name);
         if (!nested.isEmpty()) {
             return nested.first().absoluteFilePath();
+        }
+    }
+    return QString();
+}
+
+/// 网页常把「详情页 / GitHub blob 页」当下载地址传过来，这里换成真正的文件地址。
+QString normalizeModelUrl(const QUrl &url)
+{
+    const QString host = url.host().toLower();
+    const QStringList parts = url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+
+    if ((host == QStringLiteral("github.com") || host == QStringLiteral("www.github.com"))
+        && parts.size() >= 5) {
+        // /owner/repo/blob/ref/path → raw.githubusercontent.com/owner/repo/ref/path
+        if (parts.at(2) == QStringLiteral("blob") || parts.at(2) == QStringLiteral("raw")) {
+            const QString ref = parts.at(3);
+            const QString filePath = parts.mid(4).join(QLatin1Char('/'));
+            return QStringLiteral("https://raw.githubusercontent.com/%1/%2/%3/%4")
+                .arg(parts.at(0), parts.at(1), ref, filePath);
+        }
+    }
+    if (host == QStringLiteral("gitee.com") && parts.size() >= 5
+        && parts.at(2) == QStringLiteral("blob")) {
+        QUrl out = url;
+        QStringList replaced = parts;
+        replaced[2] = QStringLiteral("raw");
+        out.setPath(QStringLiteral("/") + replaced.join(QLatin1Char('/')));
+        return out.toString();
+    }
+    return url.toString();
+}
+
+/// 是不是「需要先去发布页里找 zip」的 GitHub 页面地址。
+bool isGitHubPageUrl(const QUrl &url)
+{
+    const QString host = url.host().toLower();
+    if (host != QStringLiteral("github.com") && host != QStringLiteral("www.github.com")) {
+        return false;
+    }
+    const QString path = url.path();
+    if (path.contains(QStringLiteral("/releases/download/"))) {
+        return false; // 已经是资源直链
+    }
+    if (path.endsWith(QStringLiteral(".zip"), Qt::CaseInsensitive)) {
+        return false;
+    }
+    return true;
+}
+
+/// 按文件头判断是不是 zip：不信任 Content-Type，很多站点会把它标成网页。
+bool fileLooksLikeZip(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QByteArray head = file.read(4);
+    return head.startsWith(QByteArray::fromHex("504b0304"))
+           || head.startsWith(QByteArray::fromHex("504b0506"))
+           || head.startsWith(QByteArray::fromHex("504b0708"));
+}
+
+/// 在网页内容里找 .zip 直链（先看内嵌 JSON，再看 href）。
+QString findZipUrlInHtml(const QByteArray &body, const QUrl &base)
+{
+    if (body.isEmpty()) {
+        return QString();
+    }
+    const QString text = QString::fromUtf8(body);
+
+    static const QRegularExpression jsonPattern(
+        QStringLiteral("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.zip[^\"]*)\""),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto jsonMatch = jsonPattern.match(text);
+    if (jsonMatch.hasMatch()) {
+        const QUrl candidate = base.resolved(QUrl(jsonMatch.captured(1)));
+        if (candidate.isValid()) {
+            return candidate.toString();
+        }
+    }
+
+    static const QRegularExpression hrefPattern(
+        QStringLiteral("href\\s*=\\s*[\"']([^\"']+\\.zip(?:\\?[^\"']*)?)[\"']"),
+        QRegularExpression::CaseInsensitiveOption);
+    auto iterator = hrefPattern.globalMatch(text);
+    while (iterator.hasNext()) {
+        const auto match = iterator.next();
+        const QUrl candidate = base.resolved(QUrl(match.captured(1)));
+        if (candidate.isValid()) {
+            return candidate.toString();
         }
     }
     return QString();
@@ -487,7 +580,9 @@ bool AssetService::removeModel(const QString &name, QString *error)
     const QString dir = QDir(modelRootDir()).filePath(clean);
     if (!QFileInfo(dir).isDir()) {
         if (error) {
-            *error = QStringLiteral("模型不存在：%1").arg(name);
+            // 常见于「下载没成功就调删除」，把原因说清楚一点。
+            *error = QStringLiteral("模型不存在：%1（可能还没下载成功，或模型名与下载时不一致）")
+                         .arg(name);
         }
         return false;
     }
@@ -558,6 +653,116 @@ void AssetService::downloadModel(const QString &url, const QString &name,
         QDir(finalDir).removeRecursively(); // 上次失败留下的残缺目录
     }
 
+    // 网页经常把「模型详情页 / GitHub 仓库页 / 发布页」直接当下载地址传过来。
+    // 先归一化成文件地址；GitHub 页面则去 releases 接口里挑 .zip 资产。
+    const QUrl normalized(normalizeModelUrl(remote));
+    if (isGitHubPageUrl(normalized)) {
+        resolveGitHubAsset(normalized,
+                           [this, base, finalDir, done](const QUrl &asset, const QString &error) {
+                               if (asset.isEmpty()) {
+                                   done(false, QJsonObject(), error);
+                                   return;
+                               }
+                               fetchModelPackage(asset, base, finalDir, done, 0);
+                           });
+        return;
+    }
+    fetchModelPackage(QUrl(normalized), base, finalDir, done, 0);
+}
+
+void AssetService::resolveGitHubAsset(const QUrl &pageUrl, UrlCallback done)
+{
+    const QStringList parts = pageUrl.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() < 2) {
+        done(QUrl(), QStringLiteral("GitHub 地址里缺少仓库名"));
+        return;
+    }
+    const QString owner = parts.at(0);
+    const QString repo = parts.at(1);
+
+    QString api = QStringLiteral("https://api.github.com/repos/%1/%2/releases/latest")
+                      .arg(owner, repo);
+    for (int i = 2; i + 1 < parts.size(); ++i) {
+        if (parts.at(i) == QStringLiteral("tag")) {
+            api = QStringLiteral("https://api.github.com/repos/%1/%2/releases/tags/%3")
+                      .arg(owner, repo, parts.at(i + 1));
+            break;
+        }
+    }
+
+    QNetworkRequest request((QUrl(api)));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(20000);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("JSSpaceClient/1.6.19"));
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::finished, this, [reply, done]() {
+        const QByteArray body = reply->readAll();
+        const QNetworkReply::NetworkError error = reply->error();
+        const QString errorText = reply->errorString();
+        reply->deleteLater();
+
+        if (error != QNetworkReply::NoError) {
+            done(QUrl(), QStringLiteral("解析 GitHub 发布页失败：%1").arg(errorText));
+            return;
+        }
+        QJsonParseError parseError{};
+        const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
+        if (document.isNull() || !document.isObject()) {
+            done(QUrl(), QStringLiteral("GitHub 返回的内容无法解析"));
+            return;
+        }
+
+        QString preferred;
+        QStringList zipUrls;
+        QStringList zipNames;
+        const QJsonArray assets = document.object().value(QStringLiteral("assets")).toArray();
+        for (const QJsonValue &value : assets) {
+            const QJsonObject asset = value.toObject();
+            const QString name = asset.value(QStringLiteral("name")).toString();
+            const QString url = asset.value(QStringLiteral("browser_download_url")).toString();
+            if (url.isEmpty() || !name.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            zipUrls.append(url);
+            zipNames.append(name);
+            if (preferred.isEmpty()) {
+                const QString lower = name.toLower();
+                if (lower.contains(QLatin1String("live2d"))
+                    || lower.contains(QLatin1String("model3"))
+                    || lower.contains(QLatin1String("model"))) {
+                    preferred = url;
+                }
+            }
+        }
+
+        if (!preferred.isEmpty()) {
+            done(QUrl(preferred), QString());
+            return;
+        }
+        if (zipUrls.size() == 1) {
+            // 只有一个 zip 就没什么好纠结的。
+            done(QUrl(zipUrls.first()), QString());
+            return;
+        }
+        if (zipUrls.isEmpty()) {
+            done(QUrl(), QStringLiteral("这个 GitHub 发布页里没有 .zip 模型包"));
+            return;
+        }
+        // 多个 zip 且名字里没有 live2d/model：不瞎猜，让网页直接给资源直链。
+        done(QUrl(), QStringLiteral("这个发布页有 %1 个 zip，无法判断哪个是模型包（%2）。"
+                                    "请直接传该资源的直链。")
+                       .arg(zipUrls.size())
+                       .arg(zipNames.mid(0, 6).join(QStringLiteral("、"))));
+    });
+}
+
+void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
+                                     const QString &finalDir, DownloadCallback done, int depth)
+{
+    const QString root = modelRootDir();
     const QString zipPath = QDir(root).filePath(QLatin1Char('.') + base
                                                 + QStringLiteral(".zip.part"));
     QFile::remove(zipPath);
@@ -605,7 +810,7 @@ void AssetService::downloadModel(const QString &url, const QString &name,
             });
 
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply, file, total, stalled, zipPath, root, finalDir, base, done]() {
+            [this, reply, file, total, stalled, zipPath, root, finalDir, base, done, depth]() {
                 file->close();
                 const auto cleanupZip = [&zipPath]() { QFile::remove(zipPath); };
 
@@ -629,21 +834,44 @@ void AssetService::downloadModel(const QString &url, const QString &name,
                     done(false, QJsonObject(), QStringLiteral("下载失败：%1").arg(reason));
                     return;
                 }
-                const QString contentType =
-                    reply->header(QNetworkRequest::ContentTypeHeader)
-                        .toString()
-                        .toLower();
-                if (contentType.startsWith(QStringLiteral("text/html"))) {
-                    cleanupZip();
-                    reply->deleteLater();
-                    done(false, QJsonObject(),
-                         QStringLiteral("下载地址返回的是网页，不是模型包"));
-                    return;
-                }
                 if (*total <= 0) {
                     cleanupZip();
                     reply->deleteLater();
                     done(false, QJsonObject(), QStringLiteral("下载到的模型包是空文件"));
+                    return;
+                }
+
+                const QString contentType =
+                    reply->header(QNetworkRequest::ContentTypeHeader)
+                        .toString()
+                        .toLower();
+                // 以文件头为准判断 zip：很多站点把 zip 标成 octet-stream，
+                // 也有把网页当下载地址的情况。
+                if (!fileLooksLikeZip(zipPath)) {
+                    QByteArray body;
+                    QFile probe(zipPath);
+                    if (probe.open(QIODevice::ReadOnly)) {
+                        body = probe.read(1024 * 1024);
+                    }
+                    const QString zipUrl = findZipUrlInHtml(body, reply->url());
+                    if (depth < 1 && !zipUrl.isEmpty()
+                        && zipUrl != reply->url().toString()) {
+                        // 页面里找到了真正的 zip：重试一次，只允许一层。
+                        cleanupZip();
+                        reply->deleteLater();
+                        fetchModelPackage(QUrl(zipUrl), base, finalDir, done, depth + 1);
+                        return;
+                    }
+                    cleanupZip();
+                    reply->deleteLater();
+                    const QString hint =
+                        contentType.startsWith(QStringLiteral("text/html"))
+                            ? QStringLiteral("这个地址返回的是网页，不是模型包")
+                            : QStringLiteral("下载到的文件不是 zip 模型包");
+                    done(false, QJsonObject(),
+                         QStringLiteral("%1。请传 .zip 直链：GitHub 用 raw 链接或 Release "
+                                        "资源地址，分享页请先拿到真实下载地址。")
+                             .arg(hint));
                     return;
                 }
                 reply->deleteLater();

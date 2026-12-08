@@ -9,6 +9,7 @@
 #include <functional>
 
 class QNetworkAccessManager;
+class QUrl;
 class QWidget;
 
 /// 桌宠素材服务：负责本地素材的导入、缓存、列表、删除，以及从外部域名下载。
@@ -49,6 +50,7 @@ public:
     /// 按模型名查找已下载模型的 model3.json，找不到返回空。
     QString findModelJson(const QString &name) const;
     /// 下载 .zip 模型包，解压并校验后保存到模型目录，返回 { name, dir }。
+    /// 地址可以是 zip 直链，也可以是 GitHub 仓库/发布页（会自动解析出资源包）。
     void downloadModel(const QString &url, const QString &name, QWidget *parent,
                        DownloadCallback done);
     /// 删除已下载的模型目录。
@@ -63,6 +65,13 @@ private:
     bool suffixAllowed(const QString &type, const QString &suffix) const;
     bool isAllowedHost(const QString &host) const;
     void allowHost(const QString &host);
+
+    /// GitHub 页面地址 → 真实 zip 资源地址（查 releases 接口，挑 .zip 资产）。
+    using UrlCallback = std::function<void(const QUrl &url, const QString &error)>;
+    void resolveGitHubAsset(const QUrl &pageUrl, UrlCallback done);
+    /// 真正下载并解压模型包；depth 用于限制「网页里再找链接」的重试层数。
+    void fetchModelPackage(const QUrl &remote, const QString &base, const QString &finalDir,
+                           DownloadCallback done, int depth);
     QString uniquePath(const QString &dir, const QString &base, const QString &suffix) const;
     QString sanitizeBase(const QString &name) const;
 
