@@ -30,7 +30,7 @@
 #include <QVector>
 #include <QtDebug>
 
-#include "crash_handler.h"
+#include "../crash_handler.h"
 
 #include <cstring>
 
