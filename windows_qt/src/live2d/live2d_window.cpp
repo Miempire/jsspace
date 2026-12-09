@@ -299,6 +299,15 @@ void Live2DCanvas::renderFrame()
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    // Cubism 的 ES2 渲染器不使用 VAO；core profile 下必须先绑一个，
+    // 否则 glDrawElements 直接 GL_INVALID_OPERATION（0x502）。
+    if (m_vao == 0 && glGenVertexArrays) {
+        glGenVertexArrays(1, &m_vao);
+    }
+    if (m_vao) {
+        glBindVertexArray(m_vao);
+    }
+
     const qint64 now = m_clock.elapsed();
     float delta = static_cast<float>(now - m_lastMs) / 1000.0f;
     m_lastMs = now;
