@@ -1,75 +1,241 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-LPK / ZIP / 文件夹 → 静水空间 Live2D 桌宠模型 转换器（带 GUI）
+LPK / ZIP / 文件夹 → 静水空间 Live2D 桌宠模型（GUI）
 
-用途
+能力
 ----
-把 Live2D 模型包整理成静水空间客户端能直接加载的模型目录，并给出可直接
-粘贴到页面里的 `live2d.create(...)` 参数（支持任意绝对路径 = 域外模型）。
+1. `.lpk`（Live2DViewerEX）**解密并还原**：STD_1_0 / STD2_0 / STM_1_0
+   解密算法（移植自 live2d-master / lpk-core）：
+     key  = make_key(包id [+ workshop.file_id] + 条目名 [+ workshop.meta_data])
+     数据按 1024 字节分片，每片用 LCG 生成密钥流逐字节异或
+2. `.zip` 模型包、模型文件夹：直接整理
+3. 统一校验：`.model3.json` 里的 Moc 与全部 Textures 必须存在
+   （大小写不敏感、允许下一层子目录，规则与客户端一致）
+4. **生成外链用的 zip**：模型目录打包成可直接上传的 zip，
+   页面用 `live2d.downloadModel({ url, name })` 加载
+5. **外链检测**：填一个 URL，检查它是不是可下载的 zip（发布前自检）
 
-支持
-----
-1. `.zip` 模型包：解压 → 定位 `.model3.json` → 校验 moc3/纹理 → 安装
-2. 模型文件夹：直接校验 → 安装
-3. `.lpk`（Live2DViewerEX）：
-   - 明文包：解析清单、按原始文件名还原后安装
-   - 加密包（STD2_0 / STM_1_0，条目是 `.bin3` 且内容加密）：
-     会明确报告"离线无法解密"，并仍然导出可读部分（清单、封面图），
-     同时给出可行的替代路径（见界面提示）
-
-模型校验规则与客户端一致：`.model3.json` 里的 Moc 与全部 Textures 必须能
-找到（大小写不敏感、允许在下一层子目录），否则客户端会拒绝加载或显示异常。
+模型目录可以放在任意位置（域外模型），也可以一键放进客户端模型目录。
 """
 
+import hashlib
+import io
 import json
 import os
 import shutil
-import struct
 import sys
 import threading
 import tkinter as tk
+import urllib.request
 import zipfile
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 APP_TITLE = "LPK → 桌宠模型 转换器"
-MANIFEST_NAME = "1d862f7d02e6008f4550188a31ca654f"   # Live2DViewerEX 固定清单名
+MANIFEST_NAME = "1d862f7d02e6008f4550188a31ca654f"
 PNG_MAGIC = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-MOC3_MAGIC = b"MOC3"
 CLIENT_ASSETS = Path(os.environ.get("APPDATA", "")) / "JSSpace" / "JSSpace" / "live2d-assets"
 CONFIG_PATH = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "JSSpace" / "lpk2pet.json"
 
 
-# ---------------------------------------------------------------- 工具函数
-def looks_plain(data: bytes) -> str:
-    """判断一段数据是不是明文（用于识别加密包）。"""
-    if not data:
-        return "empty"
+# ---------------------------------------------------------------- LPK 解密
+def make_key(text: str) -> int:
+    """移植自 live2d-master/lpk-core/src/helpers.rs::make_key"""
+    ret = 0
+    for ch in text:
+        ret = (ret * 31 + ord(ch)) & 0xFFFFFFFF
+    if ret & 0x80000000:
+        ret -= 0x100000000
+    return ret
+
+
+def lpk_decrypt(key: int, data: bytes) -> bytes:
+    """移植自 helpers.rs::decrypt —— 1024 字节分片 + LCG 密钥流异或。"""
+    out = bytearray(len(data))
+    for start in range(0, len(data), 1024):
+        chunk = data[start:start + 1024]
+        k = key
+        for i, b in enumerate(chunk):
+            k = ((2531011 + 214013 * k) >> 16) & 0xFFFF
+            out[start + i] = (k & 0xFF) ^ b
+    return bytes(out)
+
+
+def sniff_ext(data: bytes) -> str:
+    """按内容判断真实扩展名（LPK 解密后没有名字信息）。"""
+    if len(data) < 4:
+        return ""
+    if data[:4] == b"MOC3":
+        return ".moc3"
     if data[:8] == PNG_MAGIC:
-        return "png"
-    if data[:4] == MOC3_MAGIC:
-        return "moc3"
-    if data[:1] in (b"{", b"["):
-        return "json"
-    if data[:4] in (b"RIFF", b"OggS", b"ID3\x03", b"fLaC"):
-        return "audio"
+        return ".png"
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:4] == b"RIFF":
+        return ".wav"
+    if data[:4] == b"OggS":
+        return ".ogg"
     if data[:3] == b"ID3":
-        return "audio"
-    return "binary"
-
-
-def decode_name(raw: bytes) -> str:
-    for enc in ("utf-8", "gbk", "utf-16"):
+        return ".mp3"
+    if data[:1] in (b"{", b"["):
         try:
-            return raw.decode(enc)
+            obj = json.loads(data.decode("utf-8-sig"))
+        except Exception:
+            return ".json"
+        if isinstance(obj, dict):
+            if "FileReferences" in obj:
+                return ".model3.json"
+            if "Curves" in obj and "Meta" in obj:
+                return ".motion3.json"
+            if obj.get("Type") == "Live2D Expression":
+                return ".exp3.json"
+            if "Parameters" in obj and "Meta" in obj:
+                return ".exp3.json"
+            if "PhysicsSettings" in obj:
+                return ".physics3.json"
+            if "Transforms" in obj:
+                return ".pose3.json"
+            if "Version" in obj and "Parameters" in obj:
+                return ".cdi3.json"
+        return ".json"
+    return ""
+
+
+def read_manifest(zf: zipfile.ZipFile) -> dict | None:
+    """读 Live2DViewerEX 清单（固定文件名，也可能是明文 config.mlve）。"""
+    for name in (MANIFEST_NAME, "config.mlve"):
+        if name in zf.namelist():
+            try:
+                raw = zf.read(name)
+                for enc in ("utf-8-sig", "utf-8", "gbk"):
+                    try:
+                        return json.loads(raw.decode(enc))
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+    for name in zf.namelist():
+        if name.endswith((".bin3", ".bin")):
+            continue
+        try:
+            head = zf.read(name)[:1]
         except Exception:
             continue
-    return raw.decode("utf-8", "replace")
+        if head in (b"{", b"["):
+            try:
+                return json.loads(zf.read(name).decode("utf-8-sig"))
+            except Exception:
+                continue
+    return None
 
 
+def load_workshop_config(lpk_path: Path) -> dict:
+    """STM_1_0 需要同目录的 config.json（Steam 创意工坊）。"""
+    for cand in (lpk_path.with_name("config.json"), lpk_path.with_suffix(".json")):
+        if cand.exists():
+            try:
+                return json.loads(cand.read_text(encoding="utf-8-sig", errors="replace"))
+            except Exception:
+                pass
+    return {}
+
+
+def lpk_extract(lpk_path: Path, out_dir: Path, progress=None) -> tuple[bool, str]:
+    """解密并还原整个 .lpk 到 out_dir（文件名按内容重命名）。"""
+    try:
+        zf = zipfile.ZipFile(lpk_path)
+    except Exception as exc:
+        return False, f"不是有效的 ZIP/LPK：{exc}"
+
+    with zf:
+        manifest = read_manifest(zf)
+        if not manifest:
+            return False, "读不到 Live2DViewerEX 清单（不是标准 .lpk）"
+        lpk_type = str(manifest.get("type") or "")
+        pkg_id = str(manifest.get("id") or "")
+        encrypt_flag = str(manifest.get("encrypt") or "")
+
+        # 找 model3.json 条目（清单里 costume 的 path）
+        model_entries: list[str] = []
+        model_name = ""
+        for chara in (manifest.get("list") or []):
+            char_name = chara.get("character") or "character"
+            for i, costume in enumerate(chara.get("costume") or []):
+                p = costume.get("path") or ""
+                if p:
+                    model_entries.append(p)
+                    if not model_name:
+                        base = str(costume.get("name") or "").strip()
+                        model_name = base or f"{char_name}_{i}"
+        if not model_name:
+            model_name = str(manifest.get("name") or lpk_path.stem)
+        # costume 名常写成 "xxx.model3"，去掉多余后缀，避免 xxx.model3.model3.json
+        for suffix in (".model3.json", ".model3", ".json"):
+            if model_name.lower().endswith(suffix):
+                model_name = model_name[: -len(suffix)]
+        model_name = model_name.strip() or lpk_path.stem
+
+        # 密钥参数
+        ws = load_workshop_config(lpk_path)
+        need_ws = lpk_type == "STM_1_0" and encrypt_flag != "false"
+        if need_ws and not ws:
+            return False, ("这是 Steam 创意工坊的加密包（STM_1_0），需要同目录下的 "
+                           "config.json 才能解密。请把 .lpk 和它的 config.json 放在一起。")
+
+        def key_for(entry_name: str) -> int:
+            if lpk_type in ("STD_1_0", "STD2_0"):
+                return make_key(pkg_id + entry_name)
+            if lpk_type == "STM_1_0" and encrypt_flag == "false":
+                return 0
+            return make_key(pkg_id + str(ws.get("file_id", "")) + entry_name
+                            + str(ws.get("meta_data", "")))
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        names = [n for n in zf.namelist() if not n.endswith("/")]
+        rename_map: dict[str, str] = {}
+        model_json_text: dict[str, str] = {}
+
+        for idx, entry in enumerate(names):
+            if progress:
+                progress(idx + 1, len(names), entry)
+            try:
+                raw = zf.read(entry)
+            except Exception:
+                continue
+            # 清单 / 明文文件原样写出
+            if entry == MANIFEST_NAME:
+                continue
+            data = lpk_decrypt(key_for(entry), raw) if encrypt_flag != "false" else raw
+            ext = sniff_ext(data)
+            if entry in model_entries:
+                try:
+                    model_json_text[entry] = data.decode("utf-8-sig")
+                except Exception:
+                    model_json_text[entry] = data.decode("utf-8", "replace")
+                rename_map[entry] = f"{model_name}.model3.json"
+            elif ext:
+                stem = Path(entry).stem
+                rename_map[entry] = stem + ext
+            else:
+                rename_map[entry] = entry
+            (out_dir / rename_map[entry]).write_bytes(data)
+
+        if not model_json_text:
+            return False, "包里没有找到 model3.json 条目"
+
+        # 把 model3.json 内部的哈希引用改写成新文件名
+        for entry, text in model_json_text.items():
+            for old, new in rename_map.items():
+                if old != new:
+                    text = text.replace(old, new)
+            (out_dir / rename_map[entry]).write_text(text, encoding="utf-8")
+
+    return True, "已解密并还原"
+
+
+# ---------------------------------------------------------------- 通用工具
 def find_model_json(root: Path, max_depth: int = 4) -> Path | None:
-    """广度优先找 .model3.json，浅层优先。"""
     queue = [(root, 0)]
     while queue:
         cur, depth = queue.pop(0)
@@ -89,7 +255,6 @@ def find_model_json(root: Path, max_depth: int = 4) -> Path | None:
 
 
 def resolve_asset(home: Path, declared: str) -> Path | None:
-    """与客户端一致的宽松解析：直接路径 → 下一层子目录 → 大小写不敏感。"""
     if not declared:
         return None
     direct = home / declared
@@ -121,7 +286,6 @@ def resolve_asset(home: Path, declared: str) -> Path | None:
 
 
 def validate_model(model_json: Path) -> tuple[bool, str, dict]:
-    """校验模型包是否完整，返回 (ok, 说明, 详情)。"""
     try:
         data = json.loads(model_json.read_text(encoding="utf-8-sig", errors="replace"))
     except Exception as exc:
@@ -150,125 +314,64 @@ def validate_model(model_json: Path) -> tuple[bool, str, dict]:
     return True, "模型包完整", detail
 
 
-def copy_tree(src: Path, dst: Path) -> None:
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst)
-
-
-# ---------------------------------------------------------------- LPK 解析
-def inspect_lpk(path: Path) -> dict:
-    """读取 .lpk 结构：清单、条目、是否加密。"""
-    info = {"kind": "lpk", "manifest": None, "entries": [], "encrypted": False,
-            "plain": [], "crypted": [], "error": ""}
+def pack_zip(model_dir: Path, zip_path: Path) -> tuple[bool, str]:
+    """把模型目录打成 zip（模型文件放在根目录，客户端解压后能直接找到）。"""
     try:
-        zf = zipfile.ZipFile(path)
+        if zip_path.exists():
+            zip_path.unlink()
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for p in sorted(model_dir.rglob("*")):
+                if p.is_file():
+                    zf.write(p, p.relative_to(model_dir).as_posix())
+        return True, f"{zip_path.name}（{zip_path.stat().st_size / 1024 / 1024:.1f} MB）"
     except Exception as exc:
-        info["error"] = f"不是有效的 ZIP/LPK：{exc}"
-        return info
-
-    with zf:
-        names = zf.namelist()
-        # 清单
-        if MANIFEST_NAME in names:
-            try:
-                info["manifest"] = json.loads(decode_name(zf.read(MANIFEST_NAME)))
-            except Exception:
-                pass
-        if info["manifest"] is None:
-            for n in names:
-                if n.endswith((".bin3", ".bin")):
-                    continue
-                head = zf.read(n)[:1]
-                if head in (b"{", b"["):
-                    try:
-                        info["manifest"] = json.loads(decode_name(zf.read(n)))
-                        break
-                    except Exception:
-                        continue
-
-        for n in names:
-            try:
-                size = zf.getinfo(n).file_size
-                head = zf.read(n)[:16] if size else b""
-            except Exception:
-                continue
-            kind = looks_plain(head)
-            info["entries"].append({"name": n, "size": size, "kind": kind})
-            if kind in ("png", "json", "moc3", "audio"):
-                info["plain"].append(n)
-            elif n.endswith((".bin3", ".bin")):
-                info["crypted"].append(n)
-
-    info["encrypted"] = bool(info["crypted"]) and not info["plain"]
-    if info["crypted"] and info["plain"]:
-        info["encrypted"] = True   # 部分加密
-    return info
+        return False, f"打包失败：{exc}"
 
 
-def extract_lpk_plain(path: Path, out_dir: Path, progress=None) -> tuple[bool, str]:
-    """把明文 .lpk 按原始文件名还原（加密包会失败并给出原因）。"""
-    info = inspect_lpk(path)
-    if info["error"]:
-        return False, info["error"]
-    if info["encrypted"]:
-        return False, ("这是加密的 Live2DViewerEX 包（条目为 .bin3 且内容已加密），"
-                       "离线无法还原真实文件。")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path) as zf:
-        for i, n in enumerate(zf.namelist()):
-            if n.endswith("/"):
-                continue
-            target = out_dir / Path(n).name
-            with zf.open(n) as src, open(target, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-            if progress:
-                progress(i + 1, len(zf.namelist()), n)
-    return True, "已还原明文条目"
+def probe_url(url: str, timeout: float = 20.0) -> tuple[bool, str]:
+    """检查外链是否是可下载的 zip（只看前几个字节，不整包下载）。"""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "JSSpace-LPK2Pet/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            head = resp.read(4)
+            total = resp.headers.get("Content-Length") or "?"
+            ctype = resp.headers.get("Content-Type") or "?"
+        if head[:2] == b"PK":
+            return True, f"是 zip ✓  HTTP {resp.status}  大小 {total} 字节  类型 {ctype}"
+        if head[:1] in (b"{", b"["):
+            return False, f"返回的是 JSON，不是 zip（HTTP {resp.status}）"
+        if head[:1] == b"<":
+            return False, "返回的是网页（HTML），不是 zip —— 需要文件直链"
+        return False, f"不是 zip：前 4 字节 {head.hex()}（HTTP {resp.status}，类型 {ctype}）"
+    except Exception as exc:
+        return False, f"请求失败：{type(exc).__name__}: {exc}"
 
 
-# ---------------------------------------------------------------- 主流程
-def convert(source: Path, out_root: Path, name: str | None, progress=None) -> dict:
-    """把 source（lpk/zip/folder）转换成 out_root/<name> 模型目录。"""
+# ---------------------------------------------------------------- 转换主流程
+def convert(source: Path, out_root: Path, name: str | None,
+            make_zip: bool = True, progress=None) -> dict:
     result = {"ok": False, "message": "", "model_dir": None, "model_json": None,
-              "name": name or "", "detail": {}, "encrypted": False, "stage": ""}
-
-    work = out_root / (name or source.stem)
-    tmp = out_root / (".tmp-" + (name or source.stem))
+              "zip_path": None, "zip_info": "", "name": name or "", "detail": {},
+              "stage": ""}
+    work_name = name or source.stem
+    work = out_root / work_name
+    tmp = out_root / (".tmp-" + work_name)
+    if tmp.exists():
+        shutil.rmtree(tmp, ignore_errors=True)
 
     try:
         suffix = source.suffix.lower()
         if source.is_dir():
             result["stage"] = "folder"
-            if tmp.exists():
-                shutil.rmtree(tmp)
             shutil.copytree(source, tmp)
         elif suffix == ".lpk":
             result["stage"] = "lpk"
-            info = inspect_lpk(source)
-            if info["encrypted"]:
-                result["encrypted"] = True
-                result["message"] = ("该 .lpk 是加密包（Live2DViewerEX STD2_0 / STM_1_0）。\n"
-                                     "客户端和本工具都无法离线解密，请改用：\n"
-                                     "  1) 模型作者提供的未加密 zip / 文件夹；\n"
-                                     "  2) 在 Live2DViewerEX 里对模型“导出/另存”后转换。")
-                if info["manifest"]:
-                    result["detail"]["manifest"] = {
-                        "name": info["manifest"].get("name"),
-                        "type": info["manifest"].get("type"),
-                        "id": info["manifest"].get("id"),
-                    }
-                return result
-            if tmp.exists():
-                shutil.rmtree(tmp)
-            ok, msg = extract_lpk_plain(source, tmp, progress)
+            ok, msg = lpk_extract(source, tmp, progress)
             if not ok:
                 result["message"] = msg
                 return result
-        elif suffix in (".zip",):
+        elif suffix == ".zip":
             result["stage"] = "zip"
-            if tmp.exists():
-                shutil.rmtree(tmp)
             with zipfile.ZipFile(source) as zf:
                 zf.extractall(tmp)
         else:
@@ -277,7 +380,8 @@ def convert(source: Path, out_root: Path, name: str | None, progress=None) -> di
 
         model_json = find_model_json(tmp)
         if not model_json:
-            result["message"] = "没找到 .model3.json（只支持 Cubism 3/4/5 模型，Cubism 2 的 model.json 不支持）"
+            result["message"] = ("没找到 .model3.json（只支持 Cubism 3/4/5；"
+                                 "Cubism 2 的 model.json 不支持）")
             return result
 
         ok, msg, detail = validate_model(model_json)
@@ -286,14 +390,13 @@ def convert(source: Path, out_root: Path, name: str | None, progress=None) -> di
             result["message"] = "模型包不完整：" + msg
             return result
 
-        # 只保留模型所在目录（去掉多余的父级壳）
         model_home = model_json.parent
         if work.exists():
             shutil.rmtree(work)
         if model_home == tmp:
             tmp.rename(work)
         else:
-            copy_tree(model_home, work)
+            shutil.copytree(model_home, work)
             shutil.rmtree(tmp, ignore_errors=True)
 
         final_json = find_model_json(work) or (work / model_json.name)
@@ -304,6 +407,12 @@ def convert(source: Path, out_root: Path, name: str | None, progress=None) -> di
             "model_json": str(final_json),
             "name": name or work.name,
         })
+
+        if make_zip:
+            zip_path = out_root / f"{result['name']}.zip"
+            ok_zip, info = pack_zip(work, zip_path)
+            result["zip_info"] = info
+            result["zip_path"] = str(zip_path) if ok_zip else None
         return result
     except Exception as exc:
         result["message"] = f"{type(exc).__name__}: {exc}"
@@ -318,37 +427,39 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("860x640")
-        self.minsize(760, 560)
+        self.geometry("900x700")
+        self.minsize(800, 620)
 
         self.source = tk.StringVar()
         self.out_root = tk.StringVar()
         self.model_name = tk.StringVar()
-        self.result_text = tk.StringVar(value="选择一个 .lpk / .zip / 模型文件夹开始")
+        self.make_zip = tk.BooleanVar(value=True)
+        self.test_url = tk.StringVar()
         self.status = tk.StringVar(value="就绪")
+        self._last = None
 
         self._load_config()
         self._build()
 
-    # ---- 配置持久化（记住上次的模型地址）
     def _load_config(self):
         cfg = {}
         try:
             cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         except Exception:
             pass
-        default_root = cfg.get("out_root") or str(CLIENT_ASSETS)
-        self.out_root.set(default_root)
+        self.out_root.set(cfg.get("out_root") or str(CLIENT_ASSETS))
+        self.test_url.set(cfg.get("last_url") or "")
 
     def _save_config(self):
         try:
             CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-            CONFIG_PATH.write_text(json.dumps({"out_root": self.out_root.get()}, ensure_ascii=False),
-                                   encoding="utf-8")
+            CONFIG_PATH.write_text(json.dumps({
+                "out_root": self.out_root.get(),
+                "last_url": self.test_url.get(),
+            }, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
 
-    # ---- 界面
     def _build(self):
         pad = {"padx": 10, "pady": 6}
         frm = ttk.Frame(self)
@@ -366,7 +477,8 @@ class App(tk.Tk):
 
         ttk.Label(frm, text="模型名（留空取源文件名）").grid(row=2, column=0, sticky="w")
         ttk.Entry(frm, textvariable=self.model_name).grid(row=2, column=1, sticky="ew", padx=6)
-
+        ttk.Checkbutton(frm, text="同时打包成 zip（发布外链用）",
+                        variable=self.make_zip).grid(row=3, column=1, sticky="w", padx=6, pady=4)
         frm.columnconfigure(1, weight=1)
 
         bar = ttk.Frame(self)
@@ -376,31 +488,32 @@ class App(tk.Tk):
         ttk.Button(bar, text="复制调用代码", command=self.copy_snippet).pack(side="left")
         ttk.Label(bar, textvariable=self.status).pack(side="right")
 
+        urlbox = ttk.LabelFrame(self, text="外链自检（发布前确认 zip 能直接下载）")
+        urlbox.pack(fill="x", **pad)
+        ttk.Entry(urlbox, textvariable=self.test_url).pack(side="left", fill="x", expand=True, padx=6, pady=6)
+        ttk.Button(urlbox, text="检测", command=self.run_probe).pack(side="left", padx=4, pady=6)
+
         self.progress = ttk.Progressbar(self, mode="determinate", maximum=100)
         self.progress.pack(fill="x", **pad)
 
         box = ttk.LabelFrame(self, text="结果")
         box.pack(fill="both", expand=True, **pad)
-        self.text = tk.Text(box, wrap="word", height=18)
+        self.text = tk.Text(box, wrap="word", height=16)
         self.text.pack(fill="both", expand=True, side="left")
         sb = ttk.Scrollbar(box, command=self.text.yview)
         sb.pack(side="right", fill="y")
         self.text.configure(yscrollcommand=sb.set)
-        self._log(self.result_text.get())
 
-        tips = ("说明：\n"
-                "· 输出的“模型地址”可以是任意目录；页面里用绝对路径即可加载域外模型：\n"
-                "  live2d.create({ id:'x', model:'<绝对路径>/xxx.model3.json' })\n"
-                "· 放进客户端目录（%APPDATA%\\JSSpace\\JSSpace\\live2d-assets）后，可直接用模型名：\n"
-                "  live2d.create({ id:'x', model:'<模型名>' })\n"
-                "· 加密的 Live2DViewerEX .lpk 无法离线还原，需要未加密的 zip/文件夹。")
-        self._log("\n" + tips)
+        self._log("流程：选输入 → 设模型地址 → 开始转换 → 上传 zip → 填外链点检测\n"
+                  "· 客户端目录：%APPDATA%\\JSSpace\\JSSpace\\live2d-assets\n"
+                  "· 域外模型：页面直接传 model3.json 的绝对路径\n"
+                  "· 发布外链：把生成的 zip 传到任意可直链访问的地方（对象存储/自己服务器/GitHub Release），\n"
+                  "  页面用 live2d.downloadModel({ url, name }) 加载")
 
     # ---- 选择
     def pick_file(self):
-        p = filedialog.askopenfilename(
-            title="选择模型包",
-            filetypes=[("Live2D 模型包", "*.lpk *.zip"), ("所有文件", "*.*")])
+        p = filedialog.askopenfilename(title="选择模型包",
+                                       filetypes=[("模型包", "*.lpk *.zip"), ("所有文件", "*.*")])
         if p:
             self.source.set(p)
             if not self.model_name.get():
@@ -426,7 +539,8 @@ class App(tk.Tk):
     def open_out(self):
         p = Path(self.out_root.get())
         p.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(p)) if hasattr(os, "startfile") else None
+        if hasattr(os, "startfile"):
+            os.startfile(str(p))
 
     # ---- 日志
     def _log(self, msg: str):
@@ -434,20 +548,19 @@ class App(tk.Tk):
         self.text.see("end")
 
     def _progress(self, cur, total, name):
-        pct = int(cur * 100 / max(1, total))
-        self.progress["value"] = pct
-        self.status.set(f"解压 {cur}/{total}  {name[:32]}")
+        self.progress["value"] = int(cur * 100 / max(1, total))
+        self.status.set(f"处理 {cur}/{total}  {name[:28]}")
         self.update_idletasks()
 
-    # ---- 执行
+    # ---- 转换
     def run(self):
         src = self.source.get().strip()
         out = self.out_root.get().strip()
         if not src:
-            messagebox.showwarning(APP_TITLE, "先选择输入文件或文件夹")
+            messagebox.showwarning(APP_TITLE, "先选择输入")
             return
         if not out:
-            messagebox.showwarning(APP_TITLE, "先设置模型地址（输出根目录）")
+            messagebox.showwarning(APP_TITLE, "先设置模型地址")
             return
         source = Path(src)
         if not source.exists():
@@ -455,14 +568,14 @@ class App(tk.Tk):
             return
         out_root = Path(out)
         out_root.mkdir(parents=True, exist_ok=True)
-        name = self.model_name.get().strip() or None
-
         self._save_config()
         self.status.set("转换中…")
         self.progress["value"] = 0
+        name = self.model_name.get().strip() or None
+        want_zip = bool(self.make_zip.get())
 
         def worker():
-            res = convert(source, out_root, name, self._progress)
+            res = convert(source, out_root, name, want_zip, self._progress)
             self.after(0, lambda: self._done(res))
 
         threading.Thread(target=worker, daemon=True).start()
@@ -470,39 +583,56 @@ class App(tk.Tk):
     def _done(self, res: dict):
         self._last = res
         self.progress["value"] = 100
-        if res["ok"]:
-            self.status.set("完成")
-            self._log("\n=== 成功 ===")
-            self._log(f"模型目录：{res['model_dir']}")
-            self._log(f"模型描述：{res['model_json']}")
-            d = res.get("detail") or {}
-            if d:
-                self._log(f"版本 {d.get('version')} · 动作 {d.get('motions')} 组 · 表情 {d.get('expressions')} 个")
-                self._log(f"moc3：{d.get('moc')}   纹理 {len(d.get('textures') or [])} 张")
-            self._log("\n页面里这样调用：")
-            self._log(self._snippet(res))
-            messagebox.showinfo(APP_TITLE, "转换完成，模型已就绪")
-        else:
+        if not res["ok"]:
             self.status.set("失败")
             self._log("\n=== 失败 ===")
             self._log(res["message"])
             messagebox.showerror(APP_TITLE, res["message"])
+            return
+
+        self.status.set("完成")
+        self._log("\n=== 成功 ===")
+        self._log(f"模型目录：{res['model_dir']}")
+        self._log(f"模型描述：{res['model_json']}")
+        d = res.get("detail") or {}
+        if d:
+            self._log(f"版本 {d.get('version')} · 动作 {d.get('motions')} 组 · 表情 {d.get('expressions')} 个")
+            self._log(f"moc3：{d.get('moc')}   纹理 {len(d.get('textures') or [])} 张")
+        if res.get("zip_path"):
+            self._log(f"外链用 zip：{res['zip_path']}  {res.get('zip_info')}")
+        self._log("\n页面里这样调用：")
+        self._log(self._snippet(res))
+        messagebox.showinfo(APP_TITLE, "转换完成")
 
     def _snippet(self, res: dict) -> str:
+        if not res:
+            return ""
         name = res.get("name") or ""
         path = (res.get("model_json") or "").replace("\\", "/")
+        lines = []
         in_client = False
         try:
             in_client = Path(res["model_dir"]).resolve().is_relative_to(CLIENT_ASSETS.resolve())
         except Exception:
             pass
         if in_client and name:
-            return f"await jsSpace.live2d.create({{ id: 'pet1', model: '{name}' }});"
-        return f"await jsSpace.live2d.create({{ id: 'pet1', model: '{path}' }});"
+            lines.append(f"// 本地（已放进客户端模型目录）")
+            lines.append(f"await jsSpace.live2d.create({{ id: 'pet1', model: '{name}' }});")
+        else:
+            lines.append("// 本地（域外模型：绝对路径）")
+            lines.append(f"await jsSpace.live2d.create({{ id: 'pet1', model: '{path}' }});")
+        if res.get("zip_path"):
+            lines.append("")
+            lines.append("// 外链（把 zip 上传到可直链访问的位置后替换 url）")
+            lines.append("const m = await jsSpace.live2d.downloadModel({")
+            lines.append(f"  url: 'https://你的域名/models/{name}.zip',")
+            lines.append(f"  name: '{name}'")
+            lines.append("});")
+            lines.append("await jsSpace.live2d.create({ id: 'pet1', model: m.name });")
+        return "\n".join(lines)
 
     def copy_snippet(self):
-        res = getattr(self, "_last", None)
-        snippet = self._snippet(res) if res else ""
+        snippet = self._snippet(self._last)
         if not snippet:
             messagebox.showinfo(APP_TITLE, "先转换成功一次")
             return
@@ -510,20 +640,39 @@ class App(tk.Tk):
         self.clipboard_append(snippet)
         self.status.set("调用代码已复制")
 
+    # ---- 外链检测
+    def run_probe(self):
+        url = self.test_url.get().strip()
+        if not url.lower().startswith(("http://", "https://")):
+            messagebox.showwarning(APP_TITLE, "填一个 http/https 链接")
+            return
+        self._save_config()
+        self.status.set("检测外链…")
+
+        def worker():
+            ok, msg = probe_url(url)
+            self.after(0, lambda: self._probe_done(ok, msg))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _probe_done(self, ok: bool, msg: str):
+        self.status.set("外链可用" if ok else "外链不可用")
+        self._log(("\n[外链 ✓] " if ok else "\n[外链 ✗] ") + msg)
+        if not ok:
+            self._log("提示：需要文件直链（点开就是下载/直接返回字节），"
+                      "分享页、网盘预览页都不行。")
+
 
 def main():
     if len(sys.argv) > 1:
-        # 命令行模式：python lpk2pet.py <源> <输出根目录> [模型名]
         src = Path(sys.argv[1])
         out = Path(sys.argv[2]) if len(sys.argv) > 2 else CLIENT_ASSETS
         name = sys.argv[3] if len(sys.argv) > 3 else None
         out.mkdir(parents=True, exist_ok=True)
-        res = convert(src, out, name)
+        res = convert(src, out, name, True)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if res["ok"] else 1
-
-    app = App()
-    app.mainloop()
+    App().mainloop()
     return 0
 
 
