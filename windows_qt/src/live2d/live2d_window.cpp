@@ -332,6 +332,8 @@ void Live2DCanvas::renderFrame()
     }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    // 确保采样从 0 号纹理单元开始（SDK 会把模型贴图绑到 TEXTURE0）。
+    glActiveTexture(GL_TEXTURE0);
 
     const qint64 now = m_clock.elapsed();
     float delta = static_cast<float>(now - m_lastMs) / 1000.0f;

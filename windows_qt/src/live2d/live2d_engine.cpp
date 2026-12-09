@@ -593,7 +593,8 @@ bool Live2DModelImpl::setupTextures(QString *error)
         }
         return false;
     }
-    renderer->IsPremultipliedAlpha(true);
+    // 保持 SDK 默认（直通 Alpha），与上面的贴图格式一致。
+    renderer->IsPremultipliedAlpha(false);
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const int textureCount = m_setting->GetTextureCount();
@@ -623,9 +624,10 @@ bool Live2DModelImpl::setupTextures(QString *error)
             live2dTrace(QStringLiteral("纹理缺失：%1").arg(declared));
             continue;
         }
-        // 渲染器按预乘 Alpha 混合（IsPremultipliedAlpha(true)），
-        // 纹理也必须预乘，否则边缘会出现亮边，透明区域还会发灰。
-        image = image.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+        // Cubism 的贴图是直通 Alpha，渲染器默认也是按直通 Alpha 混合；
+        // 之前改成预乘上传 + IsPremultipliedAlpha(true)，采样出来是 (0,0,0,1)，
+        // 表现为「轮廓正确但纯黑」。
+        image = image.convertToFormat(QImage::Format_RGBA8888);
 
         GLuint texture = 0;
         glGenTextures(1, &texture);
