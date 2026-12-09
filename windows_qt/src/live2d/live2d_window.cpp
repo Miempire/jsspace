@@ -65,6 +65,26 @@ bool ensureGlew()
     return true;
 }
 
+/// 进程级共享的离屏 GL 上下文。
+///
+/// Cubism 的着色器程序是进程级单例，属于创建它们的那个上下文；
+/// 每个窗口各建一个上下文的话，第一个窗口关闭 → 上下文销毁 → 程序对象失效，
+/// 再召唤时新上下文里那些 id 已作废，SDK 又认为"生成过"不会重建，
+/// 于是只剩 GL_INVALID_OPERATION(No active program)、画面空白。
+struct SharedGl
+{
+    QOpenGLContext *context = nullptr;
+    QOffscreenSurface *surface = nullptr;
+    bool ready = false;
+    bool failed = false;
+};
+
+SharedGl &sharedGl()
+{
+    static SharedGl state;
+    return state;
+}
+
 /// GL 调试回调：把"哪个调用非法"直接写进日志，比只看错误码有用得多。
 void GLAPIENTRY live2dGlDebug(GLenum source, GLenum type, GLuint id, GLenum severity,
                               GLsizei length, const GLchar *message, const void *userParam)
@@ -133,6 +153,18 @@ bool Live2DCanvas::ensureGl()
         return true;
     }
 
+    SharedGl &shared = sharedGl();
+    if (shared.ready) {
+        m_context = shared.context;
+        m_surface = shared.surface;
+        m_glReady = true;
+        return true;
+    }
+    if (shared.failed) {
+        m_error = QStringLiteral("OpenGL 上下文不可用");
+        return false;
+    }
+
     QSurfaceFormat format = QSurfaceFormat::defaultFormat();
     format.setAlphaBufferSize(8);
     format.setDepthBufferSize(0);
@@ -142,27 +174,32 @@ bool Live2DCanvas::ensureGl()
     format.setVersion(2, 1);
     format.setProfile(QSurfaceFormat::CompatibilityProfile);
 
-    m_surface = new QOffscreenSurface();
-    m_surface->setFormat(format);
-    m_surface->create();
-    if (!m_surface->isValid()) {
+    shared.surface = new QOffscreenSurface();
+    shared.surface->setFormat(format);
+    shared.surface->create();
+    if (!shared.surface->isValid()) {
+        shared.failed = true;
         m_error = QStringLiteral("无法创建离屏 OpenGL 表面");
         live2dTraceLog(m_error);
         return false;
     }
 
-    m_context = new QOpenGLContext();
-    m_context->setFormat(format);
-    if (!m_context->create()) {
+    shared.context = new QOpenGLContext();
+    shared.context->setFormat(format);
+    if (!shared.context->create()) {
+        shared.failed = true;
         m_error = QStringLiteral("无法创建 OpenGL 上下文");
         live2dTraceLog(m_error);
         return false;
     }
-    if (!m_context->makeCurrent(m_surface)) {
+    if (!shared.context->makeCurrent(shared.surface)) {
+        shared.failed = true;
         m_error = QStringLiteral("无法激活 OpenGL 上下文");
         live2dTraceLog(m_error);
         return false;
     }
+    m_context = shared.context;
+    m_surface = shared.surface;
 
     const bool glewOk = ensureGlew();
     if (glewOk) {
@@ -195,12 +232,14 @@ bool Live2DCanvas::ensureGl()
                            .arg(QFileInfo::exists(shader) ? QStringLiteral("是")
                                                           : QStringLiteral("否")));
     }
-    m_context->doneCurrent();
+    shared.context->doneCurrent();
 
     if (!glewOk) {
+        shared.failed = true;
         m_error = QStringLiteral("当前 OpenGL 环境缺少必要函数，无法渲染 Live2D");
         return false;
     }
+    shared.ready = true;
     m_glReady = true;
     return true;
 }
@@ -429,9 +468,9 @@ void Live2DCanvas::releaseGl()
     }
     m_loaded = false;
     m_glReady = false;
-    delete m_context;
+    // 上下文与表面是进程级共享的：这里只放弃引用，不能删除，
+    // 否则 Cubism 已生成的着色器程序会随上下文一起失效。
     m_context = nullptr;
-    delete m_surface;
     m_surface = nullptr;
     m_frame = QImage();
 }
