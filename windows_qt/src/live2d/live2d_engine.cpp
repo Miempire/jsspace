@@ -32,7 +32,9 @@
 
 #include "../crash_handler.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include <CubismFramework.hpp>
 #include <CubismModelSettingJson.hpp>
@@ -112,8 +114,36 @@ bool ensureFramework(QString *error)
     Csm::CubismFramework::Option option;
     option.LogFunction = live2dLog;
     option.LoggingLevel = Csm::CubismFramework::Option::LogLevel_Verbose;
-    option.LoadFileFunction = nullptr;
-    option.ReleaseBytesFunction = nullptr;
+    // 关键：Cubism 的 OpenGL 渲染器在运行时用这两个回调从磁盘读着色器
+    // （FrameworkShaders/*.vert|frag）。留空会得到
+    // "[CSM][E]File loader is not set."，着色器编不出来，
+    // 绘制时报 GL_INVALID_OPERATION(0x502)，屏幕上什么都没有。
+    option.LoadFileFunction = [](const std::string filePath,
+                                 Csm::csmSizeInt *size) -> Csm::csmByte * {
+        const QString fileName = QString::fromStdString(filePath);
+        QFile file(fileName);
+        if (!file.open(QIODevice::ReadOnly)) {
+            if (size) {
+                *size = 0;
+            }
+            live2dTrace(QStringLiteral("Cubism 读文件失败：%1").arg(fileName));
+            return nullptr;
+        }
+        const QByteArray data = file.readAll();
+        if (size) {
+            *size = static_cast<Csm::csmSizeInt>(data.size());
+        }
+        auto *buffer = static_cast<Csm::csmByte *>(malloc(static_cast<size_t>(data.size())));
+        if (!buffer) {
+            if (size) {
+                *size = 0;
+            }
+            return nullptr;
+        }
+        memcpy(buffer, data.constData(), static_cast<size_t>(data.size()));
+        return buffer;
+    };
+    option.ReleaseBytesFunction = [](Csm::csmByte *bytes) { free(bytes); };
     if (!Csm::CubismFramework::StartUp(&allocator, &option)) {
         if (error) {
             *error = QStringLiteral("Live2D 框架初始化失败");
