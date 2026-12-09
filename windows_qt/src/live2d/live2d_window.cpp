@@ -66,8 +66,8 @@ bool ensureGlew()
 }
 
 /// GL 调试回调：把"哪个调用非法"直接写进日志，比只看错误码有用得多。
-void APIENTRY live2dGlDebug(GLenum source, GLenum type, GLuint id, GLenum severity,
-                            GLsizei length, const GLchar *message, const void *userParam)
+void GLAPIENTRY live2dGlDebug(GLenum source, GLenum type, GLuint id, GLenum severity,
+                              GLsizei length, const GLchar *message, const void *userParam)
 {
     Q_UNUSED(source);
     Q_UNUSED(id);
