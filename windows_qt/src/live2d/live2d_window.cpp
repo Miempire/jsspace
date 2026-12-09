@@ -74,6 +74,8 @@ Live2DCanvas::Live2DCanvas(QWidget *parent)
 
     m_timer = new QTimer(this);
     m_timer->setInterval(16);
+    // 精确计时：默认的粗粒度定时器会让帧间隔抖动，看起来一顿一顿。
+    m_timer->setTimerType(Qt::PreciseTimer);
     connect(m_timer, &QTimer::timeout, this, [this]() { renderFrame(); });
 }
 
@@ -143,8 +145,10 @@ bool Live2DCanvas::ensureGl()
 
 bool Live2DCanvas::ensureFramebuffer()
 {
-    const int w = qMax(1, width());
-    const int h = qMax(1, height());
+    // 按物理像素渲染：150% 缩放下若用逻辑像素，画面会被 QPainter 放大，糊且显得不跟手。
+    const qreal dpr = devicePixelRatioF();
+    const int w = qMax(1, qRound(width() * dpr));
+    const int h = qMax(1, qRound(height() * dpr));
     if (m_fbo && m_fbo->width() == w && m_fbo->height() == h) {
         return true;
     }
@@ -187,9 +191,13 @@ void Live2DCanvas::loadModel()
         return;
     }
 
-    live2dTraceLog(QStringLiteral("画布加载（离屏）：%1").arg(m_path));
+    live2dTraceLog(QStringLiteral("画布加载（离屏）：%1 物理 %2x%3 dpr=%4")
+                       .arg(m_path)
+                       .arg(m_fbo->width())
+                       .arg(m_fbo->height())
+                       .arg(devicePixelRatioF()));
     QString error;
-    const bool ok = m_model.load(m_path, qMax(1, width()), qMax(1, height()), &error);
+    const bool ok = m_model.load(m_path, m_fbo->width(), m_fbo->height(), &error);
     m_context->doneCurrent();
     if (!ok) {
         m_error = error;
@@ -234,6 +242,8 @@ void Live2DCanvas::renderFrame()
 
     m_fbo->release();
     m_frame = m_fbo->toImage();
+    // 让 QPainter 知道这张图是物理像素，按逻辑尺寸贴回去即 1:1，不再二次缩放。
+    m_frame.setDevicePixelRatio(devicePixelRatioF());
     m_context->doneCurrent();
 
     if (!m_firstFrameLogged) {
