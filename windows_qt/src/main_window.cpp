@@ -3613,7 +3613,15 @@ bool MainWindow::handleLive2DCommand(
         if (id.isEmpty()) {
             id = QStringLiteral("l%1").arg(++m_customWindowSeq);
         }
+        // 同名窗口还在时不要直接报错：网页往往已经丢了句柄，
+        // 这里把现有窗口的状态还回去，让页面重新接管即可。
+        if (auto *existing = qobject_cast<Live2DWindow *>(m_petWindows.value(id, nullptr))) {
+            live2dTraceLog(QStringLiteral("live2d.create 命中已有窗口，直接复用：%1").arg(id));
+            reply(true, existing->state());
+            return true;
+        }
         if (m_customWindows.contains(id) || m_petWindows.contains(id)) {
+            live2dTraceLog(QStringLiteral("live2d.create 窗口 id 冲突：%1").arg(id));
             fail(QStringLiteral("窗口 id 已存在: ") + id);
             return true;
         }
