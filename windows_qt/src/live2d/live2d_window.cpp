@@ -122,6 +122,10 @@ bool Live2DCanvas::ensureGl()
     format.setAlphaBufferSize(8);
     format.setDepthBufferSize(0);
     format.setStencilBufferSize(0);
+    // Cubism 的 OpenGLES2 渲染器用的是 GLSL 1.20，必须跑在兼容（非 core）配置下，
+    // 否则 glDrawElements 会报 GL_INVALID_OPERATION。
+    format.setVersion(2, 1);
+    format.setProfile(QSurfaceFormat::CompatibilityProfile);
 
     m_surface = new QOffscreenSurface();
     m_surface->setFormat(format);
@@ -150,10 +154,22 @@ bool Live2DCanvas::ensureGl()
         const auto *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
         const auto *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
         const auto *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
-        live2dTraceLog(QStringLiteral("GL（离屏）：%1 | %2 | %3")
+        const auto *glsl = reinterpret_cast<const char *>(glGetString(GL_SHADING_LANGUAGE_VERSION));
+        const QSurfaceFormat actual = m_context->format();
+        live2dTraceLog(QStringLiteral("GL（离屏）：%1 | %2 | %3 | GLSL %4 | profile=%5 ver=%6.%7")
                            .arg(vendor ? QString::fromLatin1(vendor) : QStringLiteral("?"),
                                 renderer ? QString::fromLatin1(renderer) : QStringLiteral("?"),
-                                version ? QString::fromLatin1(version) : QStringLiteral("?")));
+                                version ? QString::fromLatin1(version) : QStringLiteral("?"),
+                                glsl ? QString::fromLatin1(glsl) : QStringLiteral("?"))
+                           .arg(static_cast<int>(actual.profile()))
+                           .arg(actual.majorVersion())
+                           .arg(actual.minorVersion()));
+        // 渲染器按相对路径读着色器：把工作目录和可读性一起记下来。
+        const QString shader = QStringLiteral("FrameworkShaders/VertShaderSrc.vert");
+        live2dTraceLog(QStringLiteral("工作目录=%1 着色器可读=%2")
+                           .arg(QDir::currentPath())
+                           .arg(QFileInfo::exists(shader) ? QStringLiteral("是")
+                                                          : QStringLiteral("否")));
     }
     m_context->doneCurrent();
 
@@ -240,6 +256,10 @@ void Live2DCanvas::renderFrame()
     if (!m_loaded || !m_context || !m_surface) {
         return;
     }
+    // 两条渲染路径都出不了图时别再空转，也不要刷日志。
+    if (m_renderMode == 2) {
+        return;
+    }
     if (!m_context->makeCurrent(m_surface)) {
         return;
     }
@@ -300,7 +320,7 @@ void Live2DCanvas::renderFrame()
     } else {
         m_fbo->release();
         m_frame = m_fbo->toImage();
-        if (!imageHasContent(m_frame)) {
+        if (!imageHasContent(m_frame) && m_renderMode == -1) {
             // 有些 SDK 版本会自己把绘制绑回默认帧缓冲，导致我们这块 FBO 永远是空的。
             // 换一条路：直接画到离屏表面的默认帧缓冲，再 glReadPixels 回读。
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -317,6 +337,10 @@ void Live2DCanvas::renderFrame()
             if (ok) {
                 m_renderMode = 1;
                 m_frame = fallback;
+            } else {
+                // 两条路都画不出东西：交给日志和探针，别再每帧重试。
+                m_renderMode = 2;
+                live2dTraceLog(QStringLiteral("两条渲染路径都为空，停止重试（等待修复）"));
             }
         }
     }

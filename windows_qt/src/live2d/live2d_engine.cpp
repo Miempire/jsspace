@@ -91,9 +91,14 @@ public:
     }
 };
 
+void live2dTrace(const QString &message);
+
 void live2dLog(const Csm::csmChar *message)
 {
-    qWarning("live2d: %s", message ? message : "");
+    // 以前只丢进 qWarning，GUI 程序看不到；现在写进 live2d.log，
+    // 着色器编译失败之类的问题才能被看见。
+    live2dTrace(QStringLiteral("CSM: %1")
+                    .arg(QString::fromUtf8(message ? message : "").trimmed()));
 }
 
 /// 框架全局只需启动一次，进程退出时统一释放。
@@ -106,7 +111,7 @@ bool ensureFramework(QString *error)
     static CubismAllocator allocator;
     Csm::CubismFramework::Option option;
     option.LogFunction = live2dLog;
-    option.LoggingLevel = Csm::CubismFramework::Option::LogLevel_Warning;
+    option.LoggingLevel = Csm::CubismFramework::Option::LogLevel_Verbose;
     option.LoadFileFunction = nullptr;
     option.ReleaseBytesFunction = nullptr;
     if (!Csm::CubismFramework::StartUp(&allocator, &option)) {
@@ -350,9 +355,14 @@ bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QStri
 
     m_width = qMax(1, width);
     m_height = qMax(1, height);
-    live2dTrace(QStringLiteral("创建渲染器 %1x%2").arg(m_width).arg(m_height));
+    while (glGetError() != GL_NO_ERROR) {
+    }
     CreateRenderer(static_cast<Csm::csmUint32>(m_width),
                    static_cast<Csm::csmUint32>(m_height));
+    live2dTrace(QStringLiteral("创建渲染器 %1x%2 glError=0x%3")
+                    .arg(m_width)
+                    .arg(m_height)
+                    .arg(glGetError(), 0, 16));
     if (!setupTextures(error)) {
         live2dTrace(QStringLiteral("纹理阶段失败：%1").arg(error ? *error : QString()));
         return false;
@@ -599,7 +609,9 @@ bool Live2DModelImpl::setupTextures(QString *error)
         return false;
     }
     m_textureCount = textureCount;
-    live2dTrace(QStringLiteral("纹理加载完成：%1 张").arg(m_textures.size()));
+    live2dTrace(QStringLiteral("纹理加载完成：%1 张，glError=0x%2")
+                    .arg(m_textures.size())
+                    .arg(glGetError(), 0, 16));
     return true;
 }
 
@@ -697,6 +709,11 @@ void Live2DModelImpl::drawModel()
     }
     auto *renderer = GetRenderer<Csm::Rendering::CubismRenderer_OpenGLES2>();
     if (!renderer) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            live2dTrace(QStringLiteral("drawModel：渲染器为空（类型转换失败）"));
+        }
         return;
     }
 
@@ -710,6 +727,21 @@ void Live2DModelImpl::drawModel()
     }
     projection.MultiplyByMatrix(_modelMatrix);
     renderer->SetMvpMatrix(&projection);
+
+    static bool traceOnce = true;
+    if (traceOnce) {
+        while (glGetError() != GL_NO_ERROR) {
+        }
+        live2dTrace(QStringLiteral("drawModel：开始 DrawModel（drawable=%1，投影前 %2x%3）")
+                        .arg(GetModel()->GetDrawableCount())
+                        .arg(m_width)
+                        .arg(m_height));
+        renderer->DrawModel();
+        live2dTrace(QStringLiteral("drawModel：DrawModel 结束，glError=0x%1")
+                        .arg(glGetError(), 0, 16));
+        traceOnce = false;
+        return;
+    }
     renderer->DrawModel();
 }
 
