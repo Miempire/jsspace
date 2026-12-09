@@ -104,7 +104,13 @@ QString sniffExtension(const QByteArray &data, QString *subKind = nullptr)
         }
         const QJsonObject obj = doc.object();
         if (obj.contains(QStringLiteral("FileReferences"))) {
-            return QStringLiteral(".model3.json");
+            // 控制器/物理配置也带 FileReferences（且为空），
+            // 只有 Moc 非空才是模型描述文件。
+            const QJsonObject refs = obj.value(QStringLiteral("FileReferences")).toObject();
+            if (!refs.value(QStringLiteral("Moc")).toString().isEmpty()) {
+                return QStringLiteral(".model3.json");
+            }
+            return QStringLiteral(".json");
         }
         if (obj.contains(QStringLiteral("Curves")) && obj.contains(QStringLiteral("Meta"))) {
             return QStringLiteral(".motion3.json");
@@ -309,8 +315,16 @@ Result importTo(const QString &lpkPath, const QString &targetRoot, const QString
             return result;
         }
         const QJsonObject cfg = QJsonDocument::fromJson(raw).object();
-        wsFileId = cfg.value(QStringLiteral("file_id")).toString();
-        wsMetaData = cfg.value(QStringLiteral("meta_data")).toString();
+        // 工坊 config.json 用的是驼峰字段（fileId / metaData），
+        // 兼容写成下划线的老包。
+        wsFileId = cfg.value(QStringLiteral("fileId")).toString();
+        if (wsFileId.isEmpty()) {
+            wsFileId = cfg.value(QStringLiteral("file_id")).toString();
+        }
+        wsMetaData = cfg.value(QStringLiteral("metaData")).toString();
+        if (wsMetaData.isEmpty()) {
+            wsMetaData = cfg.value(QStringLiteral("meta_data")).toString();
+        }
         appendLog(&result.log, QStringLiteral("工坊 config：file_id=%1").arg(wsFileId));
     }
 
@@ -433,7 +447,13 @@ Result importTo(const QString &lpkPath, const QString &targetRoot, const QString
         result.error = QStringLiteral("导入后找不到 model3.json");
         return result;
     }
-    const QJsonObject model = QJsonDocument::fromJson(jsonRaw).object();
+    QJsonParseError modelError {};
+    const QJsonObject model = QJsonDocument::fromJson(jsonRaw, &modelError).object();
+    if (model.isEmpty()) {
+        result.error = QStringLiteral("解密后的 model3.json 无法解析（密钥不对或包结构异常）：%1")
+                           .arg(modelError.errorString());
+        return result;
+    }
     const QJsonObject refs = model.value(QStringLiteral("FileReferences")).toObject();
     const QString moc = refs.value(QStringLiteral("Moc")).toString();
     const QJsonArray textures = refs.value(QStringLiteral("Textures")).toArray();

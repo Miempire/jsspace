@@ -12,7 +12,7 @@
 | 输入 | 处理 |
 | --- | --- |
 | `.lpk`（STD_1_0 / STD2_0） | **解密还原**，按内容识别扩展名，改写 model3.json 内部引用 |
-| `.lpk`（STM_1_0，Steam 创意工坊） | 需要同目录的 `config.json`（工坊包里自带） |
+| `.lpk`（STM_1_0，Steam 创意工坊） | 需要同目录的 `config.json`（工坊包里自带；字段是驼峰 `fileId` / `metaData`） |
 | `.lpk`（`encrypt:"false"`，未加密） | 直接解出 |
 | `.zip` 模型包 | 解压 → 找 `.model3.json` → 校验 → 整理 |
 | 模型文件夹 | 直接校验 → 整理 |

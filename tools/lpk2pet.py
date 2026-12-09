@@ -85,7 +85,12 @@ def sniff_ext(data: bytes) -> str:
             return ".json"
         if isinstance(obj, dict):
             if "FileReferences" in obj:
-                return ".model3.json"
+                refs = obj.get("FileReferences") or {}
+                # 包里还有控制器/物理配置也带 FileReferences（且为空），
+                # 只有 Moc 非空才是真正的模型描述文件。
+                if isinstance(refs, dict) and refs.get("Moc"):
+                    return ".model3.json"
+                return ".json"
             if "Curves" in obj and "Meta" in obj:
                 return ".motion3.json"
             if obj.get("Type") == "Live2D Expression":
@@ -188,8 +193,9 @@ def lpk_extract(lpk_path: Path, out_dir: Path, progress=None) -> tuple[bool, str
                 return make_key(pkg_id + entry_name)
             if lpk_type == "STM_1_0" and encrypt_flag == "false":
                 return 0
-            return make_key(pkg_id + str(ws.get("file_id", "")) + entry_name
-                            + str(ws.get("meta_data", "")))
+            file_id = ws.get("fileId") or ws.get("file_id") or ""
+            meta = ws.get("metaData") or ws.get("meta_data") or ""
+            return make_key(pkg_id + str(file_id) + entry_name + str(meta))
 
         out_dir.mkdir(parents=True, exist_ok=True)
         names = [n for n in zf.namelist() if not n.endswith("/")]
@@ -235,6 +241,16 @@ def lpk_extract(lpk_path: Path, out_dir: Path, progress=None) -> tuple[bool, str
 
 
 # ---------------------------------------------------------------- 通用工具
+def is_real_model_json(path: Path) -> bool:
+    """必须是带 FileReferences.Moc 的 model3.json（排除控制器配置）。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
+    except Exception:
+        return False
+    refs = data.get("FileReferences") or {}
+    return isinstance(refs, dict) and bool(refs.get("Moc"))
+
+
 def find_model_json(root: Path, max_depth: int = 4) -> Path | None:
     queue = [(root, 0)]
     while queue:
@@ -244,7 +260,7 @@ def find_model_json(root: Path, max_depth: int = 4) -> Path | None:
         except Exception:
             continue
         for p in entries:
-            if p.is_file() and p.name.lower().endswith(".model3.json"):
+            if p.is_file() and p.name.lower().endswith(".model3.json") and is_real_model_json(p):
                 return p
         if depth >= max_depth:
             continue
