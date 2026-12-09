@@ -655,6 +655,10 @@ bool Live2DModelImpl::setupTextures(QString *error)
 
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width(), image.height(), 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, image.constBits());
+        // 必须生成 mipmap：SDK 的 CubismShader_OpenGLES2::SetupTexture 每次绘制都会把
+        // GL_TEXTURE_MIN_FILTER 设成 GL_LINEAR_MIPMAP_LINEAR。没有 mipmap 链的纹理
+        // 在 mipmap 过滤下是「不完整纹理」，采样一律返回 (0,0,0,1) —— 正是纯黑带 Alpha。
+        glGenerateMipmap(GL_TEXTURE_2D);
         m_textures.append(texture);
         renderer->BindTexture(static_cast<Csm::csmUint32>(i), texture);
 
