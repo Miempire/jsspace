@@ -65,6 +65,21 @@ bool ensureGlew()
     return true;
 }
 
+/// GL 调试回调：把"哪个调用非法"直接写进日志，比只看错误码有用得多。
+void APIENTRY live2dGlDebug(GLenum source, GLenum type, GLuint id, GLenum severity,
+                            GLsizei length, const GLchar *message, const void *userParam)
+{
+    Q_UNUSED(source);
+    Q_UNUSED(id);
+    Q_UNUSED(length);
+    Q_UNUSED(userParam);
+    if (type != GL_DEBUG_TYPE_ERROR && severity != GL_DEBUG_SEVERITY_HIGH) {
+        return;
+    }
+    live2dTraceLog(QStringLiteral("GLDBG: %1")
+                       .arg(QString::fromLatin1(message ? message : "(无消息)")));
+}
+
 /// 缩略后扫 alpha：判断这一帧到底有没有画上东西。
 bool imageHasContent(const QImage &image)
 {
@@ -150,6 +165,15 @@ bool Live2DCanvas::ensureGl()
     }
 
     const bool glewOk = ensureGlew();
+    if (glewOk) {
+        // 打开 KHR_debug：非法调用会带着函数名进日志。
+        if (glDebugMessageCallback) {
+            glEnable(GL_DEBUG_OUTPUT);
+            glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+            glDebugMessageCallback(live2dGlDebug, nullptr);
+            live2dTraceLog(QStringLiteral("已启用 GL 调试回调"));
+        }
+    }
     if (glewOk) {
         const auto *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
         const auto *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
@@ -307,6 +331,10 @@ void Live2DCanvas::renderFrame()
     if (m_vao) {
         glBindVertexArray(m_vao);
     }
+    // SDK 用客户端顶点数组绘制；若此时还绑着 VBO，glVertexAttribPointer
+    // 就是非法调用（GL_INVALID_OPERATION）。这里显式解绑。
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     const qint64 now = m_clock.elapsed();
     float delta = static_cast<float>(now - m_lastMs) / 1000.0f;
