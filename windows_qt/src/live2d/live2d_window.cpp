@@ -10,6 +10,9 @@
 
 #include "live2d_window.h"
 
+#include "../crash_handler.h"
+
+#include <QDir>
 #include <QFileInfo>
 #include <QHideEvent>
 #include <QJsonArray>
@@ -253,7 +256,20 @@ void Live2DCanvas::renderFrame()
                            .arg(m_frame.height())
                            .arg(m_frame.hasAlphaChannel() ? 1 : 0));
     }
-    update();
+    if (!m_frameDumped) {
+        // 把首帧存成 PNG：能直接判断是「渲染出空图」还是「画了但没显示」。
+        m_frameDumped = true;
+        const QString path = QDir(crashLogDir()).filePath(QStringLiteral("live2d-frame.png"));
+        const bool saved = m_frame.save(path);
+        live2dTraceLog(QStringLiteral("首帧落盘：%1 => %2")
+                           .arg(path, saved ? QStringLiteral("ok") : QStringLiteral("失败")));
+    }
+    // 由顶层窗口统一绘制（子控件绘制在分层窗口里可能不参与合成）。
+    if (QWidget *host = parentWidget()) {
+        host->update();
+    } else {
+        update();
+    }
 }
 
 void Live2DCanvas::releaseGl()
@@ -278,13 +294,9 @@ void Live2DCanvas::releaseGl()
 
 void Live2DCanvas::paintEvent(QPaintEvent *event)
 {
+    // 画布本身不落笔：帧由 Live2DWindow 在自己的 paintEvent 里统一贴，
+    // 和精灵模式走同一条 backing store 路径。
     Q_UNUSED(event);
-    if (m_frame.isNull()) {
-        return;
-    }
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter.drawImage(rect(), m_frame);
 }
 
 void Live2DCanvas::resizeEvent(QResizeEvent *event)
@@ -443,8 +455,26 @@ void Live2DWindow::scaleTo(qreal factor, int duration)
 
 void Live2DWindow::paintEvent(QPaintEvent *event)
 {
-    // 窗口内容由离屏画布绘制，这里不画占位图。
     Q_UNUSED(event);
+    if (!m_canvas) {
+        return;
+    }
+    const QImage &frame = m_canvas->frame();
+    if (frame.isNull()) {
+        return;
+    }
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.drawImage(rect(), frame);
+    if (!m_paintLogged) {
+        m_paintLogged = true;
+        live2dTraceLog(QStringLiteral("窗口首次贴帧：%1x%2 dpr=%3 窗口=%4x%5")
+                           .arg(frame.width())
+                           .arg(frame.height())
+                           .arg(frame.devicePixelRatio())
+                           .arg(width())
+                           .arg(height()));
+    }
 }
 
 void Live2DWindow::resizeEvent(QResizeEvent *event)

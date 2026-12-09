@@ -96,6 +96,9 @@ protected:
 
 private:
     bool hitTest(const QPoint &point) const;
+    /// 把目标位置夹到可见桌面内：网页常按物理像素给坐标，
+    /// 150% 缩放下会被当成逻辑像素，窗口直接跑到屏幕外（表现为"看不见"）。
+    QPoint clampToScreen(const QPoint &point) const;
     void applyAlwaysOnTop(bool on);
     void applyClickThrough(bool on);
     void startFrameTimer();

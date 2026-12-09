@@ -154,7 +154,7 @@ PetWindow::PetWindow(const QString &id, const Options &options, QWidget *parent)
     resize(m_baseSize);
 
     if (options.position.x() >= 0 && options.position.y() >= 0) {
-        move(options.position);
+        move(clampToScreen(options.position));
     } else if (QScreen *screen = QGuiApplication::primaryScreen()) {
         const QRect area = screen->availableGeometry();
         move(area.right() - m_baseSize.width() - 40,
@@ -221,8 +221,9 @@ void PetWindow::applyUpdate(const QJsonObject &patch)
     const bool hasX = patch.contains(QStringLiteral("x"));
     const bool hasY = patch.contains(QStringLiteral("y"));
     if (hasX || hasY) {
-        move(hasX ? patch.value(QStringLiteral("x")).toInt() : x(),
-             hasY ? patch.value(QStringLiteral("y")).toInt() : y());
+        const QPoint target(hasX ? patch.value(QStringLiteral("x")).toInt() : x(),
+                            hasY ? patch.value(QStringLiteral("y")).toInt() : y());
+        move(clampToScreen(target));
     }
 
     const bool hasWidth = patch.contains(QStringLiteral("width"));
@@ -688,6 +689,37 @@ void PetWindow::closeEvent(QCloseEvent *event)
     emit closed(m_id);
     event->accept();
     deleteLater();
+}
+
+QPoint PetWindow::clampToScreen(const QPoint &point) const
+{
+    QScreen *screen = QGuiApplication::screenAt(point);
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
+    if (!screen) {
+        return point;
+    }
+    const QRect area = screen->availableGeometry();
+    QPoint target = point;
+    const int maxX = qMax(area.left(), area.right() - width() + 1);
+    const int maxY = qMax(area.top(), area.bottom() - height() + 1);
+
+    // 网页多半按物理像素算坐标；150% 缩放下会被当成逻辑像素，
+    // 窗口直接落到可见区域之外。这里按 DPR 折算一次再判断。
+    if (target.x() > maxX || target.y() > maxY) {
+        const qreal dpr = screen->devicePixelRatio();
+        if (dpr > 1.0) {
+            const QPoint scaled(qRound(target.x() / dpr), qRound(target.y() / dpr));
+            if (scaled.x() <= maxX && scaled.y() <= maxY) {
+                target = scaled;
+            }
+        }
+    }
+
+    target.setX(qBound(area.left(), target.x(), maxX));
+    target.setY(qBound(area.top(), target.y(), maxY));
+    return target;
 }
 
 bool PetWindow::hitTest(const QPoint &point) const

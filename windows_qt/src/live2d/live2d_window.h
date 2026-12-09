@@ -32,6 +32,8 @@ public:
     void setModelPath(const QString &path);
     bool isLoaded() const { return m_loaded; }
     QString errorString() const { return m_error; }
+    /// 最近一帧（物理像素，带 DPR）。由 Live2DWindow 负责贴到窗口上。
+    const QImage &frame() const { return m_frame; }
 
     bool playMotion(const QString &group, int index, int priority);
     QStringList motionGroups() const;
@@ -69,6 +71,7 @@ private:
     bool m_loaded = false;
     bool m_glReady = false;
     bool m_firstFrameLogged = false;
+    bool m_frameDumped = false;
 };
 
 /// Live2D 桌宠窗口：透明置顶窗口 + 离屏渲染的画布。
@@ -98,4 +101,5 @@ private:
     Live2DCanvas *m_canvas = nullptr;
     QString m_modelPath;
     QSize m_baseSize;
+    bool m_paintLogged = false;
 };

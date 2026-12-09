@@ -3663,10 +3663,12 @@ bool MainWindow::handleLive2DCommand(
             fail(packageError);
             return true;
         }
-        live2dTraceLog(QStringLiteral("live2d.create 开始建窗口：id=%1 model=%2 %3x%4")
+        live2dTraceLog(QStringLiteral("live2d.create 开始建窗口：id=%1 model=%2 %3x%4 pos=(%5,%6)")
                            .arg(id, modelPath)
                            .arg(params.value(QStringLiteral("width")).toInt(320))
-                           .arg(params.value(QStringLiteral("height")).toInt(420)));
+                           .arg(params.value(QStringLiteral("height")).toInt(420))
+                           .arg(params.value(QStringLiteral("x")).toInt(-1))
+                           .arg(params.value(QStringLiteral("y")).toInt(-1)));
 
         PetWindow::Options options;
         options.size =
