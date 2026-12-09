@@ -14,6 +14,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QMessageBox>
@@ -36,13 +37,31 @@ QString modelAssetsRoot()
         .filePath(QStringLiteral("live2d-assets"));
 }
 
-/// 在目录里找第一个 .model3.json（最多下探 3 层）。
+/// 是否是真正可用的模型描述（必须带 FileReferences.Moc）。
+/// 解密失败残留的目录、控制器配置都会在这里被排除，避免加载时崩。
+bool isRealModelJson(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) {
+        return false;
+    }
+    const QJsonObject refs = doc.object().value(QStringLiteral("FileReferences")).toObject();
+    return !refs.value(QStringLiteral("Moc")).toString().isEmpty();
+}
+
+/// 在目录里找第一个可用的 .model3.json（最多下探 3 层）。
 QString findModelJson(const QString &dir, int depth = 0)
 {
     QDir d(dir);
     const QFileInfoList files = d.entryInfoList({QStringLiteral("*.model3.json")}, QDir::Files);
-    if (!files.isEmpty()) {
-        return files.first().absoluteFilePath();
+    for (const QFileInfo &file : files) {
+        if (isRealModelJson(file.absoluteFilePath())) {
+            return file.absoluteFilePath();
+        }
     }
     if (depth >= 3) {
         return {};

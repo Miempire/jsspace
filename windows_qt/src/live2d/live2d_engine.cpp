@@ -376,6 +376,27 @@ bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QStri
         return false;
     }
 
+    // 先自己验一遍：SDK 的 CubismModelSettingJson 在 JSON 非法时会记一条
+    // "Invalid Json document" 但仍然返回对象，后续 setupModel() 会踩空指针崩溃。
+    // 这里提前拦下，既避免崩溃也能给出可读原因。
+    {
+        QJsonParseError jsonError {};
+        const QJsonDocument doc = QJsonDocument::fromJson(json, &jsonError);
+        const QJsonObject refs =
+            doc.object().value(QStringLiteral("FileReferences")).toObject();
+        if (jsonError.error != QJsonParseError::NoError
+            || refs.value(QStringLiteral("Moc")).toString().isEmpty()) {
+            if (error) {
+                *error = QStringLiteral("模型描述文件无效（不是有效的 model3.json）：%1")
+                             .arg(jsonError.error != QJsonParseError::NoError
+                                      ? jsonError.errorString()
+                                      : QStringLiteral("缺少 FileReferences.Moc"));
+            }
+            live2dTrace(QStringLiteral("模型描述校验失败：%1").arg(error ? *error : QString()));
+            return false;
+        }
+    }
+
     m_setting = new Csm::CubismModelSettingJson(
         reinterpret_cast<const Csm::csmByte *>(json.constData()),
         static_cast<Csm::csmSizeInt>(json.size()));
