@@ -73,8 +73,6 @@ private:
     bool m_firstFrameLogged = false;
     bool m_frameDumped = false;
     bool m_probed = false;
-    /// 部分驱动给的是 core profile：不绑 VAO 时 glDrawElements 会报 0x502。
-    unsigned int m_vao = 0;
     /// -1 未知、0 画到 FBO、1 画到默认帧缓冲（FBO 被 SDK 抢绑时的兜底）。
     int m_renderMode = -1;
 };

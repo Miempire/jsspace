@@ -323,16 +323,13 @@ void Live2DCanvas::renderFrame()
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    // Cubism 的 ES2 渲染器不使用 VAO；core profile 下必须先绑一个，
-    // 否则 glDrawElements 直接 GL_INVALID_OPERATION（0x502）。
-    if (m_vao == 0 && glGenVertexArrays) {
-        glGenVertexArrays(1, &m_vao);
+    // Cubism 用**客户端顶点数组**绘制（glVertexAttribPointer 传裸指针、
+    // glDrawElements 传 CPU 索引）。兼容配置下只有默认 VAO(0) 允许客户端数组，
+    // 绑定非零 VAO 会报 "Invalid VAO/VBO/pointer usage"，甚至崩在 NVIDIA 驱动里。
+    // 所以这里必须显式绑回 0，并解绑任何 VBO。
+    if (glBindVertexArray) {
+        glBindVertexArray(0);
     }
-    if (m_vao) {
-        glBindVertexArray(m_vao);
-    }
-    // SDK 用客户端顶点数组绘制；若此时还绑着 VBO，glVertexAttribPointer
-    // 就是非法调用（GL_INVALID_OPERATION）。这里显式解绑。
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
