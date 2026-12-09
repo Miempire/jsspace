@@ -65,6 +65,25 @@ bool ensureGlew()
     return true;
 }
 
+/// 缩略后扫 alpha：判断这一帧到底有没有画上东西。
+bool imageHasContent(const QImage &image)
+{
+    if (image.isNull()) {
+        return false;
+    }
+    const QImage small = image.scaled(48, 48, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < small.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(small.constScanLine(y));
+        for (int x = 0; x < small.width(); ++x) {
+            if (qAlpha(line[x]) > 8) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 Live2DCanvas::Live2DCanvas(QWidget *parent)
@@ -229,10 +248,34 @@ void Live2DCanvas::renderFrame()
         return;
     }
 
-    m_fbo->bind();
-    glViewport(0, 0, m_fbo->width(), m_fbo->height());
+    const int fboW = m_fbo->width();
+    const int fboH = m_fbo->height();
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+
+    if (m_renderMode != 1) {
+        m_fbo->bind();
+    } else {
+        // 兜底路径：直接画到离屏表面的默认帧缓冲。
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+    glViewport(0, 0, fboW, fboH);
+
+    if (!m_probed) {
+        m_probed = true;
+        // 探针一：把 FBO 清成不透明红再存图。能存出红色说明"写帧缓冲"这条路是通的。
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        const QString probePath =
+            QDir(crashLogDir()).filePath(QStringLiteral("live2d-probe-clear.png"));
+        const bool probeOk = m_fbo->toImage().save(probePath);
+        live2dTraceLog(QStringLiteral("探针：清屏存图 %1 => %2；drawable=%3 纹理=%4")
+                           .arg(probePath,
+                                probeOk ? QStringLiteral("ok") : QStringLiteral("失败"))
+                           .arg(m_model.drawableCount())
+                           .arg(m_model.textureCount()));
+    }
+
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
@@ -242,9 +285,41 @@ void Live2DCanvas::renderFrame()
     delta = qBound(0.0f, delta, 0.1f);
     m_model.update(delta);
     m_model.draw();
+    if (!m_firstFrameLogged) {
+        live2dTraceLog(QStringLiteral("绘制后 glGetError=0x%1").arg(glGetError(), 0, 16));
+    }
 
-    m_fbo->release();
-    m_frame = m_fbo->toImage();
+    if (m_renderMode == 1) {
+        // 默认帧缓冲回读（GL 原点在左下，需要垂直翻转）。
+        QImage raw(fboW, fboH, QImage::Format_RGBA8888_Premultiplied);
+        glReadPixels(0, 0, fboW, fboH, GL_RGBA, GL_UNSIGNED_BYTE, raw.bits());
+        m_frame = raw.mirrored(false, true);
+        if (!imageHasContent(m_frame)) {
+            live2dTraceLog(QStringLiteral("默认帧缓冲回读仍是空图"));
+        }
+    } else {
+        m_fbo->release();
+        m_frame = m_fbo->toImage();
+        if (!imageHasContent(m_frame)) {
+            // 有些 SDK 版本会自己把绘制绑回默认帧缓冲，导致我们这块 FBO 永远是空的。
+            // 换一条路：直接画到离屏表面的默认帧缓冲，再 glReadPixels 回读。
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glViewport(0, 0, fboW, fboH);
+            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            m_model.draw();
+            QImage raw(fboW, fboH, QImage::Format_RGBA8888_Premultiplied);
+            glReadPixels(0, 0, fboW, fboH, GL_RGBA, GL_UNSIGNED_BYTE, raw.bits());
+            QImage fallback = raw.mirrored(false, true);
+            const bool ok = imageHasContent(fallback);
+            live2dTraceLog(QStringLiteral("FBO 空图，改走默认帧缓冲回读 => %1")
+                               .arg(ok ? QStringLiteral("有内容") : QStringLiteral("仍为空")));
+            if (ok) {
+                m_renderMode = 1;
+                m_frame = fallback;
+            }
+        }
+    }
     // 让 QPainter 知道这张图是物理像素，按逻辑尺寸贴回去即 1:1，不再二次缩放。
     m_frame.setDevicePixelRatio(devicePixelRatioF());
     m_context->doneCurrent();

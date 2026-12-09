@@ -265,6 +265,9 @@ public:
 
     void resize(int width, int height);
     QSize canvasSize() const;
+    /// 诊断用：模型可绘制网格数，-1 表示模型没加载。
+    int drawableCount() const;
+    int textureCount() const { return m_textureCount; }
     QString modelName() const { return m_modelName; }
 
 private:
@@ -697,11 +700,13 @@ void Live2DModelImpl::drawModel()
         return;
     }
 
+    // 与官方 LAppModel::Draw 一致：竖屏时先把模型宽度归一到 2.0，再按宽高比缩放。
     Csm::CubismMatrix44 projection;
-    if (m_width >= m_height) {
-        projection.Scale(1.0f, static_cast<float>(m_height) / static_cast<float>(m_width));
+    if (GetModel()->GetCanvasWidth() > 1.0f && m_width < m_height) {
+        _modelMatrix->SetWidth(2.0f);
+        projection.Scale(1.0f, static_cast<float>(m_width) / static_cast<float>(m_height));
     } else {
-        projection.Scale(static_cast<float>(m_width) / static_cast<float>(m_height), 1.0f);
+        projection.Scale(static_cast<float>(m_height) / static_cast<float>(m_width), 1.0f);
     }
     projection.MultiplyByMatrix(_modelMatrix);
     renderer->SetMvpMatrix(&projection);
@@ -857,6 +862,14 @@ QSize Live2DModelImpl::canvasSize() const
                  qRound(GetModel()->GetCanvasHeight()));
 }
 
+int Live2DModelImpl::drawableCount() const
+{
+    if (!GetModel()) {
+        return -1;
+    }
+    return static_cast<int>(GetModel()->GetDrawableCount());
+}
+
 // ---------------------------------------------------------------------------
 // Live2DModel（对外封装）
 // ---------------------------------------------------------------------------
@@ -921,6 +934,16 @@ void Live2DModel::resize(int width, int height)
 QSize Live2DModel::canvasSize() const
 {
     return m_impl ? m_impl->canvasSize() : QSize();
+}
+
+int Live2DModel::drawableCount() const
+{
+    return m_impl ? m_impl->drawableCount() : -1;
+}
+
+int Live2DModel::textureCount() const
+{
+    return m_impl ? m_impl->textureCount() : 0;
 }
 
 QString Live2DModel::modelName() const

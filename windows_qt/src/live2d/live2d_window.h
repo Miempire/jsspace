@@ -72,6 +72,9 @@ private:
     bool m_glReady = false;
     bool m_firstFrameLogged = false;
     bool m_frameDumped = false;
+    bool m_probed = false;
+    /// -1 未知、0 画到 FBO、1 画到默认帧缓冲（FBO 被 SDK 抢绑时的兜底）。
+    int m_renderMode = -1;
 };
 
 /// Live2D 桌宠窗口：透明置顶窗口 + 离屏渲染的画布。

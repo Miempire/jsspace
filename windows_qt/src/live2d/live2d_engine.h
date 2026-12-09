@@ -37,6 +37,9 @@ public:
     bool isLoaded() const;
     void resize(int width, int height);
     QSize canvasSize() const;
+    /// 诊断用：可绘制网格数（-1 表示模型未加载）。
+    int drawableCount() const;
+    int textureCount() const;
     /// 模型文件名（不含路径）。
     QString modelName() const;
 
