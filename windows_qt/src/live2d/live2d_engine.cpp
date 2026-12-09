@@ -569,7 +569,9 @@ bool Live2DModelImpl::setupTextures(QString *error)
             live2dTrace(QStringLiteral("纹理缺失：%1").arg(declared));
             continue;
         }
-        image = image.convertToFormat(QImage::Format_RGBA8888);
+        // 渲染器按预乘 Alpha 混合（IsPremultipliedAlpha(true)），
+        // 纹理也必须预乘，否则边缘会出现亮边，透明区域还会发灰。
+        image = image.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
 
         GLuint texture = 0;
         glGenTextures(1, &texture);

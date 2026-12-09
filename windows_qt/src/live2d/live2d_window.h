@@ -1,18 +1,27 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QJsonObject>
-#include <QOpenGLWidget>
 #include <QString>
 #include <QStringList>
+#include <QWidget>
 
 #include "live2d_engine.h"
 #include "../pet_window.h"
 
+class QOpenGLContext;
+class QOffscreenSurface;
+class QOpenGLFramebufferObject;
 class QTimer;
 
-/// Live2D 渲染画布。透明背景，按 60fps 推进模型动画。
-class Live2DCanvas : public QOpenGLWidget
+/// Live2D 渲染画布。
+///
+/// 不在窗口里挂 QOpenGLWidget：Windows 上层（WA_TranslucentBackground）窗口是
+/// 分层窗口，Qt 不会把 GL 子控件的内容合成进去，表现为「窗口存在但看不见」。
+/// 这里改成离屏 FBO 渲染 → 取回 QImage → QPainter 贴到窗口上，
+/// 与精灵模式走同一条已验证可用的透明窗口路径。
+class Live2DCanvas : public QWidget
 {
     Q_OBJECT
 
@@ -35,27 +44,34 @@ public:
     QJsonObject info() const;
 
 protected:
-    void initializeGL() override;
-    void paintGL() override;
-    void resizeGL(int width, int height) override;
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
 
 private:
+    bool ensureGl();
+    bool ensureFramebuffer();
     void loadModel();
+    void renderFrame();
+    void releaseGl();
 
     Live2DModel m_model;
     QString m_path;
     QString m_error;
+    QOpenGLContext *m_context = nullptr;
+    QOffscreenSurface *m_surface = nullptr;
+    QOpenGLFramebufferObject *m_fbo = nullptr;
+    QImage m_frame;
     QTimer *m_timer = nullptr;
     QElapsedTimer m_clock;
     qint64 m_lastMs = 0;
     bool m_loaded = false;
-    bool m_contextLost = false;
-    bool m_paintLogged = false;
+    bool m_glReady = false;
+    bool m_firstFrameLogged = false;
 };
 
-/// Live2D 桌宠窗口：透明置顶窗口 + OpenGL 画布。
+/// Live2D 桌宠窗口：透明置顶窗口 + 离屏渲染的画布。
 ///
 /// 交互（拖动、单击、气泡、声音、移动特效等）全部复用 PetWindow，
 /// 这里只负责把画布铺满窗口并提供模型相关的接口。

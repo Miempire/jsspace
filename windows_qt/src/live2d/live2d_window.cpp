@@ -13,7 +13,10 @@
 #include <QFileInfo>
 #include <QHideEvent>
 #include <QJsonArray>
+#include <QOffscreenSurface>
 #include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QPainter>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
 #include <QShowEvent>
@@ -23,42 +26,61 @@
 
 #include <cmath>
 
-Live2DCanvas::Live2DCanvas(QWidget *parent)
-    : QOpenGLWidget(parent)
+namespace {
+
+/// glew 只需要初始化一次：所有离屏上下文来自同一个驱动。
+bool ensureGlew()
 {
-    // 透明画布：输出预乘 Alpha，与 Qt 的窗口合成保持一致。
-    // 注意：WA_TranslucentBackground 只能设在顶层窗口上；
-    // 设在 QOpenGLWidget 上会让 Qt 走分层窗口（layered child）路径，
-    // 在这类驱动上表现为「召唤即崩溃」。这里只关掉系统背景。
-    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-    format.setAlphaBufferSize(8);
-    setFormat(format);
+    static bool ready = false;
+    static bool failed = false;
+    if (ready) {
+        return true;
+    }
+    if (failed) {
+        return false;
+    }
+
+    glewExperimental = GL_TRUE;
+    const GLenum status = glewInit();
+    // GLEW 初始化会故意留下一个 GL_INVALID_ENUM，清空避免影响后续判断。
+    while (glGetError() != GL_NO_ERROR) {
+    }
+    if (status != GLEW_OK) {
+        failed = true;
+        live2dTraceLog(QStringLiteral("glewInit 失败：%1")
+                           .arg(QString::fromLatin1(
+                               reinterpret_cast<const char *>(glewGetErrorString(status)))));
+        return false;
+    }
+    if (!glGenTextures || !glTexImage2D || !glBindTexture || !glDrawElements
+        || !glCreateShader || !glUseProgram) {
+        failed = true;
+        live2dTraceLog(QStringLiteral("当前 OpenGL 环境缺少必要函数，无法渲染 Live2D"));
+        return false;
+    }
+    ready = true;
+    return true;
+}
+
+} // namespace
+
+Live2DCanvas::Live2DCanvas(QWidget *parent)
+    : QWidget(parent)
+{
+    // 画布本身不画背景，透明区域交给顶层窗口合成。
     setAttribute(Qt::WA_NoSystemBackground, true);
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setAutoFillBackground(false);
 
     m_timer = new QTimer(this);
     m_timer->setInterval(16);
-    connect(m_timer, &QTimer::timeout, this, [this]() { update(); });
+    connect(m_timer, &QTimer::timeout, this, [this]() { renderFrame(); });
 }
 
 Live2DCanvas::~Live2DCanvas()
 {
     m_timer->stop();
-    // 上下文已经失效时不要再 makeCurrent，否则容易崩在驱动里；
-    // 这时 GL 对象交给进程退出回收。
-    QOpenGLContext *ctx = context();
-    if (ctx && !ctx->isValid()) {
-        live2dTraceLog(QStringLiteral("析构：上下文已失效，跳过 GL 释放"));
-        m_loaded = false;
-        return;
-    }
-    if (m_loaded && ctx) {
-        makeCurrent();
-        m_model.release();
-        doneCurrent();
-        m_loaded = false;
-    }
+    releaseGl();
 }
 
 void Live2DCanvas::setModelPath(const QString &path)
@@ -66,95 +88,142 @@ void Live2DCanvas::setModelPath(const QString &path)
     m_path = path;
 }
 
-void Live2DCanvas::initializeGL()
+bool Live2DCanvas::ensureGl()
 {
-    live2dTraceLog(QStringLiteral("initializeGL 进入"));
-    glewExperimental = GL_TRUE;
-    const GLenum status = glewInit();
-    if (status != GLEW_OK) {
-        m_error = QStringLiteral("OpenGL 初始化失败：")
-                  + QString::fromLatin1(reinterpret_cast<const char *>(glewGetErrorString(status)));
+    if (m_glReady) {
+        return true;
+    }
+
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setAlphaBufferSize(8);
+    format.setDepthBufferSize(0);
+    format.setStencilBufferSize(0);
+
+    m_surface = new QOffscreenSurface();
+    m_surface->setFormat(format);
+    m_surface->create();
+    if (!m_surface->isValid()) {
+        m_error = QStringLiteral("无法创建离屏 OpenGL 表面");
         live2dTraceLog(m_error);
-        qWarning("live2d: %s", qPrintable(m_error));
-        return;
-    }
-    // GLEW 初始化会故意留下一个 GL_INVALID_ENUM，清空避免影响后续判断。
-    while (glGetError() != GL_NO_ERROR) {
+        return false;
     }
 
-    // 记下实际拿到的 GL 环境：软件渲染（llvmpipe）与显卡驱动差别巨大，
-    // 出问题时这几行最有价值。
-    const auto *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
-    const auto *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
-    const auto *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
-    live2dTraceLog(QStringLiteral("GL：%1 | %2 | %3")
-                       .arg(vendor ? QString::fromLatin1(vendor) : QStringLiteral("?"),
-                            renderer ? QString::fromLatin1(renderer) : QStringLiteral("?"),
-                            version ? QString::fromLatin1(version) : QStringLiteral("?")));
+    m_context = new QOpenGLContext();
+    m_context->setFormat(format);
+    if (!m_context->create()) {
+        m_error = QStringLiteral("无法创建 OpenGL 上下文");
+        live2dTraceLog(m_error);
+        return false;
+    }
+    if (!m_context->makeCurrent(m_surface)) {
+        m_error = QStringLiteral("无法激活 OpenGL 上下文");
+        live2dTraceLog(m_error);
+        return false;
+    }
 
-    // 函数指针缺失时直接放弃渲染：调用空指针就是访问冲突。
-    if (!glGenTextures || !glTexImage2D || !glBindTexture || !glDrawElements
-        || !glCreateShader || !glUseProgram) {
+    const bool glewOk = ensureGlew();
+    if (glewOk) {
+        const auto *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+        const auto *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+        const auto *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+        live2dTraceLog(QStringLiteral("GL（离屏）：%1 | %2 | %3")
+                           .arg(vendor ? QString::fromLatin1(vendor) : QStringLiteral("?"),
+                                renderer ? QString::fromLatin1(renderer) : QStringLiteral("?"),
+                                version ? QString::fromLatin1(version) : QStringLiteral("?")));
+    }
+    m_context->doneCurrent();
+
+    if (!glewOk) {
         m_error = QStringLiteral("当前 OpenGL 环境缺少必要函数，无法渲染 Live2D");
+        return false;
+    }
+    m_glReady = true;
+    return true;
+}
+
+bool Live2DCanvas::ensureFramebuffer()
+{
+    const int w = qMax(1, width());
+    const int h = qMax(1, height());
+    if (m_fbo && m_fbo->width() == w && m_fbo->height() == h) {
+        return true;
+    }
+    QOpenGLFramebufferObjectFormat format;
+    format.setAttachment(QOpenGLFramebufferObject::NoAttachment);
+    format.setInternalTextureFormat(GL_RGBA8);
+    format.setSamples(0);
+    delete m_fbo;
+    m_fbo = new QOpenGLFramebufferObject(w, h, format);
+    if (!m_fbo->isValid()) {
+        m_error = QStringLiteral("无法创建离屏帧缓冲");
         live2dTraceLog(m_error);
-        return;
+        delete m_fbo;
+        m_fbo = nullptr;
+        return false;
     }
-
-    connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, [this]() {
-        m_timer->stop();
-        if (m_loaded) {
-            makeCurrent();
-            m_model.release();
-            doneCurrent();
-            m_loaded = false;
-        }
-        m_contextLost = true;
-    });
-
-    m_clock.start();
-    m_lastMs = m_clock.elapsed();
-    loadModel();
-    if (m_loaded) {
-        m_timer->start();
-    }
+    m_model.resize(w, h);
+    return true;
 }
 
 void Live2DCanvas::loadModel()
 {
-    if (m_loaded || m_contextLost) {
+    if (m_loaded) {
         return;
     }
     if (m_path.isEmpty()) {
         m_error = QStringLiteral("未指定模型文件");
         return;
     }
-    live2dTraceLog(QStringLiteral("画布加载：%1").arg(m_path));
+    if (!ensureGl()) {
+        return;
+    }
+    if (!m_context->makeCurrent(m_surface)) {
+        m_error = QStringLiteral("无法激活 OpenGL 上下文");
+        live2dTraceLog(m_error);
+        return;
+    }
+    if (!ensureFramebuffer()) {
+        m_context->doneCurrent();
+        return;
+    }
+
+    live2dTraceLog(QStringLiteral("画布加载（离屏）：%1").arg(m_path));
     QString error;
-    if (!m_model.load(m_path, qMax(1, width()), qMax(1, height()), &error)) {
+    const bool ok = m_model.load(m_path, qMax(1, width()), qMax(1, height()), &error);
+    m_context->doneCurrent();
+    if (!ok) {
         m_error = error;
         live2dTraceLog(QStringLiteral("画布加载失败：%1").arg(error));
-        qWarning("live2d: %s", qPrintable(error));
         return;
     }
+
     m_loaded = true;
-    live2dTraceLog(QStringLiteral("画布就绪，等待首帧"));
+    m_clock.start();
+    m_lastMs = m_clock.elapsed();
+    m_timer->start();
+    live2dTraceLog(QStringLiteral("画布就绪，开始出帧"));
+    renderFrame();
 }
 
-void Live2DCanvas::paintGL()
+void Live2DCanvas::renderFrame()
 {
-    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    if (!m_loaded || m_contextLost) {
-        if (!m_paintLogged) {
-            m_paintLogged = true;
-            live2dTraceLog(QStringLiteral("首帧：模型未加载，只清屏"));
-        }
+    if (!m_loaded || !m_context || !m_surface) {
         return;
     }
-    if (!m_paintLogged) {
-        m_paintLogged = true;
-        live2dTraceLog(QStringLiteral("首帧：开始绘制模型"));
+    if (!m_context->makeCurrent(m_surface)) {
+        return;
     }
+    if (!ensureFramebuffer()) {
+        m_context->doneCurrent();
+        return;
+    }
+
+    m_fbo->bind();
+    glViewport(0, 0, m_fbo->width(), m_fbo->height());
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
 
     const qint64 now = m_clock.elapsed();
     float delta = static_cast<float>(now - m_lastMs) / 1000.0f;
@@ -162,25 +231,79 @@ void Live2DCanvas::paintGL()
     delta = qBound(0.0f, delta, 0.1f);
     m_model.update(delta);
     m_model.draw();
+
+    m_fbo->release();
+    m_frame = m_fbo->toImage();
+    m_context->doneCurrent();
+
+    if (!m_firstFrameLogged) {
+        m_firstFrameLogged = true;
+        live2dTraceLog(QStringLiteral("首帧完成：%1x%2 alpha=%3")
+                           .arg(m_frame.width())
+                           .arg(m_frame.height())
+                           .arg(m_frame.hasAlphaChannel() ? 1 : 0));
+    }
+    update();
 }
 
-void Live2DCanvas::resizeGL(int width, int height)
+void Live2DCanvas::releaseGl()
 {
-    m_model.resize(qMax(1, width), qMax(1, height));
+    if (m_context && m_surface && m_context->makeCurrent(m_surface)) {
+        m_model.release();
+        delete m_fbo;
+        m_fbo = nullptr;
+        m_context->doneCurrent();
+    } else {
+        delete m_fbo;
+        m_fbo = nullptr;
+    }
+    m_loaded = false;
+    m_glReady = false;
+    delete m_context;
+    m_context = nullptr;
+    delete m_surface;
+    m_surface = nullptr;
+    m_frame = QImage();
+}
+
+void Live2DCanvas::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event);
+    if (m_frame.isNull()) {
+        return;
+    }
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.drawImage(rect(), m_frame);
+}
+
+void Live2DCanvas::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (!m_glReady || !m_context || !m_surface) {
+        return;
+    }
+    if (!m_context->makeCurrent(m_surface)) {
+        return;
+    }
+    ensureFramebuffer();
+    m_context->doneCurrent();
 }
 
 void Live2DCanvas::showEvent(QShowEvent *event)
 {
-    QOpenGLWidget::showEvent(event);
+    QWidget::showEvent(event);
     if (m_loaded) {
         m_timer->start();
+        return;
     }
+    loadModel();
 }
 
 void Live2DCanvas::hideEvent(QHideEvent *event)
 {
     m_timer->stop();
-    QOpenGLWidget::hideEvent(event);
+    QWidget::hideEvent(event);
 }
 
 bool Live2DCanvas::playMotion(const QString &group, int index, int priority)
@@ -273,7 +396,7 @@ Live2DWindow::Live2DWindow(const QString &id, const Options &options,
     m_canvas->setGeometry(rect());
     m_canvas->show();
     m_canvas->raise();
-    live2dTraceLog(QStringLiteral("窗口构造完成：画布已创建（%1）").arg(modelJsonPath));
+    live2dTraceLog(QStringLiteral("窗口构造完成：离屏画布已创建（%1）").arg(modelJsonPath));
     live2dTraceLog(QStringLiteral("窗口信息：%1x%2 translucent=%3")
                        .arg(size().width())
                        .arg(size().height())
@@ -310,7 +433,7 @@ void Live2DWindow::scaleTo(qreal factor, int duration)
 
 void Live2DWindow::paintEvent(QPaintEvent *event)
 {
-    // 窗口内容由 OpenGL 画布绘制，这里不画占位图。
+    // 窗口内容由离屏画布绘制，这里不画占位图。
     Q_UNUSED(event);
 }
 
