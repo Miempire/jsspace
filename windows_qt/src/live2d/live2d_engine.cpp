@@ -157,7 +157,7 @@ bool ensureFramework(QString *error)
     }
     // 运行期自检：着色器要靠这个回调从磁盘读，为空就一定会
     // 报 "[CSM][E]File loader is not set." 并导致画面全空。
-    const csmLoadFileFunction loader = Csm::CubismFramework::GetLoadFileFunction();
+    const auto loader = Csm::CubismFramework::GetLoadFileFunction();
     live2dTrace(QStringLiteral("Cubism 文件加载器：%1 (0x%2)")
                     .arg(loader ? QStringLiteral("已就绪") : QStringLiteral("为空"))
                     .arg(reinterpret_cast<quintptr>(loader), 0, 16));
