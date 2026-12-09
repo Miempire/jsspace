@@ -102,10 +102,27 @@ jobs:
 
       - name: 构建
         run: |
-          set -euo pipefail
+          set -uo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/android.log") 2>&1
-          flutter build apk --release --split-per-abi \
-            --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"
+          # Gradle 下载依赖偶发网络失败（Gradle threw an error while downloading
+          # artifacts from the network），清掉半截缓存后重试，最多 3 次。
+          status=1
+          for attempt in 1 2 3; do
+            echo "===== 第 $attempt 次构建 ====="
+            if flutter build apk --release --split-per-abi \
+                 --dart-define=JSSPACE_SERVER_URL="$JSSPACE_SERVER_URL"; then
+              status=0
+              break
+            fi
+            echo "第 $attempt 次构建失败，清理 Gradle 临时缓存后重试"
+            rm -rf "$HOME/.gradle/caches/modules-2/files-2.1" || true
+            rm -rf build/app/outputs/flutter-apk || true
+            sleep 15
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "三次构建均失败"
+            exit 1
+          fi
 
       - name: 整理产物
         run: |
@@ -200,6 +217,8 @@ jobs:
 
   macos-x64:
     name: macOS (x64)
+    # 临时跳过 macOS 构建（runner 太慢，会拖住 Release）；恢复时删掉这一行。
+    if: false
     runs-on: macos-15-intel
     defaults:
       run:
