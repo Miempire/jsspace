@@ -636,10 +636,37 @@ bool Live2DModelImpl::setupTextures(QString *error)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        // 上传前先记一个源像素：源图是彩色还是本来就是黑的，一眼可辨。
+        const QRgb srcPixel = image.pixel(image.width() / 2, image.height() / 2);
+        live2dTrace(QStringLiteral("贴图源[%1] 中心 rgba(%2,%3,%4,%5) 尺寸 %6x%7")
+                        .arg(i)
+                        .arg(qRed(srcPixel))
+                        .arg(qGreen(srcPixel))
+                        .arg(qBlue(srcPixel))
+                        .arg(qAlpha(srcPixel))
+                        .arg(image.width())
+                        .arg(image.height()));
+
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width(), image.height(), 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, image.constBits());
         m_textures.append(texture);
         renderer->BindTexture(static_cast<Csm::csmUint32>(i), texture);
+
+        // 再问 GPU：这张贴图到底有没有按预期建出来。
+        GLint texW = 0;
+        GLint texH = 0;
+        GLint texFmt = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &texW);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &texH);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &texFmt);
+        live2dTrace(QStringLiteral("贴图 GPU[%1] id=%2 %3x%4 fmt=0x%5 isTexture=%6 glError=0x%7")
+                        .arg(i)
+                        .arg(texture)
+                        .arg(texW)
+                        .arg(texH)
+                        .arg(texFmt, 0, 16)
+                        .arg(glIsTexture(texture) ? 1 : 0)
+                        .arg(glGetError(), 0, 16));
     }
 
     if (!missing.isEmpty()) {

@@ -339,10 +339,19 @@ void Live2DCanvas::renderFrame()
     float delta = static_cast<float>(now - m_lastMs) / 1000.0f;
     m_lastMs = now;
     delta = qBound(0.0f, delta, 0.1f);
+    GLint boundTex = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTex);
+    if (!m_firstFrameLogged) {
+        live2dTraceLog(QStringLiteral("绘制前 TEXTURE0 绑定=%1").arg(boundTex));
+    }
     m_model.update(delta);
     m_model.draw();
     if (!m_firstFrameLogged) {
-        live2dTraceLog(QStringLiteral("绘制后 glGetError=0x%1").arg(glGetError(), 0, 16));
+        GLint afterTex = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &afterTex);
+        live2dTraceLog(QStringLiteral("绘制后 TEXTURE0 绑定=%1 glError=0x%2")
+                           .arg(afterTex)
+                           .arg(glGetError(), 0, 16));
     }
 
     if (m_renderMode == 1) {
