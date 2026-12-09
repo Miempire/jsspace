@@ -111,7 +111,12 @@ bool ensureFramework(QString *error)
         return true;
     }
     static CubismAllocator allocator;
-    Csm::CubismFramework::Option option;
+    // 关键：CubismFramework::StartUp 内部只保存 Option 的**指针**
+    // （CubismFramework.cpp: const Option* s_option; s_option = option;），
+    // 传局部变量会在本函数返回后悬垂，表现为时好时坏的
+    // "File loader is not set."，导致着色器只加载一部分、绘制全空。
+    // 所以必须是静态对象，生命周期覆盖整个进程。
+    static Csm::CubismFramework::Option option;
     option.LogFunction = live2dLog;
     option.LoggingLevel = Csm::CubismFramework::Option::LogLevel_Verbose;
     // 关键：Cubism 的 OpenGL 渲染器在运行时用这两个回调从磁盘读着色器
