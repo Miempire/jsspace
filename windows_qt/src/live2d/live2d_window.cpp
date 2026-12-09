@@ -134,12 +134,41 @@ Live2DCanvas::Live2DCanvas(QWidget *parent)
     // 精确计时：默认的粗粒度定时器会让帧间隔抖动，看起来一顿一顿。
     m_timer->setTimerType(Qt::PreciseTimer);
     connect(m_timer, &QTimer::timeout, this, [this]() { renderFrame(); });
+
+    // 存活看门狗：窗口被隐藏、页面切换、显示器休眠之后，渲染定时器
+    // 有可能停在停止状态而没人再启动它（hideEvent 会 stop），
+    // 表现为「桌宠还在但不动了」。这里每 2 秒兜一次底。
+    m_watchdog = new QTimer(this);
+    m_watchdog->setInterval(2000);
+    connect(m_watchdog, &QTimer::timeout, this, [this]() {
+        if (isVisible() && m_loaded && !m_timer->isActive()) {
+            live2dTraceLog(QStringLiteral("看门狗：渲染定时器停了，重新启动"));
+            m_timer->start();
+        }
+    });
+    m_watchdog->start();
 }
 
 Live2DCanvas::~Live2DCanvas()
 {
     m_timer->stop();
     releaseGl();
+}
+
+bool Live2DCanvas::isRendering() const
+{
+    return m_timer && m_timer->isActive();
+}
+
+void Live2DCanvas::kick()
+{
+    if (!m_loaded) {
+        return;
+    }
+    if (!m_timer->isActive()) {
+        m_timer->start();
+    }
+    renderFrame();
 }
 
 void Live2DCanvas::setModelPath(const QString &path)

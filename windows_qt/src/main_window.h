@@ -72,6 +72,15 @@ private:
     void refreshShell();
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
+
+    /// 打开「本地桌宠预览」对话框（侧栏入口）。
+    void openLive2DPreview();
+
+    /// 桌宠存活：把当前桌宠清单写入设置。
+    void savePetSpecs();
+
+    /// 桌宠存活：启动时按上次清单恢复。
+    void restorePetSpecs();
     void openUserPage();
     void logout();
     QIcon makeAppIcon();
@@ -224,5 +233,6 @@ private:
 
     // 精灵桌宠（sprite 模式）与素材服务。
     QHash<QString, PetWindow *> m_petWindows;
+    bool m_petSpecsRestored = false;
     AssetService *m_assets = nullptr;
 };

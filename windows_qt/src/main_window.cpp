@@ -6,6 +6,8 @@
 #include "pet_window.h"
 #ifdef JSSPACE_HAS_LIVE2D
 #include "live2d/live2d_window.h"
+#include "live2d/live2d_preview_dialog.h"
+#include "live2d/lpk_import.h"
 #endif
 #include "media_session.h"
 #include "notifier.h"
@@ -84,7 +86,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.34";
+constexpr char kAppVersion[] = "1.6.36";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -1019,6 +1021,14 @@ void MainWindow::buildShell()
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
 
+    // 本地桌宠预览：不依赖网页，直接在本机看模型、导入 .lpk。
+    auto *previewButton = new QPushButton(QStringLiteral("◈  桌宠预览"), m_sidebar);
+    previewButton->setObjectName(QStringLiteral("capsule"));
+    previewButton->setCursor(Qt::PointingHandCursor);
+    previewButton->setToolTip(QStringLiteral("本地预览 Live2D 桌宠，可直接导入 .lpk"));
+    connect(previewButton, &QPushButton::clicked, this, &MainWindow::openLive2DPreview);
+    side->addWidget(previewButton);
+
     // 侧栏底部的退出登录：提交站点自身的退出表单，保留 Cookie 与防伪令牌。
     m_logoutButton = new QPushButton(QStringLiteral("退出登录"), m_sidebar);
     m_logoutButton->setObjectName(QStringLiteral("logout"));
@@ -1041,6 +1051,15 @@ void MainWindow::buildShell()
 
     connect(m_avatarButton, &QPushButton::clicked, this, &MainWindow::openUserPage);
     connect(m_logoutButton, &QPushButton::clicked, this, &MainWindow::logout);
+
+    // 上次关机前没关掉的桌宠，启动后自动恢复（等界面稳定再建窗口）。
+    QTimer::singleShot(2500, this, [this]() {
+        if (m_petSpecsRestored) {
+            return;
+        }
+        m_petSpecsRestored = true;
+        restorePetSpecs();
+    });
 
     setStyleSheet(QStringLiteral(
         "QMainWindow{background:#0b1220}"
@@ -3219,8 +3238,11 @@ bool MainWindow::handleWindowCommand(
 
             auto *window = new PetWindow(id, petOptions);
             m_petWindows.insert(id, window);
-            connect(window, &PetWindow::closed, this,
-                    [this](const QString &windowId) { m_petWindows.remove(windowId); });
+            connect(window, &PetWindow::closed, this, [this](const QString &windowId) {
+                m_petWindows.remove(windowId);
+                savePetSpecs();
+            });
+            savePetSpecs();
             connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
             reply(true, window->state());
             return true;
@@ -3602,6 +3624,32 @@ bool MainWindow::handleLive2DCommand(
         return true;
     }
 
+    if (method == QStringLiteral("live2d.importLpk")) {
+        // 页面直接给 .lpk 路径，客户端解密后放进模型目录
+        const QString lpkPath = params.value(QStringLiteral("path")).toString();
+        if (lpkPath.isEmpty()) {
+            fail(QStringLiteral("缺少 path"));
+            return true;
+        }
+        const QString modelName = params.value(QStringLiteral("name")).toString();
+        const auto imported = LpkImport::importTo(
+            lpkPath, assetService()->modelRootDir(), modelName, true);
+        if (!imported.ok) {
+            live2dTraceLog(QStringLiteral("live2d.importLpk 失败：%1").arg(imported.error));
+            fail(imported.error);
+            return true;
+        }
+        QJsonObject payload;
+        payload.insert(QStringLiteral("name"), imported.name);
+        payload.insert(QStringLiteral("dir"), imported.modelDir);
+        payload.insert(QStringLiteral("model"), imported.modelJson);
+        payload.insert(QStringLiteral("motions"), imported.motions);
+        payload.insert(QStringLiteral("expressions"), imported.expressions);
+        payload.insert(QStringLiteral("textures"), imported.textures);
+        reply(true, payload);
+        return true;
+    }
+
     if (method == QStringLiteral("live2d.create")) {
         if (m_customWindows.size() + m_petWindows.size() >= 8) {
             fail(QStringLiteral("最多同时创建 8 个窗口"));
@@ -3693,8 +3741,11 @@ bool MainWindow::handleLive2DCommand(
         auto *window = new Live2DWindow(id, options, modelPath);
         live2dTraceLog(QStringLiteral("live2d.create 窗口已创建并显示：%1").arg(id));
         m_petWindows.insert(id, window);
-        connect(window, &PetWindow::closed, this,
-                [this](const QString &windowId) { m_petWindows.remove(windowId); });
+        connect(window, &PetWindow::closed, this, [this](const QString &windowId) {
+            m_petWindows.remove(windowId);
+            savePetSpecs();
+        });
+        savePetSpecs();
         connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
         reply(true, window->state());
         return true;
@@ -4087,4 +4138,119 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
 
     QMainWindow::closeEvent(event);
+}
+
+// ----------------------------------------------------------------- 桌宠预览
+void MainWindow::openLive2DPreview()
+{
+#ifdef JSSPACE_HAS_LIVE2D
+    auto *dialog = new Live2DPreviewDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    connect(dialog, &Live2DPreviewDialog::summonRequested, this,
+            [this](const QString &modelJson) {
+                PetWindow::Options options;
+                options.size = QSize(520, 702);
+                options.position = QPoint(-1, -1);
+                options.frameless = true;
+                options.alwaysOnTop = true;
+                options.skipTaskbar = true;
+                options.clickThrough = false;
+                options.draggable = true;
+                QString id = QStringLiteral("preview");
+                int seq = 1;
+                while (m_petWindows.contains(id)) {
+                    id = QStringLiteral("preview%1").arg(++seq);
+                }
+                auto *window = new Live2DWindow(id, options, modelJson);
+                m_petWindows.insert(id, window);
+                connect(window, &PetWindow::closed, this, [this](const QString &windowId) {
+                    m_petWindows.remove(windowId);
+                    savePetSpecs();
+                });
+                connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
+                savePetSpecs();
+                live2dTraceLog(QStringLiteral("预览窗口召唤到桌面：%1（%2）").arg(id, modelJson));
+            });
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+#else
+    QMessageBox::information(this, QStringLiteral("桌宠预览"),
+                             QStringLiteral("当前构建未启用 Live2D（缺少 Cubism SDK）"));
+#endif
+}
+
+// ------------------------------------------------------------- 桌宠存活周期
+void MainWindow::savePetSpecs()
+{
+#ifdef JSSPACE_HAS_LIVE2D
+    QJsonArray specs;
+    for (PetWindow *base : m_petWindows) {
+        auto *window = qobject_cast<Live2DWindow *>(base);
+        if (!window) {
+            continue;   // 精灵桌宠依赖素材路径，暂不持久化
+        }
+        const QJsonObject state = window->state();
+        QJsonObject spec;
+        spec.insert(QStringLiteral("id"), state.value(QStringLiteral("id")).toString());
+        spec.insert(QStringLiteral("model"), window->modelPath());
+        spec.insert(QStringLiteral("x"), state.value(QStringLiteral("x")).toInt());
+        spec.insert(QStringLiteral("y"), state.value(QStringLiteral("y")).toInt());
+        spec.insert(QStringLiteral("width"), state.value(QStringLiteral("width")).toInt());
+        spec.insert(QStringLiteral("height"), state.value(QStringLiteral("height")).toInt());
+        spec.insert(QStringLiteral("alwaysOnTop"),
+                    state.value(QStringLiteral("alwaysOnTop")).toBool(true));
+        spec.insert(QStringLiteral("clickThrough"),
+                    state.value(QStringLiteral("clickThrough")).toBool(false));
+        specs.append(spec);
+    }
+    QSettings settings;
+    settings.setValue(QStringLiteral("pets/specs"),
+                      QString::fromUtf8(QJsonDocument(specs).toJson(QJsonDocument::Compact)));
+#endif
+}
+
+void MainWindow::restorePetSpecs()
+{
+#ifdef JSSPACE_HAS_LIVE2D
+    QSettings settings;
+    const QByteArray raw =
+        settings.value(QStringLiteral("pets/specs")).toString().toUtf8();
+    if (raw.isEmpty()) {
+        return;
+    }
+    const QJsonArray specs = QJsonDocument::fromJson(raw).array();
+    int restored = 0;
+    for (const QJsonValue &value : specs) {
+        const QJsonObject spec = value.toObject();
+        const QString modelPath = spec.value(QStringLiteral("model")).toString();
+        const QString id = spec.value(QStringLiteral("id")).toString();
+        if (modelPath.isEmpty() || id.isEmpty() || m_petWindows.contains(id)) {
+            continue;
+        }
+        if (!QFileInfo::exists(modelPath) || !live2dValidatePackage(modelPath).isEmpty()) {
+            live2dTraceLog(QStringLiteral("恢复桌宠跳过（模型不可用）：%1").arg(modelPath));
+            continue;
+        }
+        PetWindow::Options options;
+        options.size = QSize(spec.value(QStringLiteral("width")).toInt(520),
+                             spec.value(QStringLiteral("height")).toInt(702));
+        options.position = QPoint(spec.value(QStringLiteral("x")).toInt(-1),
+                                  spec.value(QStringLiteral("y")).toInt(-1));
+        options.frameless = true;
+        options.alwaysOnTop = spec.value(QStringLiteral("alwaysOnTop")).toBool(true);
+        options.skipTaskbar = true;
+        options.clickThrough = spec.value(QStringLiteral("clickThrough")).toBool(false);
+        options.draggable = true;
+        auto *window = new Live2DWindow(id, options, modelPath);
+        m_petWindows.insert(id, window);
+        connect(window, &PetWindow::closed, this, [this](const QString &windowId) {
+            m_petWindows.remove(windowId);
+            savePetSpecs();
+        });
+        connect(window, &PetWindow::petEvent, this, &MainWindow::dispatchPetEvent);
+        ++restored;
+    }
+    live2dTraceLog(QStringLiteral("恢复上次桌宠 %1 个").arg(restored));
+#endif
 }

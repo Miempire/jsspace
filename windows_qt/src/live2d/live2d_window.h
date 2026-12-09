@@ -35,6 +35,11 @@ public:
     /// 最近一帧（物理像素，带 DPR）。由 Live2DWindow 负责贴到窗口上。
     const QImage &frame() const { return m_frame; }
 
+    /// 渲染定时器是否在跑（存活看门狗用）。
+    bool isRendering() const;
+    /// 已加载但定时器停了就重新启动；窗口隐藏/切页后恢复用。
+    void kick();
+
     bool playMotion(const QString &group, int index, int priority);
     QStringList motionGroups() const;
     QStringList expressions() const;
@@ -66,6 +71,7 @@ private:
     QOpenGLFramebufferObject *m_fbo = nullptr;
     QImage m_frame;
     QTimer *m_timer = nullptr;
+    QTimer *m_watchdog = nullptr;
     QElapsedTimer m_clock;
     qint64 m_lastMs = 0;
     bool m_loaded = false;
