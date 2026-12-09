@@ -126,7 +126,7 @@ void Live2DPreviewDialog::buildUi()
     auto *lpkButton = new QPushButton(QStringLiteral("导入 .lpk…"), panel);
     modelRow->addWidget(folderButton);
     modelRow->addWidget(lpkButton);
-    grid->addLayout(modelRow, row++, 0, 2);
+    grid->addLayout(modelRow, row++, 0, 1, 2);
 
     grid->addWidget(new QLabel(QStringLiteral("大小")), row, 0);
     m_scaleSlider = new QSlider(Qt::Horizontal, panel);
