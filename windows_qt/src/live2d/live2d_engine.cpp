@@ -408,7 +408,13 @@ bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QStri
         live2dTrace(QStringLiteral("纹理阶段失败：%1").arg(error ? *error : QString()));
         return false;
     }
-    live2dTrace(QStringLiteral("模型加载完成"));
+    // 混合模式（5.3+）要按渲染目标尺寸建离屏缓冲；模型加载完再显式设一次，
+    // 避免渲染器拿到 0x0 的离屏目标导致混合着色器采样到空纹理。
+    if (auto *renderer = GetRenderer<Csm::Rendering::CubismRenderer_OpenGLES2>()) {
+        renderer->SetRenderTargetSize(static_cast<Csm::csmUint32>(m_width),
+                                      static_cast<Csm::csmUint32>(m_height));
+    }
+    live2dTrace(QStringLiteral("模型加载完成（渲染目标 %1x%2）").arg(m_width).arg(m_height));
     return true;
 }
 
@@ -593,8 +599,8 @@ bool Live2DModelImpl::setupTextures(QString *error)
         }
         return false;
     }
-    // 保持 SDK 默认（直通 Alpha），与上面的贴图格式一致。
-    renderer->IsPremultipliedAlpha(false);
+    // 与上面的预乘贴图一致；混合模式模型必须如此。
+    renderer->IsPremultipliedAlpha(true);
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     const int textureCount = m_setting->GetTextureCount();
@@ -624,10 +630,10 @@ bool Live2DModelImpl::setupTextures(QString *error)
             live2dTrace(QStringLiteral("纹理缺失：%1").arg(declared));
             continue;
         }
-        // Cubism 的贴图是直通 Alpha，渲染器默认也是按直通 Alpha 混合；
-        // 之前改成预乘上传 + IsPremultipliedAlpha(true)，采样出来是 (0,0,0,1)，
-        // 表现为「轮廓正确但纯黑」。
-        image = image.convertToFormat(QImage::Format_RGBA8888);
+        // 5.3+ 的混合模式模型必须走预乘 Alpha：SDK 在
+        // SetupShaderProgramForDrawable 里只有 isPremultipliedAlpha 为真时
+        // 才给 baseColor.R/G/B 赋值，否则是未初始化的栈垃圾（常为 0 → 纯黑）。
+        image = image.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
 
         GLuint texture = 0;
         glGenTextures(1, &texture);
