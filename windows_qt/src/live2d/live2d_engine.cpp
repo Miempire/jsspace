@@ -166,6 +166,84 @@ bool ensureFramework(QString *error)
     return true;
 }
 
+/// 把字符串外的科学计数法展开成普通小数。
+/// SDK 的数字解析器只认数字、`-`、`.`，遇到 `e`/`E` 直接报错。
+QByteArray expandExponents(const QByteArray &json)
+{
+    QByteArray out;
+    out.reserve(json.size());
+    const int n = json.size();
+    bool inString = false;
+    bool escaped = false;
+    for (int i = 0; i < n;) {
+        const char c = json.at(i);
+        if (inString) {
+            out.append(c);
+            if (escaped) {
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"') {
+                inString = false;
+            }
+            ++i;
+            continue;
+        }
+        if (c == '"') {
+            inString = true;
+            out.append(c);
+            ++i;
+            continue;
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            int j = i;
+            bool hasExp = false;
+            while (j < n) {
+                const char d = json.at(j);
+                if ((d >= '0' && d <= '9') || d == '.' || d == '-' || d == '+') {
+                    ++j;
+                    continue;
+                }
+                if (d == 'e' || d == 'E') {
+                    hasExp = true;
+                    ++j;
+                    continue;
+                }
+                break;
+            }
+            const QByteArray token = json.mid(i, j - i);
+            bool ok = false;
+            const double value = token.toDouble(&ok);
+            if (hasExp && ok) {
+                QString text = QString::number(value, 'f', 10);
+                while (text.contains(QLatin1Char('.')) && text.endsWith(QLatin1Char('0'))) {
+                    text.chop(1);
+                }
+                if (text.endsWith(QLatin1Char('.'))) {
+                    text.chop(1);
+                }
+                out.append(text.toLatin1());
+            } else {
+                out.append(token);
+            }
+            i = j;
+            continue;
+        }
+        out.append(c);
+        ++i;
+    }
+    return out;
+}
+
+/// 交给 SDK 之前把 model3.json 规范化。
+///
+/// Cubism 自带的 JSON 解析器有两处硬限制（CubismJson.cpp）：
+///   1. 字符串不支持 `\uXXXX` 转义（直接 _error）
+///   2. 数字只认 `\n` 或 `,` 作为结束符，紧凑写法 `"CenterY":5.5}` 会报
+///      "non-numeric charactor found"，也不支持 `1e-5`
+/// 解析失败后 CubismModelSettingJson 的 _jsonValue 是空的，
+/// 后续任何 GetXxx() 都会解引用空指针崩溃（实测 IsExistModelFile 第 85 行）。
+/// 这里用 Qt 解析并重新按缩进序列化：转义被解开、每个数字后面都是换行。
 QByteArray readFile(const QString &path, QString *error)
 {
     QFile file(path);
@@ -176,6 +254,25 @@ QByteArray readFile(const QString &path, QString *error)
         return {};
     }
     return file.readAll();
+}
+
+/// 把任意 SDK 要解析的 JSON 规范化（动作、表情、物理、姿势都走同一套解析器）。
+QByteArray normalizeSdkJson(const QByteArray &raw)
+{
+    if (raw.isEmpty()) {
+        return raw;
+    }
+    QJsonParseError err {};
+    const QJsonDocument doc = QJsonDocument::fromJson(raw, &err);
+    if (err.error != QJsonParseError::NoError || !doc.isObject()) {
+        return raw;   // 不是对象就原样交给 SDK
+    }
+    return expandExponents(doc.toJson(QJsonDocument::Indented));
+}
+
+QByteArray readSdkJson(const QString &path)
+{
+    return normalizeSdkJson(readFile(path, nullptr));
 }
 
 Csm::CubismIdHandle idOf(const char *name)
@@ -376,30 +473,36 @@ bool Live2DModelImpl::load(const QString &jsonPath, int width, int height, QStri
         return false;
     }
 
-    // 先自己验一遍：SDK 的 CubismModelSettingJson 在 JSON 非法时会记一条
-    // "Invalid Json document" 但仍然返回对象，后续 setupModel() 会踩空指针崩溃。
-    // 这里提前拦下，既避免崩溃也能给出可读原因。
-    {
-        QJsonParseError jsonError {};
-        const QJsonDocument doc = QJsonDocument::fromJson(json, &jsonError);
-        const QJsonObject refs =
-            doc.object().value(QStringLiteral("FileReferences")).toObject();
-        if (jsonError.error != QJsonParseError::NoError
-            || refs.value(QStringLiteral("Moc")).toString().isEmpty()) {
-            if (error) {
-                *error = QStringLiteral("模型描述文件无效（不是有效的 model3.json）：%1")
-                             .arg(jsonError.error != QJsonParseError::NoError
-                                      ? jsonError.errorString()
-                                      : QStringLiteral("缺少 FileReferences.Moc"));
-            }
-            live2dTrace(QStringLiteral("模型描述校验失败：%1").arg(error ? *error : QString()));
-            return false;
+    // 先自己验一遍，再规范化成 SDK 能吃的样子（见 normalize 注释）。
+    // 不这么做的话，紧凑 JSON 里的 `5.5}` 会让 SDK 解析失败，
+    // 随后 IsExistModelFile() 解引用空指针直接崩。
+    QJsonParseError jsonError {};
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &jsonError);
+    const QJsonObject refs = doc.object().value(QStringLiteral("FileReferences")).toObject();
+    if (jsonError.error != QJsonParseError::NoError
+        || refs.value(QStringLiteral("Moc")).toString().isEmpty()) {
+        if (error) {
+            *error = QStringLiteral("模型描述文件无效（不是有效的 model3.json）：%1")
+                         .arg(jsonError.error != QJsonParseError::NoError
+                                  ? jsonError.errorString()
+                                  : QStringLiteral("缺少 FileReferences.Moc"));
         }
+        live2dTrace(QStringLiteral("模型描述校验失败：%1").arg(error ? *error : QString()));
+        return false;
+    }
+    // 缩进序列化：数字后面一定是换行，SDK 的数字解析器才肯收尾
+    QByteArray sdkJson = doc.toJson(QJsonDocument::Indented);
+    sdkJson = expandExponents(sdkJson);
+    if (sdkJson.isEmpty()) {
+        if (error) {
+            *error = QStringLiteral("模型描述文件为空");
+        }
+        return false;
     }
 
     m_setting = new Csm::CubismModelSettingJson(
-        reinterpret_cast<const Csm::csmByte *>(json.constData()),
-        static_cast<Csm::csmSizeInt>(json.size()));
+        reinterpret_cast<const Csm::csmByte *>(sdkJson.constData()),
+        static_cast<Csm::csmSizeInt>(sdkJson.size()));
     if (!m_setting) {
         if (error) {
             *error = QStringLiteral("解析 model3.json 失败");
@@ -469,7 +572,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
         const QString name = QString::fromUtf8(setting->GetExpressionName(i));
         const QString file =
             resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetExpressionFileName(i)));
-        const QByteArray buffer = readFile(file, nullptr);
+        const QByteArray buffer = readSdkJson(file);
         if (buffer.isEmpty()) {
             continue;
         }
@@ -488,7 +591,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
     // ---- 物理 ----
     if (strcmp(setting->GetPhysicsFileName(), "") != 0) {
         path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetPhysicsFileName()));
-        const QByteArray buffer = readFile(path, nullptr);
+        const QByteArray buffer = readSdkJson(path);
         if (!buffer.isEmpty()) {
             LoadPhysics(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
                         static_cast<Csm::csmSizeInt>(buffer.size()));
@@ -498,7 +601,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
     // ---- 姿势 ----
     if (strcmp(setting->GetPoseFileName(), "") != 0) {
         path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetPoseFileName()));
-        const QByteArray buffer = readFile(path, nullptr);
+        const QByteArray buffer = readSdkJson(path);
         if (!buffer.isEmpty()) {
             LoadPose(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
                      static_cast<Csm::csmSizeInt>(buffer.size()));
@@ -533,7 +636,7 @@ void Live2DModelImpl::setupModel(Csm::ICubismModelSetting *setting)
     // ---- 用户数据 ----
     if (strcmp(setting->GetUserDataFile(), "") != 0) {
         path = resolveModelFile(m_homeDir, QString::fromUtf8(setting->GetUserDataFile()));
-        const QByteArray buffer = readFile(path, nullptr);
+        const QByteArray buffer = readSdkJson(path);
         if (!buffer.isEmpty()) {
             LoadUserData(reinterpret_cast<const Csm::csmByte *>(buffer.constData()),
                          static_cast<Csm::csmSizeInt>(buffer.size()));
@@ -591,7 +694,7 @@ void Live2DModelImpl::preloadMotionGroup(const QString &group)
         const QString file = resolveModelFile(
             m_homeDir,
             QString::fromUtf8(m_setting->GetMotionFileName(group.toStdString().c_str(), i)));
-        const QByteArray buffer = readFile(file, nullptr);
+        const QByteArray buffer = readSdkJson(file);
         if (buffer.isEmpty()) {
             continue;
         }

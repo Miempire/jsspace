@@ -374,7 +374,7 @@ void AssetService::download(const QString &url, const QString &name, const QStri
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.38"));
+                      QStringLiteral("JSSpaceClient/1.6.39"));
     QNetworkReply *reply = m_network->get(request);
 
     auto file = QSharedPointer<QFile>::create(path);
@@ -695,7 +695,7 @@ void AssetService::resolveGitHubAsset(const QUrl &pageUrl, UrlCallback done)
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(20000);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.38"));
+                      QStringLiteral("JSSpaceClient/1.6.39"));
     request.setRawHeader("Accept", "application/vnd.github+json");
     QNetworkReply *reply = m_network->get(request);
     connect(reply, &QNetworkReply::finished, this, [reply, done]() {
@@ -771,7 +771,7 @@ void AssetService::fetchModelPackage(const QUrl &remote, const QString &base,
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("JSSpaceClient/1.6.38"));
+                      QStringLiteral("JSSpaceClient/1.6.39"));
     QNetworkReply *reply = m_network->get(request);
 
     auto file = QSharedPointer<QFile>::create(zipPath);
