@@ -21,7 +21,7 @@ import 'push_background.dart';
 /// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
 const String kServerUrl = String.fromEnvironment(
   'JSSPACE_SERVER_URL',
-  defaultValue: 'https://jsspace.xyz:8443',
+  defaultValue: 'https://jsspace.xyz:6443',
 );
 
 class _ShellTab {
@@ -988,7 +988,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.6.39',
+            '静水空间客户端 v1.6.40',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1043,7 +1043,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.6.39\n\n'
+          '静水空间客户端 v1.6.40\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

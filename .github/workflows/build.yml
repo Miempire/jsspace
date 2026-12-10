@@ -16,7 +16,7 @@ env:
   QT_VERSION: '6.8.3'
   # 随包分发的 Xray 内核版本，x64 与 arm64 两套都会下载
   XRAY_VERSION: 'v26.11.9'
-  JSSPACE_SERVER_URL: 'https://jsspace.xyz:8443'
+  JSSPACE_SERVER_URL: 'https://jsspace.xyz:6443'
 
 jobs:
   # ---------------------------------------------------------------- Android
@@ -481,7 +481,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.6.39"
+          $shellVer = "1.6.40"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -535,7 +535,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.6.39"
+          $ver = "1.6.40"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

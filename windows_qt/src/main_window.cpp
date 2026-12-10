@@ -86,7 +86,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.39";
+constexpr char kAppVersion[] = "1.6.40";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -471,7 +471,7 @@ QString homeUrlString()
 {
     // 允许通过环境变量覆盖站点地址，默认使用正式环境。
     const QString fromEnv = qEnvironmentVariable("JSSPACE_SERVER_URL");
-    return fromEnv.isEmpty() ? QStringLiteral("https://jsspace.xyz:8443") : fromEnv;
+    return fromEnv.isEmpty() ? QStringLiteral("https://jsspace.xyz:6443") : fromEnv;
 }
 
 QString downloadDirectory()
