@@ -1,0 +1,60 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10888,
+      "protocol": "socks",
+      "settings": { "auth": "noauth", "udp": true }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "jsl-tcp",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "127.0.0.1",
+            "port": 15616,
+            "users": [{ "id": "11111111-2222-3333-4444-555555555555", "encryption": "none" }]
+          }
+        ]
+      },
+      "streamSettings": { "network": "tcp", "security": "none" }
+    },
+    {
+      "tag": "jsl-udp",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "127.0.0.1",
+            "port": 15617,
+            "users": [{ "id": "11111111-2222-3333-4444-555555555555", "encryption": "none" }]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "mkcp",
+        "security": "none",
+        "kcpSettings": {
+          "mtu": 1350,
+          "tti": 50,
+          "uplinkCapacity": 50,
+          "downlinkCapacity": 50,
+          "congestion": false,
+          "header": { "type": "wechat-video" },
+          "seed": "aXBsYW5lLXNlZWQtMjAyNg"
+        }
+      }
+    }
+  ],
+  "routing": {
+    "rules": [
+      { "type": "field", "network": "udp", "outboundTag": "jsl-udp" },
+      { "type": "field", "network": "tcp", "outboundTag": "jsl-tcp" }
+    ]
+  }
+}

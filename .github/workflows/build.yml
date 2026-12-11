@@ -289,6 +289,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
       - name: 安装 Qt
         shell: pwsh
         run: |
@@ -426,6 +430,19 @@ jobs:
           Get-ChildItem "windows_qt/cubism-sdk" | Select-Object Name |
             Format-Table -AutoSize | Tee-Object -FilePath $log -Append
 
+      - name: 编译私有协议隧道 jsl.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\jsl.log"
+          dotnet --version *>&1 | Tee-Object -FilePath $log -Append
+          dotnet publish jslink/dotnet/Jsl/Jsl.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o build-jsl *>&1 |
+            Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { throw "jsl.exe 编译失败" }
+          if (-not (Test-Path "build-jsl/jsl.exe")) { throw "缺少 build-jsl/jsl.exe" }
+          Get-Item "build-jsl/jsl.exe" | Format-List | Tee-Object -FilePath $log -Append
+
       - name: 编译
         shell: pwsh
         run: |
@@ -443,6 +460,18 @@ jobs:
           $log = "$env:GITHUB_WORKSPACE\logs\windows-x64.log"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "build-win/JSSpace.exe" "dist/JSSpace.exe"
+          # 私有协议隧道：jsl.exe 与配置模板一起进 dist（Inno Setup 会收 dist/*）
+          Copy-Item "build-jsl/jsl.exe" "dist/jsl.exe" -Force
+          @(
+            '# 私有协议（JSL）配置 —— 客户端启动时读取本文件；enabled=0 表示默认关闭',
+            'enabled=0',
+            'server=103.236.96.124:39520',
+            'target=127.0.0.1:80',
+            'psk=',
+            '# psk 留空：客户端内置了（XOR 混淆的）密钥，这里只在需要覆盖时填写'
+          ) | Set-Content "dist/jsl.conf" -Encoding UTF8
+          Get-ChildItem "dist/jsl*" | Select-Object Name, Length |
+            Format-Table -AutoSize | Tee-Object -FilePath $log -Append
           # 内核目录（x64 + arm64 两套）由 CMake 复制到构建目录，这里同步进 dist
           if (Test-Path "build-win/xray") {
             Copy-Item "build-win/xray" "dist/xray" -Recurse -Force
@@ -481,7 +510,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.6.40"
+          $shellVer = "1.6.41"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -535,7 +564,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.6.40"
+          $ver = "1.6.41"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

@@ -8,6 +8,7 @@
 #include "include/cef_process_message.h"
 #include "include/cef_v8.h"
 
+#include <cstdlib>
 #include <string>
 
 void JSSpaceCefApp::OnBeforeCommandLineProcessing(
@@ -36,11 +37,21 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // WebGL 上下文创建会直接失败。站内 3D/游戏页面需要 WebGL，显式允许
     // 软件渲染作为兜底（仅在硬件加速不可用时才生效）。
     commandLine->AppendSwitch("enable-unsafe-swiftshader");
-    // 部分机器（虚拟机、远程桌面、旧驱动）硬件 GPU 完全不可用，
-    // 仅允许回退仍不足以创建 WebGL 上下文，这里直接把 GL 后端固定到
-    // ANGLE + SwiftShader，保证 3D 页面可用。
-    commandLine->AppendSwitchWithValue("use-gl", "angle");
-    commandLine->AppendSwitchWithValue("use-angle", "swiftshader");
+    // 默认交给 Chromium 自动选择显卡后端（D3D11/ANGLE 硬件加速），
+    // 只有硬件不可用时才回退到 SwiftShader。此前的强制 SwiftShader 会让
+    // 整个页面走 CPU 软件渲染，滚动、动画和视频都会明显卡顿。
+    // 个别虚拟机/远程桌面/老驱动机器若出现花屏或闪退，可设置环境变量
+    // JSSPACE_CEF_SOFTWARE=1 强制回到软件渲染。
+    if (std::getenv("JSSPACE_CEF_SOFTWARE") != nullptr) {
+        commandLine->AppendSwitchWithValue("use-gl", "angle");
+        commandLine->AppendSwitchWithValue("use-angle", "swiftshader");
+    }
+
+    // 窗口失焦/被遮挡时 Chromium 默认会降频甚至暂停渲染，
+    // 桌宠、通知和音乐动画会因此卡顿，这里全部关闭后台节流。
+    commandLine->AppendSwitch("disable-background-timer-throttling");
+    commandLine->AppendSwitch("disable-renderer-backgrounding");
+    commandLine->AppendSwitch("disable-backgrounding-occluded-windows");
 
     // 站内页面会调用第三方与局域网接口，放宽同源/跨域与混合内容限制。
     // 注意：新版 Chromium 要求启用 --disable-web-security 时必须同时指定
@@ -65,7 +76,7 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     disableFeatures +=
         "IsolateOrigins,site-per-process,BlockInsecurePrivateNetworkRequests,"
         "PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,"
-        "GlicActorUi,AutofillActorMode";
+        "GlicActorUi,AutofillActorMode,CalculateNativeWinOcclusion";
     commandLine->AppendSwitchWithValue("disable-features", disableFeatures);
 }
 

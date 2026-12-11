@@ -47,3 +47,16 @@ Thumbs.db
 # 临时实验/诊断脚本（不进仓库）
 calc-pwn/
 diag/
+
+# JSL 私有隧道构建产物（源码进仓库，二进制不入库）
+jslink/dist/
+jslink/out/
+jslink/deploy.zip
+jslink/deploy/windows/jsl.exe
+jslink/deploy/windows/xray/
+jslink/dotnet/**/bin/
+jslink/dotnet/**/obj/
+jslink/**/__pycache__/
+jslink/test/log-xray.txt*
+jslink/test/logs/
+jslink/test/logs-*/

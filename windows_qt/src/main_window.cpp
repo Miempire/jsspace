@@ -22,6 +22,7 @@
 
 #include <QAction>
 #include <QHttpMultiPart>
+#include "proxy/jsl_tunnel.h"
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -86,7 +87,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.40";
+constexpr char kAppVersion[] = "1.6.41";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -551,6 +552,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     // 原生上传复用网页的登录 Cookie，避免用户重复登录。
     m_network = new QNetworkAccessManager(this);
+    // 私有协议通道只作用于这个 QNAM（客户端自身的服务请求），不动全局代理。
+    JslTunnel::instance().applyTo(m_network);
 
     buildWebView();
     buildBottomBar();

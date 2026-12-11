@@ -1,5 +1,7 @@
 #include "proxy_settings_dialog.h"
 
+#include "jsl_tunnel.h"
+
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QClipboard>
@@ -584,6 +586,19 @@ QWidget *ProxySettingsDialog::buildProxyTab()
     columns->addLayout(leftColumn, 1);
     columns->addLayout(rightColumn, 1);
     layout->addLayout(columns);
+
+    // ---- 私有协议通道（服务域名异常时的备用入口，默认关闭） ----
+    auto *jslGroup = new QGroupBox(QStringLiteral("私有协议通道"), content);
+    auto *jslLayout = new QVBoxLayout(jslGroup);
+    auto *jslEnable = new QCheckBox(QStringLiteral("服务域名异常时启用（只影响客户端自身服务）"), jslGroup);
+    jslEnable->setObjectName(QStringLiteral("jslEnable"));
+    jslEnable->setChecked(JslTunnel::instance().isEnabled());
+    auto *jslHint = new QLabel(QStringLiteral("开启后客户端访问自家服务的请求改走私有协议隧道；普通浏览不受影响。"), jslGroup);
+    jslHint->setWordWrap(true);
+    jslHint->setStyleSheet(QStringLiteral("color:#7d8ea6;font-size:12px;"));
+    jslLayout->addWidget(jslEnable);
+    jslLayout->addWidget(jslHint);
+    layout->addWidget(jslGroup);
 
     // ---- 本地代理 ----
     auto *localGroup = new QGroupBox(QStringLiteral("本地代理"), content);
@@ -1249,6 +1264,10 @@ void ProxySettingsDialog::loadSettingsToUi()
     m_customDirect->setEnabled(settings.routingMode == QStringLiteral("custom"));
     m_bypassSite->setChecked(settings.bypassClientSite);
 
+    if (auto *jsl = findChild<QCheckBox *>(QStringLiteral("jslEnable"))) {
+        jsl->setChecked(JslTunnel::instance().isEnabled());
+    }
+
     m_dnsEnabled->setChecked(settings.dnsEnabled);
     m_dnsDomestic->setText(settings.dnsDomestic);
     m_dnsForeign->setText(settings.dnsForeign);
@@ -1306,6 +1325,17 @@ void ProxySettingsDialog::saveUiToSettings(bool apply)
     settings.routingMode = m_routingMode->currentData().toString();
     settings.customDirect = m_customDirect->toPlainText();
     settings.bypassClientSite = m_bypassSite->isChecked();
+
+    if (auto *jsl = findChild<QCheckBox *>(QStringLiteral("jslEnable"))) {
+        auto &tunnel = JslTunnel::instance();
+        tunnel.configure(jsl->isChecked(), tunnel.serverAddr(), tunnel.psk());
+        if (jsl->isChecked()) {
+            tunnel.start();
+        } else {
+            tunnel.stop();
+        }
+        tunnel.reapply();
+    }
 
     settings.dnsEnabled = m_dnsEnabled->isChecked();
     settings.dnsDomestic = m_dnsDomestic->text().trimmed();

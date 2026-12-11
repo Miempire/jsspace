@@ -1,0 +1,49 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "jsl-tcp",
+      "listen": "127.0.0.1",
+      "port": 5617,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          { "id": "11111111-2222-3333-4444-555555555555", "flow": "" }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": { "network": "tcp", "security": "none" }
+    },
+    {
+      "tag": "jsl-udp",
+      "listen": "127.0.0.1",
+      "port": 5620,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          { "id": "11111111-2222-3333-4444-555555555555", "flow": "" }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "mkcp",
+        "security": "none",
+        "kcpSettings": {
+          "mtu": 1350,
+          "tti": 50,
+          "uplinkCapacity": 50,
+          "downlinkCapacity": 50,
+          "congestion": false,
+          "readBufferSize": 2,
+          "writeBufferSize": 2,
+          "header": { "type": "wechat-video" },
+          "seed": "aXBsYW5lLXNlZWQtMjAyNg"
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    { "tag": "direct", "protocol": "freedom" },
+    { "tag": "block", "protocol": "blackhole" }
+  ]
+}
