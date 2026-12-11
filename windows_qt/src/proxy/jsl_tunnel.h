@@ -59,7 +59,7 @@ private:
     QString helperPath() const;
     QString configPath() const;
     bool writeConfig(QString *error) const;
-    static void applyProxy(QNetworkAccessManager *nam);
+    void applyProxy(QNetworkAccessManager *nam);
 
     QProcess *m_proc = nullptr;
     QList<QPointer<QNetworkAccessManager>> m_nams;
