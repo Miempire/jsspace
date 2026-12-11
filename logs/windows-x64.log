@@ -1,0 +1,1385 @@
+QT_ROOT_DIR=D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64
+-- The CXX compiler identification is MSVC 19.52.37029.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found WrapAtomic: TRUE
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- 启用 Live2D 引擎：D:/a/jsspace/jsspace/windows_qt/cubism-sdk
+CMake Warning (deprecated) at D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  D:/a/jsspace/jsspace/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:228 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- 打包 Xray 内核（x64）：D:/a/jsspace/jsspace/windows_qt/../XrayCores/Xray-windows-64
+-- 打包 Xray 内核（arm64）：D:/a/jsspace/jsspace/windows_qt/../XrayCores/Xray-windows-arm64-v8a
+-- 启用 MDK 视频内核（x64）：D:/a/jsspace/jsspace/windows_qt/mdk-sdk/mdk-sdk
+-- 启用 Windows 系统媒体控制 (SMTC): C:\Program Files (x86)\Windows Kits\10\/Include/10.0.26100.0
+-- Configuring done (14.5s)
+-- Generating done (0.3s)
+-- Build files have been written to: D:/a/jsspace/jsspace/build-win
+[1/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_dump_without_crashing.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[2/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\shutdown_checker.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[3/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\transfer_util.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[4/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_lock_impl.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[5/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_lock.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[6/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_callback_internal.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[7/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_atomic_flag.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[8/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_callback_helpers.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[9/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_logging.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[10/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_thread_checker_impl.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[11/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_ref_counted.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[12/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\base\cef_weak_ptr.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[13/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\accessibility_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[14/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\app_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[15/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\base_ref_counted_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[16/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\audio_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[17/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\base_scoped_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[18/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\browser_process_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[19/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\command_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[20/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[21/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\completion_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[22/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\component_update_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[23/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\context_menu_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[24/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\cookie_visitor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[25/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\delete_cookies_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[26/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\cookie_access_filter_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[27/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\dev_tools_message_observer_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[28/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\dialog_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[29/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\display_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[30/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\download_image_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[31/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\domvisitor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[32/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\download_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[33/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\end_tracing_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[34/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\drag_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[35/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\find_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[36/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\focus_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[37/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\frame_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[38/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\jsdialog_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[39/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\keyboard_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[40/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\load_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[41/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\life_span_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[42/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\media_observer_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[43/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\media_route_create_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[44/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\media_sink_device_info_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[45/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\menu_model_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[46/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\navigation_entry_visitor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[47/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\preference_observer_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[48/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\permission_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[49/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\pdf_print_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[50/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\print_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[51/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\read_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[52/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\render_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[53/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\request_context_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[54/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\render_process_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[55/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\request_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[56/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\resolve_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[57/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\resource_bundle_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[58/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\resource_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[59/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\response_filter_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[60/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\run_file_dialog_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[61/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\resource_request_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[62/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\scheme_handler_factory_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[63/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\task_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[64/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\string_visitor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[65/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\server_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[66/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\setting_observer_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[67/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\set_cookie_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[68/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\urlrequest_client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[69/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\v8_array_buffer_release_callback_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[70/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\v8_accessor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[71/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\write_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[72/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\v8_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[73/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\v8_interceptor_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[74/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_ref_ptr_client_child_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[75/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_scoped_client_child_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[76/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_ref_ptr_client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[77/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_ref_ptr_client_child_v2_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[78/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_scoped_client_child_v2_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[79/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\api_version_test_scoped_client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[80/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\test_server_handler_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[81/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\translator_test_ref_ptr_client_child_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[82/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\translator_test_scoped_client_child_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[83/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\translator_test_ref_ptr_client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[84/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\test\translator_test_scoped_client_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[85/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\browser_view_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[86/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\button_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[87/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\panel_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[88/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\textfield_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[89/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\menu_button_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[90/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\window_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[91/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\cpptoc\views\view_delegate_cpptoc.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[92/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\auth_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[93/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\before_download_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[94/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\binary_value_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[95/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\browser_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[96/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[97/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\browser_host_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[98/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\component_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[99/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\command_line_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[100/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\component_updater_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[101/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\context_menu_params_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[102/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\cookie_manager_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[103/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\domdocument_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[104/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\dictionary_value_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[105/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\domnode_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[106/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\download_item_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[107/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\download_item_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[108/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\drag_data_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[109/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\file_dialog_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[110/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\image_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[111/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\frame_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[112/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\jsdialog_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[113/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\list_value_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[114/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\media_access_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[115/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\media_route_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[116/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\media_router_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[117/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\media_sink_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[118/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\media_source_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[119/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\menu_model_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[120/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\navigation_entry_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[121/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\permission_prompt_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[122/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\post_data_element_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[123/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\post_data_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[124/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\preference_manager_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[125/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\preference_registrar_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[126/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\print_dialog_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[127/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\print_job_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[128/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\print_settings_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[129/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\process_message_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[130/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\registration_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[131/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\request_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[132/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\request_context_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[133/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\resource_bundle_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[134/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\resource_read_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[135/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\resource_skip_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[136/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\response_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[137/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\run_context_menu_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[138/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\run_quick_menu_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[139/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\scheme_registrar_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[140/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\select_client_certificate_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[141/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\shared_memory_region_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[142/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\server_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[143/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\shared_process_message_builder_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[144/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\sslinfo_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[145/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\sslstatus_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[146/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\stream_reader_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[147/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\stream_writer_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[148/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\task_manager_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[149/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\task_runner_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[150/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\thread_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[151/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\unresponsive_process_callback_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[152/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\urlrequest_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[153/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_backing_store_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[154/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_context_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[155/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_stack_frame_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[156/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_exception_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[157/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_stack_trace_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[158/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\value_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[159/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\v8_value_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[160/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\waitable_event_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[161/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\x509_cert_principal_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[162/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\x509_certificate_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[163/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\xml_reader_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[164/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\zip_reader_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[165/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ref_ptr_library_child_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[166/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[167/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ref_ptr_library_child_child_v1_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[168/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ref_ptr_library_child_child_v2_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[169/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ref_ptr_library_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[170/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_scoped_library_child_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[171/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_scoped_library_child_child_v1_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[172/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_ref_ptr_library_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[173/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_scoped_library_child_child_v2_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[174/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_scoped_library_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[175/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\api_version_test_scoped_library_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[176/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\test_server_connection_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[177/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\test_server_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[178/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_ref_ptr_library_child_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[179/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[180/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_ref_ptr_library_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[181/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_ref_ptr_library_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[182/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_scoped_library_child_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[183/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_scoped_library_child_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[184/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\test\translator_test_scoped_library_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[185/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\box_layout_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[186/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\fill_layout_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[187/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\browser_view_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[188/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\display_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[189/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\button_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[190/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\layout_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[191/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\label_button_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[192/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\overlay_controller_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[193/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\menu_button_pressed_lock_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[194/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\menu_button_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[195/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\panel_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[196/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\scroll_view_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[197/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\textfield_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[198/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_byte_read_handler.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[199/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\view_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[200/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\ctocpp\views\window_ctocpp.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[201/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_closure_task.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[202/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_scoped_temp_dir.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[203/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_message_router_utils.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[204/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_stream_resource_handler.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[205/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_xml_object.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[206/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_resource_manager.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[207/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_zip_archive.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[208/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\libcef_dll_wrapper.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[209/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\libcef_dll_wrapper2.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[210/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_message_router.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[211/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\CubismDefaultParameterId.cpp.obj
+[212/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\CubismCdiJson.cpp.obj
+[213/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\CubismFramework.cpp.obj
+[214/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_scoped_library_loader_win.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[215/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\CubismModelSettingJson.cpp.obj
+[216/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Effect\CubismBreath.cpp.obj
+[217/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_util_win.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[218/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Effect\CubismEyeBlink.cpp.obj
+[219/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Effect\CubismLook.cpp.obj
+[220/311] Building CXX object libcef_dll_wrapper\CMakeFiles\libcef_dll_wrapper.dir\wrapper\cef_certificate_util_win.cc.obj
+cl : Command line warning D9025 : overriding '/MD' with '/MT'
+cl : Command line warning D9025 : overriding '/MT' with '/MD'
+[221/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Effect\CubismPose.cpp.obj
+[222/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Id\CubismId.cpp.obj
+[223/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Id\CubismIdManager.cpp.obj
+[224/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismMath.cpp.obj
+[225/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismViewMatrix.cpp.obj
+[226/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismModelMatrix.cpp.obj
+[227/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismMatrix44.cpp.obj
+[228/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismVector2.cpp.obj
+[229/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Math\CubismTargetPoint.cpp.obj
+[230/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismMoc.cpp.obj
+[231/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismModelMultiplyAndScreenColor.cpp.obj
+[232/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismModel.cpp.obj
+[233/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismModelUserData.cpp.obj
+[234/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismModelUserDataJson.cpp.obj
+[235/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\ACubismMotion.cpp.obj
+[236/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Model\CubismUserModel.cpp.obj
+[237/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismExpressionMotion.cpp.obj
+[238/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismExpressionMotionManager.cpp.obj
+[239/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismMotion.cpp.obj
+[240/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismMotionJson.cpp.obj
+[241/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismMotionManager.cpp.obj
+[242/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismMotionQueueEntry.cpp.obj
+[243/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismMotionQueueManager.cpp.obj
+[244/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismUpdateScheduler.cpp.obj
+[245/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismBreathUpdater.cpp.obj
+[246/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismEyeBlinkUpdater.cpp.obj
+[247/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismExpressionUpdater.cpp.obj
+[248/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismLipSyncUpdater.cpp.obj
+[249/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismLookUpdater.cpp.obj
+[250/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismPhysicsUpdater.cpp.obj
+[251/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\CubismPoseUpdater.cpp.obj
+[252/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\ICubismUpdater.cpp.obj
+[253/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Motion\IParameterProvider.cpp.obj
+[254/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Physics\CubismPhysics.cpp.obj
+[255/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Physics\CubismPhysicsJson.cpp.obj
+[256/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\csmBlendMode.cpp.obj
+[257/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\CubismRenderer.cpp.obj
+[258/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\OpenGL\CubismOffscreenManager_OpenGLES2.cpp.obj
+[259/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\OpenGL\CubismOffscreenRenderTarget_OpenGLES2.cpp.obj
+[260/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\OpenGL\CubismRenderTarget_OpenGLES2.cpp.obj
+[261/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\OpenGL\CubismShader_OpenGLES2.cpp.obj
+[262/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Rendering\OpenGL\CubismRenderer_OpenGLES2.cpp.obj
+[263/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Type\csmRectF.cpp.obj
+[264/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Type\csmString.cpp.obj
+[265/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Utils\CubismDebug.cpp.obj
+[266/311] Linking CXX static library libcef_dll_wrapper\libcef_dll_wrapper.lib
+[267/311] Automatic MOC and UIC for target JSSpaceShell
+[268/311] Building CXX object CMakeFiles\JSSpaceShell.dir\JSSpaceShell_autogen\mocs_compilation.cpp.obj
+[269/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Utils\CubismString.cpp.obj
+[270/311] Building CXX object cubism-framework\CMakeFiles\Framework.dir\src\Utils\CubismJson.cpp.obj
+[271/311] Linking CXX static library cubism-framework\Framework.lib
+[272/311] Automatic MOC and UIC for target JSSpaceClient
+[273/311] Building CXX object CMakeFiles\JSSpaceShell.dir\shell\jsspace_shell.cpp.obj
+[274/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\cef_app.cpp.obj
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_ostream.hpp(777): warning C4530: C++ exception handler used, but unwind semantics are not enabled. Specify /EHsc
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_ostream.hpp(777): note: the template instantiation context (the oldest one first) is
+D:\a\jsspace\jsspace\windows_qt\cef-sdk\include/base/cef_ref_counted.h(84): note: see reference to function template instantiation or specialization 'std::basic_ostream<char,std::char_traits<char>> &std::operator <<<std::char_traits<char>>(std::basic_ostream<char,std::char_traits<char>> &,const char *)' being compiled
+[275/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\main.cpp.obj
+[276/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\cef_view.cpp.obj
+[277/311] Building CXX object CMakeFiles\JSSpaceClient.dir\JSSpaceClient_autogen\mocs_compilation.cpp.obj
+[278/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\crash_handler.cpp.obj
+[279/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\main_window.cpp.obj
+[280/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\notifier.cpp.obj
+[281/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\custom_window.cpp.obj
+[282/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\settings_dialog.cpp.obj
+[283/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\shell_integration.cpp.obj
+[284/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\media_session.cpp.obj
+[285/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\pet_window.cpp.obj
+[286/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\asset_service.cpp.obj
+[287/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\video_player.cpp.obj
+[288/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\updater.cpp.obj
+[289/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_node.cpp.obj
+[290/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\tools.cpp.obj
+[291/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\mdk_video_widget.cpp.obj
+[292/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_link.cpp.obj
+[293/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\xray_log.cpp.obj
+[294/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\xray_core.cpp.obj
+[295/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\system_proxy.cpp.obj
+[296/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\xray_updater.cpp.obj
+[297/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_store.cpp.obj
+[298/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\subscription_fetcher.cpp.obj
+[299/311] Building RC object CMakeFiles\JSSpaceClient.dir\app.rc.res
+[300/311] Building RC object CMakeFiles\JSSpaceClient.dir\version.rc.res
+[301/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_service.cpp.obj
+[302/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_ui.cpp.obj
+[303/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\server_edit_dialog.cpp.obj
+[304/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\jsl_tunnel.cpp.obj
+[305/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\proxy\proxy_settings_dialog.cpp.obj
+[306/311] Linking CXX shared library JSSpaceShell.dll; 复制右键菜单扩展
+[307/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\live2d\live2d_engine.cpp.obj
+[308/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\live2d\live2d_window.cpp.obj
+D:\a\jsspace\jsspace\windows_qt\src\live2d\live2d_window.cpp(58): warning C4551: function call missing argument list
+D:\a\jsspace\jsspace\windows_qt\src\live2d\live2d_window.cpp(58): warning C4551: function call missing argument list
+D:\a\jsspace\jsspace\windows_qt\src\live2d\live2d_window.cpp(58): warning C4551: function call missing argument list
+D:\a\jsspace\jsspace\windows_qt\src\live2d\live2d_window.cpp(58): warning C4551: function call missing argument list
+[309/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\live2d\lpk_import.cpp.obj
+[310/311] Building CXX object CMakeFiles\JSSpaceClient.dir\src\live2d\live2d_preview_dialog.cpp.obj
+[311/311] Linking CXX executable JSSpace.exe; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 运行库; 复制 CEF 资源文件; 复制内核文件 x64/xray.exe; 复制内核文件 x64/geoip.dat; 复制内核文件 x64/geosite.dat; 复制内核文件 x64/wintun.dll; 复制内核文件 arm64/xray.exe; 复制内核文件 arm64/geoip.dat; 复制内核文件 arm64/geosite.dat; 复制内核文件 arm64/wintun.dll; 复制 MDK 运行库 ffmpeg-9.dll; 复制 MDK 运行库 libass.dll; 复制 MDK 运行库 mdk-braw.dll; 复制 MDK 运行库 mdk-nvjp2k.dll; 复制 MDK 运行库 mdk-r3d.dll; 复制 MDK 运行库 mdk.dll; 复制 Live2D 着色器; 复制 Live2D 示例模型
+
+Name       Length
+----       ------
+jsl.conf      266
+jsl.exe  37654938
+
+
+FullName                                         Length
+--------                                         ------
+D:\a\jsspace\jsspace\dist\xray\arm64             
+D:\a\jsspace\jsspace\dist\xray\x64               
+D:\a\jsspace\jsspace\dist\xray\arm64\geoip.dat   2950563
+D:\a\jsspace\jsspace\dist\xray\arm64\geosite.dat 7760982
+D:\a\jsspace\jsspace\dist\xray\arm64\wintun.dll  222488
+D:\a\jsspace\jsspace\dist\xray\arm64\xray.exe    31987200
+D:\a\jsspace\jsspace\dist\xray\x64\geoip.dat     2950563
+D:\a\jsspace\jsspace\dist\xray\x64\geosite.dat   7760982
+D:\a\jsspace\jsspace\dist\xray\x64\wintun.dll    427552
+D:\a\jsspace\jsspace\dist\xray\x64\xray.exe      34864640
+
+D:\a\jsspace\jsspace\dist\JSSpace.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type multimedia for module: Qt6Multimedia
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Multimedia Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Multimedia Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Multimedia Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Svg Qt6Widgets
+Updating Qt6Core.dll.
+Updating Qt6Gui.dll.
+Updating Qt6Multimedia.dll.
+Updating Qt6Network.dll.
+Updating Qt6OpenGL.dll.
+Updating Qt6OpenGLWidgets.dll.
+Updating Qt6Svg.dll.
+Updating Qt6Widgets.dll.
+Updating opengl32sw.dll.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+Updating avcodec-61.dll.
+Updating avformat-61.dll.
+Updating avutil-59.dll.
+Updating swresample-5.dll.
+Updating swscale-8.dll.
+Updating vc_redist.x64.exe.
+Creating directory D:/a/jsspace/jsspace/dist/generic.
+Updating qtuiotouchplugin.dll.
+Creating directory D:/a/jsspace/jsspace/dist/iconengines.
+Updating qsvgicon.dll.
+Creating directory D:/a/jsspace/jsspace/dist/imageformats.
+Updating qgif.dll.
+Updating qico.dll.
+Updating qjpeg.dll.
+Updating qsvg.dll.
+Creating directory D:/a/jsspace/jsspace/dist/multimedia.
+Updating ffmpegmediaplugin.dll.
+Updating windowsmediaplugin.dll.
+Creating directory D:/a/jsspace/jsspace/dist/networkinformation.
+Updating qnetworklistmanager.dll.
+Creating directory D:/a/jsspace/jsspace/dist/platforms.
+Updating qwindows.dll.
+Creating directory D:/a/jsspace/jsspace/dist/styles.
+Updating qmodernwindowsstyle.dll.
+Creating directory D:/a/jsspace/jsspace/dist/tls.
+Updating qcertonlybackend.dll.
+Updating qschannelbackend.dll.
+Creating dist\translations...
+Creating qt_ar.qm...
+Creating qt_bg.qm...
+Creating qt_ca.qm...
+Creating qt_cs.qm...
+Creating qt_da.qm...
+Creating qt_de.qm...
+Creating qt_en.qm...
+Creating qt_es.qm...
+Creating qt_fa.qm...
+Creating qt_fi.qm...
+Creating qt_fr.qm...
+Creating qt_gd.qm...
+Creating qt_he.qm...
+Creating qt_hr.qm...
+Creating qt_hu.qm...
+Creating qt_it.qm...
+Creating qt_ja.qm...
+Creating qt_ka.qm...
+Creating qt_ko.qm...
+Creating qt_lg.qm...
+Creating qt_lv.qm...
+Creating qt_nl.qm...
+Creating qt_nn.qm...
+Creating qt_pl.qm...
+Creating qt_pt_BR.qm...
+Creating qt_ru.qm...
+Creating qt_sk.qm...
+Creating qt_tr.qm...
+Creating qt_uk.qm...
+Creating qt_zh_CN.qm...
+Creating qt_zh_TW.qm...
+Microsoft (R) MakeAppx Tool
+
+Version 10.0.26100.9457
+
+Copyright (C) Microsoft. All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\a\jsspace\jsspace\JSSpaceShell.msix"
+
+The content directory (/d) parameter is: "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package"
+
+Enumerating files from directory "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package"
+
+Packing 3 file(s) in "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package" (content directory) to "\\?\D:\a\jsspace\jsspace\JSSpaceShell.msix" (output file name).
+
+Memory limit defaulting to 8587180032 bytes.
+
+Using "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package\JSSpaceShell.dll" as a payload file.  Its path in the package will be "JSSpaceShell.dll".
+
+Processing "\\?\D:\a\jsspace\jsspace\windows_qt\shell\package\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Package creation succeeded.
+
+Done Adding Additional Store
+Successfully signed: JSSpaceShell.msix
+
+Chocolatey v2.7.5
+Installing the following packages:
+innosetup
+By installing, you accept licenses for the packages.
+InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+
+Chocolatey installed 0/1 packages. 
+ See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+
+Warnings:
+ - InnoSetup - InnoSetup v6.7.1 already installed.
+ Use --force to reinstall, specify a version to install, or try upgrade.
+Inno Setup 6 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 6.7.1
+Non-commercial use only
+
+Preprocessing
+   Reading file: C:\Program Files (x86)\Inno Setup 6\ISPPBuiltins.iss
+Parsing [Setup] section, line 11
+Parsing [Setup] section, line 12
+Parsing [Setup] section, line 13
+Parsing [Setup] section, line 14
+Parsing [Setup] section, line 15
+Parsing [Setup] section, line 16
+Parsing [Setup] section, line 18
+Parsing [Setup] section, line 19
+Parsing [Setup] section, line 20
+Parsing [Setup] section, line 21
+Parsing [Setup] section, line 22
+Parsing [Setup] section, line 23
+Parsing [Setup] section, line 24
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Parsing [Setup] section, line 28
+Parsing [Setup] section, line 29
+Parsing [Setup] section, line 30
+Parsing [Setup] section, line 31
+Parsing [Setup] section, line 32
+Parsing [Setup] section, line 33
+Parsing [Setup] section, line 34
+Parsing [Setup] section, line 35
+Parsing [Setup] section, line 36
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Default.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Reading file: C:\Program Files (x86)\Inno Setup 6\Default.isl
+   Messages in script file
+Reading [Code] section
+Parsing [Tasks] section, line 44
+Parsing [Icons] section, line 53
+Parsing [Icons] section, line 54
+Parsing [Run] section, line 59
+Parsing [Run] section, line 61
+Parsing [Run] section, line 62
+Parsing [UninstallRun] section, line 65
+Parsing [UninstallRun] section, line 66
+Parsing [Files] section, line 48
+Parsing [Files] section, line 50
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\avcodec-61.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\avformat-61.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\avutil-59.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\chrome_100_percent.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\chrome_200_percent.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\chrome_elf.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\d3dcompiler_47.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\dxcompiler.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\dxil.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\ffmpeg-9.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\icudtl.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\jsl.conf
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\jsl.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\JSSpace.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\JSSpaceShell.cer
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\JSSpaceShell.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\JSSpaceShell.msix
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\libass.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\libcef.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-braw.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-nvjp2k.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk-r3d.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\mdk.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\opengl32sw.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Core.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Gui.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Multimedia.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Network.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6OpenGL.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6OpenGLWidgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Svg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\Qt6Widgets.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\resources.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\swresample-5.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\swscale-8.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\v8_context_snapshot.bin
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\vc_redist.x64.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\vk_swiftshader.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\vk_swiftshader_icd.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\vulkan-1.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrc.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcAlphaBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcColorBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcCopy.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMask.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskInverted.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskInvertedBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskInvertedPremultipliedAlpha.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskInvertedPremultipliedAlphaBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskPremultipliedAlpha.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcMaskPremultipliedAlphaBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcPremultipliedAlpha.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcPremultipliedAlphaBlend.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\FragShaderSrcSetupMask.frag
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrc.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrcBlend.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrcCopy.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrcMasked.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrcMaskedBlend.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\FrameworkShaders\VertShaderSrcSetupMask.vert
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\generic\qtuiotouchplugin.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\iconengines\qsvgicon.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qgif.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qico.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qjpeg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\imageformats\qsvg.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.cdi3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.moc3
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.model3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.physics3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.pose3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.userdata3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F01.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F02.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F03.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F04.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F05.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F06.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F07.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\expressions\F08.exp3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.2048\texture_00.png
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\Haru.2048\texture_01.png
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_idle.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m01.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m02.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m03.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m04.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m05.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m06.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m07.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m08.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m09.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m10.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m11.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m12.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m13.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m14.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m15.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m16.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m17.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m18.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m19.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m20.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m21.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m22.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m23.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m24.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m25.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\motions\haru_g_m26.motion3.json
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\sounds\haru_Info_04.wav
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\sounds\haru_Info_14.wav
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\sounds\haru_normal_6.wav
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\live2d\Haru\sounds\haru_talk_13.wav
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\af.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\af_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\af_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\af_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\am.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\am_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\am_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\am_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ar.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ar_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ar_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ar_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bg.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bg_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bg_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bg_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bn.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bn_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bn_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\bn_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ca.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ca_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ca_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ca_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\cs.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\cs_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\cs_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\cs_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\da.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\da_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\da_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\da_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\de.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\de_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\de_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\de_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\el.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\el_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\el_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\el_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-GB.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-GB_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-GB_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-GB_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-US.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-US_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-US_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\en-US_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es-419.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es-419_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es-419_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es-419_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\es_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\et.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\et_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\et_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\et_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fa.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fa_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fa_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fa_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fil.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fil_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fil_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fil_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fi_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fi_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fi_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fr_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fr_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\fr_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\gu.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\gu_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\gu_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\gu_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\he.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\he_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\he_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\he_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hi_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hi_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hi_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hr_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hr_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hr_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hu.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hu_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hu_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\hu_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\id.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\id_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\id_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\id_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\it.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\it_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\it_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\it_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ja.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ja_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ja_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ja_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\kn.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\kn_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\kn_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\kn_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ko.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ko_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ko_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ko_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lt.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lt_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lt_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lt_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lv.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lv_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lv_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\lv_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ml.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ml_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ml_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ml_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\mr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\mr_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\mr_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\mr_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ms.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ms_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ms_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ms_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nb.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nb_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nb_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nb_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nl_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nl_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\nl_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pl_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pl_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pl_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-BR.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-BR_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-BR_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-BR_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-PT.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-PT_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-PT_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\pt-PT_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ro.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ro_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ro_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ro_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ru.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ru_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ru_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ru_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sk.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sk_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sk_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sk_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sl.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sl_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sl_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sl_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sr_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sr_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sr_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sv.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sv_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sv_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sv_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sw.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sw_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sw_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\sw_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ta.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ta_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ta_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ta_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\te.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\te_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\te_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\te_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\th.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\th_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\th_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\th_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\tr.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\tr_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\tr_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\tr_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\uk.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\uk_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\uk_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\uk_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ur.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ur_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ur_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\ur_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\vi.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\vi_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\vi_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\vi_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-CN.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-CN_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-CN_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-CN_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-TW.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-TW_FEMININE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-TW_MASCULINE.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\locales\zh-TW_NEUTER.pak
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\multimedia\ffmpegmediaplugin.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\multimedia\windowsmediaplugin.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\networkinformation\qnetworklistmanager.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\platforms\qwindows.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\styles\qmodernwindowsstyle.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\tls\qcertonlybackend.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\tls\qschannelbackend.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ar.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_bg.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ca.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_cs.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_da.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_de.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_en.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_es.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fa.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fi.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_fr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_gd.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_he.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_hr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_hu.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_it.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ja.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ka.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ko.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_lg.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_lv.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_nl.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_nn.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_pl.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_pt_BR.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_ru.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_sk.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_tr.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_uk.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_zh_CN.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\translations\qt_zh_TW.qm
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\geoip.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\geosite.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\wintun.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\arm64\xray.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\geoip.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\geosite.dat
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\wintun.dll
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\..\..\dist\xray\x64\xray.exe
+   Compressing: D:\a\jsspace\jsspace\windows_qt\installer\register-shell-package.ps1
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+   Updating manifest (Setup.exe)
+
+
+Successful compile (253.250 sec). Resulting Setup program filename is:
+D:\a\jsspace\jsspace\dist\JSSpace-windows-setup.exe
