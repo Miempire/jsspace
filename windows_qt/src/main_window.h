@@ -126,6 +126,8 @@ private:
     void injectPetDragHelper(JsspaceCefView *view, const QString &id);
     /// 处理网页通过 cefQuery 发来的 app 调用。
     void handleAppRequest(JsspaceCefView *source, const QJsonObject &data);
+    /// 页面自检拿不到 WebGL 时调用：写入软件渲染标记并提示重启。
+    void handleWebglUnavailable();
     /// 处理 window.* / pet.* 窗口相关调用。
     bool handleWindowCommand(JsspaceCefView *source, const QString &method,
                              const QJsonObject &params,

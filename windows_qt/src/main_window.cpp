@@ -87,7 +87,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.51";
+constexpr char kAppVersion[] = "1.6.52";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -101,6 +101,16 @@ const char *kHideChromeScript = R"JS(
       + (gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '-'));
   } catch (e) {
     console.log('[jsspace] webgl error ' + e);
+  }
+  if (!gl && window.cefQuery) {
+    // 通知客户端：这台机器拿不到 WebGL，需要改用软件渲染（重启后生效）。
+    try {
+      window.cefQuery({
+        request: JSON.stringify({ __jsspace: 'app', data: { type: 'webgl', ok: false } }),
+        onSuccess: function () {},
+        onFailure: function () {}
+      });
+    } catch (e) {}
   }
   var id = 'jsspace-app-shell';
   if (document.getElementById(id)) return;
@@ -2475,7 +2485,46 @@ void MainWindow::handleBridgeMessage(JsspaceCefView *source, const QString &kind
                 QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact)));
         }
     } else if (kind == QLatin1String("app")) {
+        if (data.value(QStringLiteral("type")).toString() == QLatin1String("webgl")) {
+            handleWebglUnavailable();
+            return;
+        }
         handleAppRequest(source, data);
+    }
+}
+
+/// 页面自检报告拿不到 WebGL：写入标记文件，下次启动改走 SwiftShader 软件渲染。
+///
+/// Windows 上存在多个虚拟显示器（串流工具、模拟器等）时，GPU 进程可能因
+/// 「Failed to create shared context for virtualization」反复崩溃，Chromium 会
+/// 直接屏蔽 WebGL。硬件路径救不回来时，软件渲染是唯一能保证 3D 页面可用的方案。
+void MainWindow::handleWebglUnavailable()
+{
+    static bool reported = false;
+    if (reported) {
+        return;
+    }
+    reported = true;
+
+    const QString dir = qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/JSSpace/JSSpace");
+    const QString flagPath = dir + QStringLiteral("/gpu-software.flag");
+    startupTrace(QStringLiteral("webgl unavailable, software fallback flag=%1").arg(flagPath));
+    if (qEnvironmentVariableIsSet("JSSPACE_CEF_SOFTWARE") || QFile::exists(flagPath)) {
+        return; // 已经是软件渲染仍不可用，不再提示，避免反复打扰。
+    }
+    QDir().mkpath(dir);
+    QFile flag(flagPath);
+    if (flag.open(QIODevice::WriteOnly)) {
+        flag.write("1");
+        flag.close();
+    }
+    statusBar()->showMessage(
+        QStringLiteral("检测到显卡加速不可用，已切换为软件渲染，重启客户端后 3D / 游戏页面即可正常显示"),
+        15000);
+    if (m_tray && m_tray->isVisible()) {
+        m_tray->showMessage(QStringLiteral("静水空间"),
+                            QStringLiteral("显卡加速不可用，已切换为软件渲染，重启客户端后生效"),
+                            QSystemTrayIcon::Information, 6000);
     }
 }
 

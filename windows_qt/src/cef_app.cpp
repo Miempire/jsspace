@@ -9,7 +9,31 @@
 #include "include/cef_v8.h"
 
 #include <cstdlib>
+#include <fstream>
 #include <string>
+
+namespace {
+
+/// 是否需要强制软件渲染。
+///
+/// 触发方式有两种：环境变量 JSSPACE_CEF_SOFTWARE（手工排查用），以及客户端检测到
+/// WebGL 不可用后写入的标记文件（%LOCALAPPDATA%\JSSpace\JSSpace\gpu-software.flag）。
+/// 后者用于「GPU 进程初始化失败 → WebGL 被 Chromium 屏蔽」的机器：软件渲染虽然慢，
+/// 但至少能让 3D / 游戏页面正常工作。
+bool softwareRenderingRequested()
+{
+    if (std::getenv("JSSPACE_CEF_SOFTWARE") != nullptr) {
+        return true;
+    }
+    const char *localAppData = std::getenv("LOCALAPPDATA");
+    if (localAppData == nullptr) {
+        return false;
+    }
+    std::ifstream flag(std::string(localAppData) + "\\JSSpace\\JSSpace\\gpu-software.flag");
+    return flag.good();
+}
+
+} // namespace
 
 void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     const CefString &processType,
@@ -31,8 +55,11 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // 注意不要加 force-high-performance-gpu / enable-zero-copy：多显卡机器上
     // 存在虚拟显示器（GameViewer、模拟器等）时，这两个开关会让 Chromium 选中
     // 不可用的适配器或触发驱动路径异常，WebGL 上下文直接创建失败。
-    commandLine->AppendSwitch("enable-gpu-rasterization");
-    commandLine->AppendSwitch("enable-accelerated-video-decode");
+    const bool software = softwareRenderingRequested();
+    if (!software) {
+        commandLine->AppendSwitch("enable-gpu-rasterization");
+        commandLine->AppendSwitch("enable-accelerated-video-decode");
+    }
 
     // GPU 进程在部分虚拟机/老驱动上会在初始化阶段反复崩溃，而 Chromium 的媒体
     // 服务跑在 GPU 进程里，会连带导致网页内视频无法起播。因此不指定显卡后端，
@@ -45,8 +72,9 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // 软件渲染作为兜底（仅在硬件加速不可用时才生效）。
     commandLine->AppendSwitch("enable-unsafe-swiftshader");
     // 个别虚拟机/远程桌面/老驱动机器若出现花屏或闪退，可设置环境变量
-    // JSSPACE_CEF_SOFTWARE=1 强制回到软件渲染。
-    if (std::getenv("JSSPACE_CEF_SOFTWARE") != nullptr) {
+    // JSSPACE_CEF_SOFTWARE=1 强制回到软件渲染；客户端检测到 WebGL 不可用时
+    // 也会自动写入标记文件，下次启动直接走 SwiftShader。
+    if (software) {
         commandLine->AppendSwitchWithValue("use-gl", "angle");
         commandLine->AppendSwitchWithValue("use-angle", "swiftshader");
     }
