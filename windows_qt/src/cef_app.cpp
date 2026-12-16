@@ -27,14 +27,12 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     if (!commandLine->HasSwitch("autoplay-policy")) {
         commandLine->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
     }
-    // 显式打开硬件加速相关的渲染路径：GPU 光栅化、零拷贝合成与硬件视频解码。
-    // Chromium 在驱动不可用或初始化失败时会自动降级，这些开关不会让页面卡死在
-    // 软件渲染上；在正常显卡上能明显改善滚动、动画与视频播放的流畅度。
+    // 显式打开硬件加速相关的渲染路径：GPU 光栅化与硬件视频解码。
+    // 注意不要加 force-high-performance-gpu / enable-zero-copy：多显卡机器上
+    // 存在虚拟显示器（GameViewer、模拟器等）时，这两个开关会让 Chromium 选中
+    // 不可用的适配器或触发驱动路径异常，WebGL 上下文直接创建失败。
     commandLine->AppendSwitch("enable-gpu-rasterization");
-    commandLine->AppendSwitch("enable-zero-copy");
     commandLine->AppendSwitch("enable-accelerated-video-decode");
-    // 双显卡笔记本默认可能使用核显，优先请求高性能 GPU（独显）。
-    commandLine->AppendSwitch("force-high-performance-gpu");
 
     // GPU 进程在部分虚拟机/老驱动上会在初始化阶段反复崩溃，而 Chromium 的媒体
     // 服务跑在 GPU 进程里，会连带导致网页内视频无法起播。因此不指定显卡后端，

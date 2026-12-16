@@ -87,11 +87,21 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.50";
+constexpr char kAppVersion[] = "1.6.51";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
 (function () {
+  // WebGL 自检：结果写进客户端日志，便于定位「不支持 WebGL」的机器/显卡组合。
+  try {
+    var probe = document.createElement('canvas');
+    var gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    var info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    console.log('[jsspace] webgl=' + (gl ? 'ok' : 'no') + ' renderer='
+      + (gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '-'));
+  } catch (e) {
+    console.log('[jsspace] webgl error ' + e);
+  }
   var id = 'jsspace-app-shell';
   if (document.getElementById(id)) return;
   var style = document.createElement('style');
