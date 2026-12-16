@@ -27,9 +27,18 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     if (!commandLine->HasSwitch("autoplay-policy")) {
         commandLine->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
     }
-    // 不强行开启 GPU 光栅化/零拷贝/硬件解码：虚拟机或驱动异常时这些开关会让
-    // GPU 进程在初始化阶段反复崩溃，而 Chromium 的媒体服务跑在 GPU 进程里，
-    // 会连带导致网页内视频无法起播。交给 Chromium 自行探测、失败时自动降级。
+    // 显式打开硬件加速相关的渲染路径：GPU 光栅化、零拷贝合成与硬件视频解码。
+    // Chromium 在驱动不可用或初始化失败时会自动降级，这些开关不会让页面卡死在
+    // 软件渲染上；在正常显卡上能明显改善滚动、动画与视频播放的流畅度。
+    commandLine->AppendSwitch("enable-gpu-rasterization");
+    commandLine->AppendSwitch("enable-zero-copy");
+    commandLine->AppendSwitch("enable-accelerated-video-decode");
+    // 双显卡笔记本默认可能使用核显，优先请求高性能 GPU（独显）。
+    commandLine->AppendSwitch("force-high-performance-gpu");
+
+    // GPU 进程在部分虚拟机/老驱动上会在初始化阶段反复崩溃，而 Chromium 的媒体
+    // 服务跑在 GPU 进程里，会连带导致网页内视频无法起播。因此不指定显卡后端，
+    // 交给 Chromium 自行探测（D3D11/ANGLE）并在失败时自动降级。
     // 非沙箱运行，GPU 进程同样关闭沙箱，避免部分显卡驱动初始化失败。
     commandLine->AppendSwitch("disable-gpu-sandbox");
     commandLine->AppendSwitch("disable-gpu-watchdog");
@@ -37,9 +46,6 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
     // WebGL 上下文创建会直接失败。站内 3D/游戏页面需要 WebGL，显式允许
     // 软件渲染作为兜底（仅在硬件加速不可用时才生效）。
     commandLine->AppendSwitch("enable-unsafe-swiftshader");
-    // 默认交给 Chromium 自动选择显卡后端（D3D11/ANGLE 硬件加速），
-    // 只有硬件不可用时才回退到 SwiftShader。此前的强制 SwiftShader 会让
-    // 整个页面走 CPU 软件渲染，滚动、动画和视频都会明显卡顿。
     // 个别虚拟机/远程桌面/老驱动机器若出现花屏或闪退，可设置环境变量
     // JSSPACE_CEF_SOFTWARE=1 强制回到软件渲染。
     if (std::getenv("JSSPACE_CEF_SOFTWARE") != nullptr) {

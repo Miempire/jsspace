@@ -11,6 +11,8 @@
 #include <stdlib.h>
 
 #include <string>
+#include <string.h>
+#include <wchar.h>
 #endif
 
 namespace {
@@ -139,8 +141,60 @@ bool removeLegacyVerbs()
     return changed;
 }
 
+bool keyExists(HKEY root, const std::wstring &subKey)
+{
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    RegCloseKey(key);
+    return true;
+}
+
+/// 稀疏包的注册信息落在当前用户的 AppModel 仓库里，键名形如
+/// JSSpace.Shell_1.6.50.0_x64__<发布者哈希>。
+bool packageInRepository()
+{
+    const std::wstring base = L"Software\\Classes\\Local Settings\\Software\\Microsoft\\"
+                              L"Windows\\CurrentVersion\\AppModel\\Repository\\Packages";
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, base.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    bool found = false;
+    wchar_t name[256] = {};
+    for (DWORD index = 0;; ++index) {
+        DWORD size = static_cast<DWORD>(_countof(name));
+        const LONG result = RegEnumKeyExW(key, index, name, &size, nullptr, nullptr, nullptr,
+                                          nullptr);
+        if (result != ERROR_SUCCESS) {
+            break;
+        }
+        if (_wcsnicmp(name, L"JSSpace.Shell_", 14) == 0) {
+            found = true;
+            break;
+        }
+    }
+    RegCloseKey(key);
+    return found;
+}
+
+/// 包内 COM 类注册后会出现在 PackagedCom 的 ClassIndex 下，
+/// 资源管理器按这个索引加载右键菜单 DLL。
+bool packageClassIndexed()
+{
+    static const wchar_t *kShellClsid = L"{4F3C1D2E-8A6B-4C71-9E52-1B7D3A4C5E01}";
+    const std::wstring userPath =
+        std::wstring(L"Software\\Classes\\PackagedCom\\ClassIndex\\") + kShellClsid;
+    const std::wstring machinePath =
+        std::wstring(L"PackagedCom\\ClassIndex\\") + kShellClsid;
+    return keyExists(HKEY_CURRENT_USER, userPath) || keyExists(HKEY_CLASSES_ROOT, machinePath);
+}
+
 /// Windows 11 新版菜单装好后，由注册脚本在 HKCU\Software\JSSpace 写入这个值。
 /// 新版菜单的条目在「显示更多选项」里也会出现，此时不再注册旧版项，避免重复。
+/// 光有标记还不够：包可能被系统清理或卸载，必须确认注册仍然存在，
+/// 否则会把旧版菜单也删掉，用户就彻底没有右键入口了。
 bool shellPackageInstalled()
 {
     HKEY key = nullptr;
@@ -154,7 +208,10 @@ bool shellPackageInstalled()
     const LONG result = RegQueryValueExW(key, L"Win11Menu", nullptr, &type,
                                          reinterpret_cast<LPBYTE>(&value), &size);
     RegCloseKey(key);
-    return result == ERROR_SUCCESS && type == REG_DWORD && value != 0;
+    if (result != ERROR_SUCCESS || type != REG_DWORD || value == 0) {
+        return false;
+    }
+    return packageInRepository() || packageClassIndexed();
 }
 
 void notifyShell()

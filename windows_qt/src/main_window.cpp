@@ -87,7 +87,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.41";
+constexpr char kAppVersion[] = "1.6.50";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -1836,23 +1836,29 @@ void MainWindow::startMediaUpload(const QString &path, const QString &kind)
         QStringLiteral("(function(){var m=document.querySelector('meta[name=\"csrf-token\"]');"
                        "return m?m.content:'';})()"),
         [this, path, mediaKind, endpoint, fileName](const QVariant &token) {
-            const QString csrf = token.toString();
-            if (csrf.isEmpty()) {
-                statusBar()->clearMessage();
-                QMessageBox::warning(
-                    this, QStringLiteral("上传失败"),
-                    QStringLiteral("没有找到登录凭证，请先在客户端中登录网站再上传。"));
-                return;
-            }
-            QPointer<MainWindow> guard(this);
-            m_view->requestCookieHeader(
-                endpoint,
-                [guard, path, mediaKind, endpoint, fileName, csrf](const QString &cookie) {
-                    if (!guard) {
-                        return;
-                    }
-                    guard->sendMediaUpload(path, mediaKind, endpoint, fileName, csrf, cookie);
-                });
+            // 该回调由 CEF 的 window.cefQuery 触发。弹窗与发请求都放到下一轮
+            // Qt 事件循环里，避免在 CEF 回调中开嵌套事件循环导致崩溃。
+            QTimer::singleShot(0, this, [this, path, mediaKind, endpoint, fileName, token]() {
+                const QString csrf = token.toString();
+                if (csrf.isEmpty()) {
+                    statusBar()->clearMessage();
+                    QMessageBox::warning(
+                        this, QStringLiteral("上传失败"),
+                        QStringLiteral("没有找到登录凭证，请先在客户端中登录网站再上传。"));
+                    return;
+                }
+                QPointer<MainWindow> guard(this);
+                m_view->requestCookieHeader(
+                    endpoint,
+                    [guard, path, mediaKind, endpoint, fileName, csrf](
+                        const QString &cookie) {
+                        if (!guard) {
+                            return;
+                        }
+                        guard->sendMediaUpload(path, mediaKind, endpoint, fileName, csrf,
+                                               cookie);
+                    });
+            });
         });
 }
 

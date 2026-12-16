@@ -24,6 +24,7 @@
 #include "include/wrapper/cef_message_router.h"
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -31,6 +32,8 @@
 #include <QFocusEvent>
 #include <QHash>
 #include <QJsonDocument>
+#include <QMetaObject>
+#include <QPointer>
 #include <QJsonValue>
 #include <QResizeEvent>
 #include <QShowEvent>
@@ -38,6 +41,8 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariant>
+
+#include <exception>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -184,7 +189,16 @@ public:
                 const auto callbackFn = it.value();
                 state_->pendingEvals.erase(it);
                 if (callbackFn) {
-                    callbackFn(payload.value(QStringLiteral("result")).toVariant());
+                    // 回调会操作 Qt 界面与网络对象。异常一旦穿过 CEF 回调边界就会以
+                    // 0xe06d7363 直接终止进程（右键上传时曾出现），这里就地兜住。
+                    try {
+                        callbackFn(payload.value(QStringLiteral("result")).toVariant());
+                    } catch (const std::exception &error) {
+                        startupTrace(QStringLiteral("eval callback exception: %1")
+                                         .arg(QString::fromUtf8(error.what())));
+                    } catch (...) {
+                        startupTrace(QStringLiteral("eval callback exception: unknown"));
+                    }
                 }
             }
             callback->Success(CefString());
@@ -945,7 +959,34 @@ void JsspaceCefView::requestCookieHeader(const QUrl &url,
         callback(QString());
         return;
     }
-    CefRefPtr<CookieVisitor> visitor = new CookieVisitor(callback);
+    // CefCookieVisitor 的回调在 CEF 的 IO 线程执行，而调用方会操作 Qt 界面与
+    // QNetworkAccessManager（都归属主线程）。这里统一切回主线程再回调，
+    // 否则右键上传会在跨线程访问界面对象时崩溃。
+    // 投递到 qApp 而不是本控件：控件的存活只能在其所属线程上安全判断。
+    QPointer<JsspaceCefView> self(this);
+    CefRefPtr<CookieVisitor> visitor = new CookieVisitor(
+        [self, callback](const QString &cookie) {
+            QCoreApplication *app = QCoreApplication::instance();
+            if (!app) {
+                return;
+            }
+            QMetaObject::invokeMethod(
+                app,
+                [self, callback, cookie]() {
+                    if (!self) {
+                        return;
+                    }
+                    try {
+                        callback(cookie);
+                    } catch (const std::exception &error) {
+                        startupTrace(QStringLiteral("cookie callback exception: %1")
+                                         .arg(QString::fromUtf8(error.what())));
+                    } catch (...) {
+                        startupTrace(QStringLiteral("cookie callback exception: unknown"));
+                    }
+                },
+                Qt::QueuedConnection);
+        });
     // 访问结束（或没有 Cookie、访问被拒绝）后 manager 释放 visitor，由析构函数回调。
     manager->VisitUrlCookies(CefString(url.toString().toStdString()), true, visitor);
 }

@@ -36,7 +36,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.41";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.6.50";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -78,7 +78,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.41"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.6.50"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
@@ -159,8 +159,9 @@ int main(int argc, char *argv[])
 
     // 把 CEF 的消息循环挂到 Qt 事件循环上。
     // 对话框等嵌套事件循环会再次触发本定时器，用标志位避免重入 CefDoMessageLoopWork。
+    // 5ms 一轮：8ms 会让滚动与动画多出一帧左右的延迟，画面上能明显感到拖影。
     QTimer cefPump;
-    cefPump.setInterval(8);
+    cefPump.setInterval(5);
     QObject::connect(&cefPump, &QTimer::timeout, []() {
         static bool pumping = false;
         if (pumping) {

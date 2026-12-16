@@ -36,7 +36,11 @@ class PushForegroundService : Service() {
         private const val CHANNEL_PUSH = "jsspace_push"
         private const val CHANNEL_PUSH_QUIET = "jsspace_push_quiet"
         private const val SERVICE_NOTIFY_ID = 1000
-        private const val POLL_INTERVAL_MS = 20_000L
+        // 10 秒一轮：站内评论/日程提醒走通知池，间隔太长会明显晚于网页端。
+        private const val POLL_INTERVAL_MS = 10_000L
+        // 通知池里已经提醒过的条目 id（逗号分隔，只保留最近 200 条）。
+        private const val KEY_SEEN_NOTIFICATIONS = "seen_notifications"
+        private const val SEEN_LIMIT = 200
 
         const val ACTION_START = "xyz.jsspace.push.START"
         const val ACTION_STOP = "xyz.jsspace.push.STOP"
@@ -142,14 +146,67 @@ class PushForegroundService : Service() {
             return
         }
         if (pending.code != HttpURLConnection.HTTP_OK) {
+            pollNotifications(base, cookie, flutter)
             return
         }
         if (!pending.contentType.contains("application/json")) {
+            pollNotifications(base, cookie, flutter)
             return
         }
 
+        val sound = flutter.getBoolean(KEY_SOUND, true)
+        val vibrate = flutter.getBoolean(KEY_VIBRATE, true)
         val items = try {
             JSONObject(pending.body).optJSONArray("items")
+        } catch (_: Exception) {
+            null
+        }
+        if (items != null && items.length() > 0) {
+            val acked = ArrayList<String>()
+            for (index in 0 until items.length()) {
+                val item = items.optJSONObject(index) ?: continue
+                val title = item.optString("title", "")
+                if (title.isEmpty()) {
+                    continue
+                }
+                val id = item.optString("id", "")
+                showPushNotification(
+                    id = id,
+                    title = title,
+                    body = item.optString("body", ""),
+                    url = item.optString("url", ""),
+                    sound = sound,
+                    vibrate = vibrate,
+                )
+                if (id.isNotEmpty()) {
+                    acked.add(id)
+                }
+            }
+            if (acked.isNotEmpty()) {
+                val payload = JSONObject().put("ids", JSONArray(acked)).toString()
+                request("POST", "$base/api/push/ack", cookie, payload)
+            }
+        }
+
+        // 站内通知池（评论、回复、日程提醒）与推送池是两套数据，这里一并拉取，
+        // 保证应用在后台时也能及时收到站点通知。
+        pollNotifications(base, cookie, flutter)
+    }
+
+    /** 拉取站内通知池；已提醒过的 id 记录在本地，避免重复弹窗。 */
+    private fun pollNotifications(
+        base: String,
+        cookie: String,
+        flutter: android.content.SharedPreferences,
+    ) {
+        val result = request("GET", "$base/api/notifications?unread=true&take=10", cookie, null)
+        if (result.code != HttpURLConnection.HTTP_OK ||
+            !result.contentType.contains("application/json")
+        ) {
+            return
+        }
+        val items = try {
+            JSONObject(result.body).optJSONArray("items")
         } catch (_: Exception) {
             null
         } ?: return
@@ -157,16 +214,20 @@ class PushForegroundService : Service() {
             return
         }
 
+        val prefs = getSharedPreferences(PREFS_NATIVE, Context.MODE_PRIVATE)
+        val stored = prefs.getString(KEY_SEEN_NOTIFICATIONS, "") ?: ""
+        val seen = stored.split(',').filter { it.isNotEmpty() }.toMutableList()
+        val seenLookup = seen.toHashSet()
         val sound = flutter.getBoolean(KEY_SOUND, true)
         val vibrate = flutter.getBoolean(KEY_VIBRATE, true)
-        val acked = ArrayList<String>()
+        var changed = false
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
+            val id = item.optString("id", "")
             val title = item.optString("title", "")
-            if (title.isEmpty()) {
+            if (id.isEmpty() || title.isEmpty() || seenLookup.contains(id)) {
                 continue
             }
-            val id = item.optString("id", "")
             showPushNotification(
                 id = id,
                 title = title,
@@ -175,14 +236,15 @@ class PushForegroundService : Service() {
                 sound = sound,
                 vibrate = vibrate,
             )
-            if (id.isNotEmpty()) {
-                acked.add(id)
-            }
+            seen.add(id)
+            seenLookup.add(id)
+            changed = true
         }
-        if (acked.isNotEmpty()) {
-            val payload = JSONObject().put("ids", JSONArray(acked)).toString()
-            request("POST", "$base/api/push/ack", cookie, payload)
+        if (!changed) {
+            return
         }
+        val trimmed = if (seen.size > SEEN_LIMIT) seen.subList(seen.size - SEEN_LIMIT, seen.size) else seen
+        prefs.edit().putString(KEY_SEEN_NOTIFICATIONS, trimmed.joinToString(",")).apply()
     }
 
     private fun request(

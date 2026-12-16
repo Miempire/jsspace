@@ -316,10 +316,10 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  /// 前台轮询推送：后台周期任务不可控，应用打开时保证 45 秒内送达。
+  /// 前台轮询推送：后台周期任务不可控，应用打开时保证 20 秒内送达。
   void _startPushPolling() {
     _pushTimer?.cancel();
-    _pushTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+    _pushTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       _checkPushNow();
     });
     _checkPushNow();
@@ -988,7 +988,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.6.41',
+            '静水空间客户端 v1.6.50',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1043,7 +1043,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.6.41\n\n'
+          '静水空间客户端 v1.6.50\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),
