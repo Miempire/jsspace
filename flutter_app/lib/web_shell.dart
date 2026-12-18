@@ -137,20 +137,44 @@ const String _musicBridgeScript = r'''
     } catch (e) {}
   }
 
-  function streamUrl(audio) {
+  function streamUrlOf(raw) {
     try {
-      var u = new URL(audio.currentSrc || audio.src || '', location.href);
+      var u = new URL(raw || '', location.href);
       if (/^\/media\/audio\/[^\/]+$/.test(u.pathname)) {
         u.pathname = u.pathname + '/stream';
         u.search = '';
       }
       return u.href;
     } catch (e) {
-      return audio.currentSrc || audio.src || '';
+      return raw || '';
     }
   }
 
-  function scan() {
+  function streamUrl(audio) {
+    return streamUrlOf(audio.currentSrc || audio.src || '');
+  }
+
+  // 新版音乐页用自定义播放器，曲目信息挂在 [data-track-id] 节点上，优先按它组队列。
+  function scanTracks() {
+    var nodes = Array.prototype.slice.call(
+      document.querySelectorAll('[data-track-id][data-track-src]'),
+    );
+    var seen = {};
+    var list = [];
+    nodes.forEach(function (node) {
+      var url = streamUrlOf(node.getAttribute('data-track-src') || '');
+      if (!url || seen[url]) return;
+      seen[url] = true;
+      list.push({
+        url: url,
+        title: (node.getAttribute('data-track-title') || '').trim() || ('音频 ' + (list.length + 1)),
+        artist: (node.getAttribute('data-track-artist') || '').trim(),
+      });
+    });
+    return list;
+  }
+
+  function scanAudio() {
     var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
     return nodes.map(function (audio, index) {
       var row = audio.closest('.music-row') || audio.closest('.audio-embed');
@@ -165,6 +189,11 @@ const String _musicBridgeScript = r'''
         artist: artist
       };
     });
+  }
+
+  function scan() {
+    var list = scanTracks();
+    return list.length > 0 ? list : scanAudio();
   }
 
   document.addEventListener('play', function (event) {
@@ -187,11 +216,22 @@ const String _musicBridgeScript = r'''
     var now = Date.now();
     if (now - lastAt < 700) return;
     lastAt = now;
-    var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
-    var index = nodes.indexOf(audio);
     var list = scan();
     if (list.length === 0) return;
-    if (index < 0) index = 0;
+    // 用当前音频地址在曲目列表里定位，兼容自定义播放器只有一个 audio 节点的情况。
+    var target = streamUrl(audio);
+    var index = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].url === target) {
+        index = i;
+        break;
+      }
+    }
+    if (index < 0) {
+      var nodes = Array.prototype.slice.call(document.querySelectorAll('audio'));
+      index = nodes.indexOf(audio);
+      if (index < 0) index = 0;
+    }
     // 记住交给原生播放器的元素，原生失败时可回退到网页内播放。
     window.__jsspaceNativeAudio = audio;
     try { audio.pause(); } catch (e) {}
@@ -230,6 +270,8 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   String _userProfileUrl = '';
   String? _pendingLaunchUrl;
   Timer? _pushTimer;
+  /// 原生音乐播放进度回传网页的定时器。
+  Timer? _musicTimer;
   bool _pushChecking = false;
   /// 当前是否处于断网/离线状态（页面可能来自本地快照）。
   bool _offline = false;
@@ -284,7 +326,33 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     AppNotifications.init(onOpenUrl: _openUrlFromNotification);
     AndroidKeepAlive.init(onOpenUrl: _openUrlFromNotification);
     _startPushPolling();
+    // 原生播放器接管音乐后，网页只能靠这条通道拿到进度与控制状态。
+    _musicTimer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => _pushMusicState(),
+    );
     _restoreUser();
+  }
+
+  /// 把原生播放器的位置、时长与播放状态回传给网页。
+  void _pushMusicState() {
+    final handler = musicHandler;
+    final controller = _controller;
+    if (handler == null || controller == null || !handler.hasSession) {
+      return;
+    }
+    final snapshot = handler.snapshot();
+    if (snapshot == null) {
+      return;
+    }
+    final payload = jsonEncode(snapshot);
+    unawaited(
+      controller
+          .evaluateJavascript(
+            source: 'window.jsSpaceMusicState && window.jsSpaceMusicState($payload);',
+          )
+          .then((_) {}, onError: (Object _) {}),
+    );
   }
 
   /// 通知点击或后台推送携带的站内链接，交给当前 WebView 打开。
@@ -349,6 +417,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _pushTimer?.cancel();
+    _musicTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -574,6 +643,22 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                           source: _resumeWebAudioScript,
                         );
                       }
+                      return null;
+                    },
+                  );
+                  // 网页进度条/按钮发出的控制指令，转交给原生播放器。
+                  controller.addJavaScriptHandler(
+                    handlerName: 'jsSpaceMusicCommand',
+                    callback: (args) async {
+                      if (args.isEmpty) return null;
+                      final handler = musicHandler;
+                      if (handler == null) return null;
+                      try {
+                        final data = jsonDecode(args.first.toString())
+                            as Map<String, dynamic>;
+                        await handler.command(data);
+                        _pushMusicState();
+                      } catch (_) {}
                       return null;
                     },
                   );
@@ -988,7 +1073,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.6.52',
+            '静水空间客户端 v1.7.0',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1043,7 +1128,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.6.52\n\n'
+          '静水空间客户端 v1.7.0\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

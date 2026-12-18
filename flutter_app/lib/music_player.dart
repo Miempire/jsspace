@@ -76,6 +76,56 @@ class JsMusicHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _cookieHeader = value;
   }
 
+  /// 是否已有原生播放会话（用于判断是否需要向网页回传状态）。
+  bool get hasSession => _tracks.isNotEmpty;
+
+  /// 当前原生播放状态快照，由 WebShell 定时推送给网页进度条。
+  Map<String, dynamic>? snapshot() {
+    if (_tracks.isEmpty) {
+      return null;
+    }
+    final track = _index >= 0 && _index < _tracks.length ? _tracks[_index] : null;
+    return <String, dynamic>{
+      'playing': _player.playing,
+      'position': _player.position.inMilliseconds,
+      'duration': _player.duration?.inMilliseconds ?? 0,
+      'index': _index,
+      'title': track?.title ?? '',
+      'artist': track?.artist ?? '',
+      'url': track?.url ?? '',
+      'state': _player.processingState.name,
+    };
+  }
+
+  /// 处理网页播放器按钮发来的控制指令。
+  Future<void> command(Map<String, dynamic> data) async {
+    switch ((data['action'] ?? '').toString()) {
+      case 'toggle':
+        if (_player.playing) {
+          await pause();
+        } else {
+          await play();
+        }
+        break;
+      case 'play':
+        await play();
+        break;
+      case 'pause':
+        await pause();
+        break;
+      case 'seek':
+        final position = (data['position'] as num?)?.toInt() ?? 0;
+        await seek(Duration(milliseconds: position));
+        break;
+      case 'next':
+        await skipToNext();
+        break;
+      case 'previous':
+        await skipToPrevious();
+        break;
+    }
+  }
+
   /// 网页里点击播放时调用，payload 为 {list:[{url,title,artist}], index}。
   ///
   /// 这里只加载当前曲目：单曲加载即使遇到个别格式失败，也不会影响整张列表，

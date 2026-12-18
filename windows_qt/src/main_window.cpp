@@ -87,7 +87,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.6.52";
+constexpr char kAppVersion[] = "1.7.0";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -183,26 +183,42 @@ const char *kMusicBridgeScript = R"JS(
   function text(el) { return el ? (el.textContent || '').trim() : ''; }
 
   // 站点音频多为高码率无损文件，改用服务端的流式转码版本，避免缓冲卡顿。
-  function streamSrc(a) {
+  function streamUrlOf(raw) {
     try {
-      var raw = a.getAttribute('src') || a.src || '';
-      var u = new URL(raw, location.href);
+      var u = new URL(raw || '', location.href);
       if (/^\/media\/audio\/[^\/]+$/.test(u.pathname)) {
         u.pathname = u.pathname + '/stream';
         u.search = '';
         return u.href;
       }
-    } catch (e) {}
-    return a.currentSrc || a.src || '';
+      return u.href;
+    } catch (e) {
+      return raw || '';
+    }
+  }
+
+  function streamSrc(a) {
+    return streamUrlOf(a.getAttribute('src') || a.currentSrc || a.src || '');
+  }
+
+  // 新版音乐页用自定义播放器，页面里只有一个 audio，曲目信息挂在这些节点上。
+  function trackNodes() {
+    return [].slice.call(document.querySelectorAll('[data-track-id][data-track-src]'));
+  }
+
+  function miniPlayerAudio() {
+    return document.querySelector('[data-mp-audio]');
   }
 
   function prepare(a) {
-    if (a.getAttribute('data-jsspace-stream') === '1') return;
-    var original = a.currentSrc || a.src || '';
-    var url = streamSrc(a);
-    a.setAttribute('data-jsspace-stream', '1');
-    if (!url || url === original) return;
-    a.setAttribute('data-jsspace-orig', original);
+    var raw = a.getAttribute('src') || a.currentSrc || a.src || '';
+    if (!raw) return false;
+    var url = streamUrlOf(raw);
+    if (!url || url === raw) return false;
+    // 同一个流式地址只改写一次，切歌后地址变化会重新触发。
+    if (a.getAttribute('data-jsspace-stream') === url) return false;
+    a.setAttribute('data-jsspace-stream', url);
+    a.setAttribute('data-jsspace-orig', raw);
     // 服务端尚未提供流式版本时自动退回原始文件。
     a.addEventListener('error', function () {
       var backup = a.getAttribute('data-jsspace-orig');
@@ -213,13 +229,48 @@ const char *kMusicBridgeScript = R"JS(
         a.load();
         a.play();
       } catch (e) {}
-    });
-    try { a.src = url; } catch (e) {}
+    }, { once: true });
+    try { a.src = url; } catch (e) { return false; }
+    return true;
   }
 
   function scan() {
-    var nodes = [].slice.call(document.querySelectorAll('audio'));
-    items = nodes.map(function (a, i) {
+    var nodes = trackNodes();
+    if (nodes.length) {
+      var seen = {};
+      var list = [];
+      nodes.forEach(function (node) {
+        var url = streamUrlOf(node.getAttribute('data-track-src') || '');
+        if (!url || seen[url]) return;
+        seen[url] = true;
+        list.push({
+          id: node.getAttribute('data-track-id') || '',
+          title: (node.getAttribute('data-track-title') || '').trim() || ('音频 ' + (list.length + 1)),
+          artist: (node.getAttribute('data-track-artist') || '').trim(),
+          src: url
+        });
+      });
+      items = list;
+      current = -1;
+      var hub = window.__bcMusicHub;
+      var currentId = hub && hub.currentId ? hub.currentId() : '';
+      if (currentId) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === currentId) { current = i; break; }
+        }
+      }
+      var player = miniPlayerAudio();
+      if (current < 0 && player) {
+        var playing = streamSrc(player);
+        for (var j = 0; j < items.length; j++) {
+          if (items[j].src === playing) { current = j; break; }
+        }
+      }
+      return;
+    }
+
+    var audios = [].slice.call(document.querySelectorAll('audio'));
+    items = audios.map(function (a, i) {
       prepare(a);
       var row = a.closest('.music-row') || a.closest('.audio-embed');
       var info = row ? (row.querySelector('.music-info') || row) : null;
@@ -243,6 +294,9 @@ const char *kMusicBridgeScript = R"JS(
   }
 
   function active() {
+    if (trackNodes().length) {
+      return miniPlayerAudio();
+    }
     if (current >= 0 && items[current]) return items[current].el;
     for (var i = 0; i < items.length; i++) {
       if (!items[i].el.paused) { current = i; return items[i].el; }
@@ -254,6 +308,19 @@ const char *kMusicBridgeScript = R"JS(
   document.addEventListener('play', function (event) {
     var el = event.target;
     if (!el || el.tagName !== 'AUDIO') return;
+    if (trackNodes().length) {
+      scan();
+      // 首次播放时把地址切到流式转码版本，随后再播一次。
+      if (prepare(el)) {
+        try { el.play(); } catch (e) {}
+        return;
+      }
+      var target = streamSrc(el);
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].src === target) { current = i; break; }
+      }
+      return;
+    }
     var idx = indexOf(el);
     if (idx < 0) { scan(); idx = indexOf(el); }
     if (idx < 0) return;
@@ -275,6 +342,27 @@ const char *kMusicBridgeScript = R"JS(
 
   api.state = function () {
     if (!items.length) scan();
+    if (trackNodes().length) {
+      var player = miniPlayerAudio();
+      var raw = player ? (player.currentSrc || player.src || '') : '';
+      if (!player || !raw) {
+        return JSON.stringify({ active: false, count: items.length });
+      }
+      scan();
+      var item = current >= 0 ? items[current] : null;
+      return JSON.stringify({
+        active: true,
+        kind: 'music',
+        count: items.length,
+        index: current,
+        title: item ? item.title : (document.title || '音乐'),
+        artist: item ? item.artist : '',
+        playing: !player.paused && !player.ended,
+        currentTime: player.currentTime || 0,
+        duration: isFinite(player.duration) ? player.duration : 0,
+        volume: typeof player.volume === 'number' ? player.volume : 1
+      });
+    }
     var el = active();
     if (!el) {
       // 没有音频时检测网页内联视频，保证视频也能进入系统媒体控制。
@@ -320,6 +408,25 @@ const char *kMusicBridgeScript = R"JS(
   api.next = function (delta) {
     if (!items.length) scan();
     if (!items.length) return;
+    if (trackNodes().length) {
+      var deltaStep = delta || 1;
+      var nextIndex = current + (deltaStep > 0 ? 1 : -1);
+      if (current < 0) nextIndex = 0;
+      if (nextIndex < 0) nextIndex = items.length - 1;
+      if (nextIndex >= items.length) nextIndex = 0;
+      current = nextIndex;
+      var target = items[nextIndex];
+      var hub = window.__bcMusicHub;
+      if (target && hub && typeof hub.playById === 'function') {
+        hub.playById(target.id);
+      } else if (target) {
+        var player = miniPlayerAudio();
+        if (player) {
+          try { player.src = target.src; player.play(); } catch (e) {}
+        }
+      }
+      return;
+    }
     var step = delta || 1;
     var next = current + (step > 0 ? 1 : -1);
     if (current < 0) next = 0;
