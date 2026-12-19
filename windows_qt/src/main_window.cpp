@@ -16,6 +16,7 @@
 #include "proxy/xray_core.h"
 #include "settings_dialog.h"
 #include "startup_trace.h"
+#include "stem/stem_dialog.h"
 #include "tools.h"
 #include "updater.h"
 #include "video_player.h"
@@ -357,6 +358,7 @@ const char *kMusicBridgeScript = R"JS(
         index: current,
         title: item ? item.title : (document.title || '音乐'),
         artist: item ? item.artist : '',
+        url: item ? item.src : '',
         playing: !player.paused && !player.ended,
         currentTime: player.currentTime || 0,
         duration: isFinite(player.duration) ? player.duration : 0,
@@ -392,6 +394,7 @@ const char *kMusicBridgeScript = R"JS(
       index: current,
       title: item.title,
       artist: item.artist,
+      url: item.src,
       playing: !el.paused && !el.ended,
       currentTime: el.currentTime || 0,
       duration: isFinite(el.duration) ? el.duration : 0,
@@ -1015,6 +1018,14 @@ void MainWindow::buildMusicBar(QWidget *parent, QVBoxLayout *outer)
     m_musicVolume->setCursor(Qt::PointingHandCursor);
     row->addWidget(m_musicVolume);
 
+    m_musicStem = new QPushButton(QStringLiteral("分轨"), m_musicBar);
+    m_musicStem->setObjectName(QStringLiteral("musicGhost"));
+    m_musicStem->setFixedHeight(26);
+    m_musicStem->setCursor(Qt::PointingHandCursor);
+    m_musicStem->setToolTip(QStringLiteral("AI 分轨：把人声和伴奏分开试听"));
+    m_musicStem->setEnabled(false);
+    row->addWidget(m_musicStem);
+
     auto *close = new QPushButton(QStringLiteral("✕"), m_musicBar);
     close->setObjectName(QStringLiteral("musicGhost"));
     close->setFixedSize(26, 26);
@@ -1052,6 +1063,8 @@ void MainWindow::buildMusicBar(QWidget *parent, QVBoxLayout *outer)
     connect(m_musicVolume, &QSlider::valueChanged, this, [this](int value) {
         runMusic(QStringLiteral("setVolume(%1)").arg(value / 100.0, 0, 'f', 2));
     });
+    connect(m_musicStem, &QPushButton::clicked, this,
+            &MainWindow::openStemForCurrentTrack);
 
     // 播放状态以网页音频为准，定时同步到原生控件。
     // 1 秒足够跟上播放状态，同时把 CEF 往返调用降到每秒一次。
@@ -1635,6 +1648,9 @@ void MainWindow::buildTrayMenu()
     QAction *uploadMusicAction = toolsMenu->addAction(QStringLiteral("上传音乐资源…"));
     connect(uploadMusicAction, &QAction::triggered, this,
             [this]() { uploadMediaFile(QStringLiteral("music")); });
+    toolsMenu->addSeparator();
+    QAction *stemLocalAction = toolsMenu->addAction(QStringLiteral("AI 音频分轨…"));
+    connect(stemLocalAction, &QAction::triggered, this, &MainWindow::openStemForLocalFile);
     QAction *importPageAction = toolsMenu->addAction(QStringLiteral("导入网页文件到「我的网页」…"));
     connect(importPageAction, &QAction::triggered, this, &MainWindow::importHtmlFile);
 
@@ -2336,6 +2352,11 @@ void MainWindow::applyMusicState(const QJsonObject &state)
         }
         m_musicDismissed = false;
         m_musicBar->hide();
+        m_musicTrackUrl.clear();
+        m_musicTrackTitle.clear();
+        if (m_musicStem) {
+            m_musicStem->setEnabled(false);
+        }
         return;
     }
 
@@ -2352,7 +2373,19 @@ void MainWindow::applyMusicState(const QJsonObject &state)
         }
         m_musicDismissed = false;
         m_musicBar->hide();
+        m_musicTrackUrl.clear();
+        m_musicTrackTitle.clear();
+        if (m_musicStem) {
+            m_musicStem->setEnabled(false);
+        }
         return;
+    }
+
+    m_musicTrackTitle = title;
+    m_musicTrackUrl = state.value(QStringLiteral("url")).toString();
+    m_musicPlaying = playing;
+    if (m_musicStem) {
+        m_musicStem->setEnabled(!m_musicTrackUrl.isEmpty());
     }
 
     if (!m_videoMediaActive && m_mediaSession) {
@@ -2388,6 +2421,47 @@ void MainWindow::applyMusicState(const QJsonObject &state)
             qBound(0, static_cast<int>(state.value(QStringLiteral("volume")).toDouble() * 100),
                    100));
     }
+}
+
+void MainWindow::openStemForCurrentTrack()
+{
+    // 分轨优先使用原始音频文件，音质比流式转码版本更好。
+    QUrl url(m_musicTrackUrl);
+    if (m_musicTrackUrl.isEmpty() || !url.isValid()) {
+        return;
+    }
+    QString path = url.path();
+    if (path.endsWith(QStringLiteral("/stream"))) {
+        path.chop(7);
+        url.setPath(path);
+        url.setQuery(QString());
+    }
+    // 分轨播放会接管声音输出，先暂停网页音乐，避免两路声音重叠。
+    if (m_musicPlaying) {
+        runMusic(QStringLiteral("toggle()"));
+        m_musicPlaying = false;
+    }
+    auto *dialog = new StemDialog(m_musicTrackTitle, url, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
+void MainWindow::openStemForLocalFile()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("选择需要分轨的音频"),
+        QStandardPaths::writableLocation(QStandardPaths::MusicLocation),
+        QStringLiteral("音频文件 (*.mp3 *.wav *.flac *.m4a *.aac *.ogg *.opus);;所有文件 (*.*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    auto *dialog = new StemDialog(QFileInfo(path).completeBaseName(), path, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 void MainWindow::navigateTo(const QUrl &url)
@@ -2863,6 +2937,7 @@ void MainWindow::openSettings()
     settings.setValue(QStringLiteral("notify/enabled"), dialog.notificationsEnabled());
     settings.setValue(QStringLiteral("bridge/enabled"), dialog.bridgeEnabled());
     settings.setValue(QStringLiteral("video/engine"), dialog.videoEngine());
+    settings.setValue(QStringLiteral("stem/gpu"), dialog.stemGpu());
     const QString downloads = dialog.downloadDirectory();
     QDir().mkpath(downloads);
     settings.setValue(QStringLiteral("download/dir"), downloads);

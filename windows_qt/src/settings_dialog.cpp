@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 
 #include "proxy/proxy_ui.h"
+#include "stem/stem_separator.h"
 
 namespace {
 
@@ -122,6 +123,27 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     videoLayout->addWidget(videoHint);
     outer->addWidget(videoGroup);
 
+    // ---- 音频分轨 ----
+    auto *stemGroup = new QGroupBox(QStringLiteral("音频分轨"), this);
+    auto *stemLayout = new QVBoxLayout(stemGroup);
+    m_stemGpu = new QCheckBox(
+        QStringLiteral("使用显卡加速（DirectML，速度更快）"), stemGroup);
+    m_stemGpu->setChecked(QSettings().value(QStringLiteral("stem/gpu"), false).toBool());
+    if (!stem::MdxSeparator::gpuAvailable()) {
+        m_stemGpu->setChecked(false);
+        m_stemGpu->setEnabled(false);
+        m_stemGpu->setText(QStringLiteral("使用显卡加速（当前系统不支持 DirectML）"));
+    }
+    stemLayout->addWidget(m_stemGpu);
+    auto *stemHint = new QLabel(
+        QStringLiteral("分轨在播放器内点「分轨」即可使用，运算全部在本机完成。"
+                       "显卡加速失败时会自动回退到 CPU。"),
+        stemGroup);
+    stemHint->setObjectName(QStringLiteral("hint"));
+    stemHint->setWordWrap(true);
+    stemLayout->addWidget(stemHint);
+    outer->addWidget(stemGroup);
+
     // ---- 开放接口 ----
     auto *bridgeGroup = new QGroupBox(QStringLiteral("网页开放接口"), this);
     auto *bridgeLayout = new QVBoxLayout(bridgeGroup);
@@ -178,6 +200,11 @@ QString SettingsDialog::videoEngine() const
 {
     return (m_videoMdk && m_videoMdk->isChecked()) ? QStringLiteral("mdk")
                                                    : QStringLiteral("cef");
+}
+
+bool SettingsDialog::stemGpu() const
+{
+    return m_stemGpu && m_stemGpu->isEnabled() && m_stemGpu->isChecked();
 }
 
 void SettingsDialog::chooseDownloadDirectory()

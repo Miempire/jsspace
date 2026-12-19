@@ -69,6 +69,10 @@ private:
     void pollMusicState();
     void applyMusicState(const QJsonObject &state);
     void runMusic(const QString &call);
+    /// 对当前正在播放的曲目做本机 AI 分轨。
+    void openStemForCurrentTrack();
+    /// 选择本地音频文件做本机 AI 分轨。
+    void openStemForLocalFile();
     void refreshShell();
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
@@ -164,12 +168,16 @@ private:
     QLabel *m_musicArtist = nullptr;
     QLabel *m_musicTime = nullptr;
     QPushButton *m_musicPlay = nullptr;
+    QPushButton *m_musicStem = nullptr;
     QSlider *m_musicSeek = nullptr;
     QSlider *m_musicVolume = nullptr;
     QTimer *m_musicTimer = nullptr;
     QShortcut *m_escShortcut = nullptr;
     bool m_musicSeeking = false;
     bool m_musicDismissed = false;
+    bool m_musicPlaying = false;
+    QString m_musicTrackUrl;
+    QString m_musicTrackTitle;
     bool m_videoMediaActive = false;
     QSystemTrayIcon *m_tray = nullptr;
     QMenu *m_trayMenu = nullptr;

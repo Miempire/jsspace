@@ -20,6 +20,7 @@ class MainActivity : AudioServiceActivity() {
 
     private var channel: MethodChannel? = null
     private var pendingUrl: String? = null
+    private var stemBridge: StemBridge? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 冷启动时先取出通知携带的链接，随后交给 Flutter 处理。
@@ -31,6 +32,10 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         val methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         channel = methodChannel
+        StemBridge(this).also {
+            it.install(flutterEngine.dartExecutor.binaryMessenger)
+            stemBridge = it
+        }
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {

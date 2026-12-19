@@ -57,6 +57,8 @@ jobs:
           cp platform/android/MainActivity.kt \
              platform/android/PushForegroundService.kt \
              platform/android/PushBootReceiver.kt \
+             platform/android/StemSeparator.kt \
+             platform/android/StemBridge.kt \
              android/app/src/main/kotlin/xyz/jsspace/jsspace_client/
 
           # flutter_local_notifications 需要启用 core library desugaring
@@ -64,7 +66,7 @@ jobs:
           # workmanager 要求 minSdk 23
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           sed -i 's/^\( *\)compileOptions {/\1compileOptions {\n\1    isCoreLibraryDesugaringEnabled = true/' android/app/build.gradle.kts
-          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n}\n' >> android/app/build.gradle.kts
+          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")\n    implementation("com.github.wendykierp:JTransforms:3.1")\n}\n' >> android/app/build.gradle.kts
           grep -n "compileSdk\|desugar" android/app/build.gradle.kts || true
 
           # 确保 Android SDK 36 平台可用
@@ -72,6 +74,16 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" >/dev/null 2>&1 || true
           fi
+
+      - name: 下载分轨模型
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/models
+          url="https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/Kim_Vocal_2.onnx"
+          curl -L --retry 3 --retry-delay 5 -o android/app/src/main/assets/models/kim_vocal_2.onnx "$url"
+          size=$(stat -c%s android/app/src/main/assets/models/kim_vocal_2.onnx)
+          echo "模型大小：$size"
+          if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
 
       - name: 依赖
         run: |
@@ -443,6 +455,62 @@ jobs:
           if (-not (Test-Path "build-jsl/jsl.exe")) { throw "缺少 build-jsl/jsl.exe" }
           Get-Item "build-jsl/jsl.exe" | Format-List | Tee-Object -FilePath $log -Append
 
+      - name: 下载 ONNX Runtime（本机分轨）
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\ort.log"
+          $root = "windows_qt/onnxruntime-sdk"
+          New-Item -ItemType Directory -Force "$root/include" | Out-Null
+          New-Item -ItemType Directory -Force "$root/lib" | Out-Null
+          $ok = $false
+
+          # 优先 DirectML 版（支持可选的显卡加速），失败再退回纯 CPU 版。
+          try {
+            $nupkg = "ort-directml.zip"
+            $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/1.20.1"
+            Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+            Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing -ErrorAction Stop
+            Expand-Archive -Path $nupkg -DestinationPath "ort-tmp" -Force
+            Copy-Item "ort-tmp/build/native/include/*" "$root/include/" -Force
+            Copy-Item "ort-tmp/runtimes/win-x64/native/*" "$root/lib/" -Force
+            Remove-Item $nupkg, ort-tmp -Recurse -Force
+            $ok = (Test-Path "$root/lib/onnxruntime.dll") -and (Test-Path "$root/include/onnxruntime_cxx_api.h")
+          }
+          catch {
+            Write-Output "DirectML 包不可用：$($_.Exception.Message)" | Tee-Object -FilePath $log -Append
+          }
+
+          if (-not $ok) {
+            $zip = "onnxruntime.zip"
+            $url = "https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-x64-1.20.1.zip"
+            Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -ErrorAction Stop
+            Expand-Archive -Path $zip -DestinationPath "ort-cpu" -Force
+            $inner = (Get-ChildItem "ort-cpu" -Directory | Select-Object -First 1).FullName
+            Copy-Item "$inner/include/*" "$root/include/" -Force
+            Copy-Item "$inner/lib/*" "$root/lib/" -Force
+            Remove-Item $zip, ort-cpu -Recurse -Force
+            $ok = (Test-Path "$root/lib/onnxruntime.dll") -and (Test-Path "$root/include/onnxruntime_cxx_api.h")
+          }
+
+          if (-not $ok) { throw "ONNX Runtime 下载失败" }
+          Get-ChildItem $root -Recurse | Select-Object FullName, Length |
+            Format-Table -AutoSize | Tee-Object -FilePath $log -Append
+
+      - name: 下载分轨模型
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE\logs" | Out-Null
+          $log = "$env:GITHUB_WORKSPACE\logs\model.log"
+          New-Item -ItemType Directory -Force "windows_qt/models" | Out-Null
+          $url = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/Kim_Vocal_2.onnx"
+          Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
+          Invoke-WebRequest -Uri $url -OutFile "windows_qt/models/Kim_Vocal_2.onnx" -UseBasicParsing
+          $size = (Get-Item "windows_qt/models/Kim_Vocal_2.onnx").Length
+          Write-Output ("模型大小：" + $size) | Tee-Object -FilePath $log -Append
+          if ($size -lt 20MB) { throw "分轨模型下载不完整" }
+
       - name: 编译
         shell: pwsh
         run: |
@@ -483,6 +551,11 @@ jobs:
           # MDK / CEF 运行库由 CMake 复制到构建目录，这里同步到 dist
           Get-ChildItem "build-win/*.dll","build-win/*.pak","build-win/*.dat","build-win/*.bin","build-win/*.json" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName "dist/$($_.Name)" -Force
+          }
+          if (Test-Path "build-win/models") {
+            Copy-Item "build-win/models" "dist/models" -Recurse -Force
+          } else {
+            throw "构建产物缺少 models 目录，AI 分轨不可用"
           }
           if (Test-Path "build-win/locales") {
             Copy-Item "build-win/locales" "dist/locales" -Recurse -Force

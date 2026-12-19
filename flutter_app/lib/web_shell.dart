@@ -17,6 +17,7 @@ import 'notification_settings.dart';
 import 'notifications.dart';
 import 'offline_cache.dart';
 import 'push_background.dart';
+import 'stem_page.dart';
 
 /// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
 const String kServerUrl = String.fromEnvironment(
@@ -512,6 +513,21 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     );
   }
 
+  /// 音乐栏目内的本机 AI 分轨入口：默认对当前播放曲目分轨。
+  Future<void> _openStemPage() async {
+    final snapshot = musicHandler?.snapshot();
+    final url = (snapshot?['url'] ?? '').toString();
+    final title = (snapshot?['title'] ?? '').toString();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StemPage(
+          sourceUrl: url.isEmpty ? null : url,
+          title: title,
+        ),
+      ),
+    );
+  }
+
   void _syncTabFromUrl(WebUri? url) {
     if (url == null) return;
     final path = url.path.isEmpty ? '/' : url.path.toLowerCase();
@@ -859,6 +875,13 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
             ],
           ),
         ),
+        floatingActionButton: _tabIndex == 2 && Platform.isAndroid && !_tabs[_tabIndex].local
+            ? FloatingActionButton.extended(
+                onPressed: _openStemPage,
+                icon: const Icon(Icons.graphic_eq),
+                label: const Text('AI 分轨'),
+              )
+            : null,
         bottomNavigationBar: Platform.isMacOS
             ? null
             : NavigationBar(

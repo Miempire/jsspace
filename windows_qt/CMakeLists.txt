@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.7.1 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.7.2 LANGUAGES CXX)
 
 # CEF 158 的公开头文件使用了 C++20 的 concepts/requires，必须按 C++20 编译。
 set(CMAKE_CXX_STANDARD 20)
@@ -12,7 +12,7 @@ if(MSVC)
     add_compile_options(/utf-8 /MP)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia MultimediaWidgets Network OpenGL OpenGLWidgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia MultimediaWidgets Network OpenGL OpenGLWidgets Concurrent)
 
 qt_standard_project_setup()
 
@@ -85,6 +85,15 @@ set(APP_SOURCES
     src/tools.cpp
     src/video_player.h
     src/video_player.cpp
+    # ---- 本机 AI 分轨（人声 / 伴奏）----
+    src/stem/stem_dsp.h
+    src/stem/stem_dsp.cpp
+    src/stem/stem_separator.h
+    src/stem/stem_separator.cpp
+    src/stem/stem_audio.h
+    src/stem/stem_audio.cpp
+    src/stem/stem_dialog.h
+    src/stem/stem_dialog.cpp
     src/mdk_video_widget.h
     src/mdk_video_widget.cpp
     # ---- 代理（Xray 内核 / 系统代理 / 订阅 / 设置界面）----
@@ -147,12 +156,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.7.1"
+            VALUE "FileVersion", "1.7.2"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.7.1"
+            VALUE "ProductVersion", "1.7.2"
         END
     END
     BLOCK "VarFileInfo"
@@ -236,6 +245,7 @@ target_link_libraries(JSSpaceClient PRIVATE
     Qt6::Network
     Qt6::OpenGL
     Qt6::OpenGLWidgets
+    Qt6::Concurrent
 )
 
 if(WIN32)
@@ -261,6 +271,8 @@ if(WIN32)
     target_link_libraries(JSSpaceClient PRIVATE wininet)
     # 资源管理器右键菜单（注册表 / SHChangeNotify / SHDeleteKey）
     target_link_libraries(JSSpaceClient PRIVATE advapi32 shlwapi shell32)
+    # MP3 导出使用 Media Foundation 编码器
+    target_link_libraries(JSSpaceClient PRIVATE mfplat mfreadwrite mfuuid ole32)
 
     # ---------------------------------------------------------- CEF 内核
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -369,6 +381,41 @@ if(WIN32)
         endif()
     else()
         message(WARNING "未找到 mdk-sdk，视频回退到 Qt Multimedia")
+    endif()
+
+    # ---------------------------------------------------------- 本机 AI 分轨
+    # ONNX Runtime SDK 由 CI 解压到 windows_qt/onnxruntime-sdk（include/ + lib/）。
+    set(JSSPACE_ORT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-sdk"
+        CACHE PATH "ONNX Runtime SDK 根目录")
+    file(GLOB _ort_headers "${JSSPACE_ORT_ROOT}/include/onnxruntime_cxx_api.h")
+    file(GLOB_RECURSE _ort_dlls "${JSSPACE_ORT_ROOT}/*.dll")
+    if(_ort_headers AND _ort_dlls)
+        message(STATUS "启用本机 AI 分轨：${JSSPACE_ORT_ROOT}")
+        target_include_directories(JSSpaceClient PRIVATE "${JSSPACE_ORT_ROOT}/include")
+        target_compile_definitions(JSSpaceClient PRIVATE JSSPACE_HAS_ORT=1)
+        foreach(_dll IN LISTS _ort_dlls)
+            get_filename_component(_dll_name "${_dll}" NAME)
+            add_custom_command(TARGET JSSpaceClient POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${_dll}" "$<TARGET_FILE_DIR:JSSpaceClient>/${_dll_name}"
+                COMMENT "复制 ONNX Runtime 运行库 ${_dll_name}")
+        endforeach()
+    else()
+        message(WARNING "未找到 onnxruntime-sdk，本机 AI 分轨将被禁用")
+    endif()
+
+    # 分轨模型随安装包分发（CI 下载到 windows_qt/models）。
+    file(GLOB _stem_models "${CMAKE_CURRENT_SOURCE_DIR}/models/*.onnx")
+    if(_stem_models)
+        add_custom_command(TARGET JSSpaceClient POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory
+                    "$<TARGET_FILE_DIR:JSSpaceClient>/models"
+            COMMENT "复制分轨模型")
+        foreach(_model IN LISTS _stem_models)
+            add_custom_command(TARGET JSSpaceClient POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${_model}" "$<TARGET_FILE_DIR:JSSpaceClient>/models")
+        endforeach()
     endif()
 
     # ---------------------------------------------------------- Live2D 运行库

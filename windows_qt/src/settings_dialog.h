@@ -26,6 +26,8 @@ public:
     QString downloadDirectory() const;
     /// 返回 "cef"（默认，网页内播放）或 "mdk"（原生播放器）。
     QString videoEngine() const;
+    /// 音频分轨是否使用显卡加速。
+    bool stemGpu() const;
 
 private:
     void chooseDownloadDirectory();
@@ -36,4 +38,5 @@ private:
     QLineEdit *m_downloadDir = nullptr;
     QRadioButton *m_videoCef = nullptr;
     QRadioButton *m_videoMdk = nullptr;
+    QCheckBox *m_stemGpu = nullptr;
 };
