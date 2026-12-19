@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -11,11 +12,21 @@ import 'music_player.dart';
 
 /// 本机 AI 分轨页：人声 / 伴奏两轨试听，可导出 WAV 或 M4A。
 class StemPage extends StatefulWidget {
-  const StemPage({super.key, this.sourceUrl, this.title, this.localPath});
+  const StemPage({
+    super.key,
+    this.sourceUrl,
+    this.title,
+    this.localPath,
+    this.vocalsPath,
+    this.instrumentalPath,
+  });
 
   final String? sourceUrl;
   final String? title;
   final String? localPath;
+  /// 已经分好的两轨路径（来自本地音乐页的后台分轨）。传了就跳过重复计算。
+  final String? vocalsPath;
+  final String? instrumentalPath;
 
   @override
   State<StemPage> createState() => _StemPageState();
@@ -30,6 +41,7 @@ class _StemPageState extends State<StemPage> {
   bool _started = false;
   String _title = '';
   String _device = '';
+  bool _cached = false;
   String? _vocalsPath;
   String? _instPath;
 
@@ -52,8 +64,15 @@ class _StemPageState extends State<StemPage> {
     _channel.setMethodCallHandler(_handleCall);
     final url = widget.sourceUrl;
     final local = widget.localPath;
+    final vocals = widget.vocalsPath;
+    final inst = widget.instrumentalPath;
     _title = (widget.title ?? '').trim();
-    if (url != null && url.isNotEmpty) {
+    if (vocals != null && vocals.isNotEmpty && inst != null && inst.isNotEmpty) {
+      // 已有分轨结果（后台完成的或缓存命中）：直接用，不再解码与推理。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _useReadyStems(vocals, inst);
+      });
+    } else if (url != null && url.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _downloadAndSeparate(url);
       });
@@ -76,13 +95,34 @@ class _StemPageState extends State<StemPage> {
 
   Future<dynamic> _handleCall(MethodCall call) async {
     if (call.method == 'progress' && mounted) {
-      final value = (call.arguments as num?)?.toInt() ?? 0;
+      final arguments = call.arguments;
+      final value = arguments is Map
+          ? (arguments['percent'] as num?)?.toInt() ?? 0
+          : (arguments as num?)?.toInt() ?? 0;
       setState(() {
         _progress = 5 + (value * 90 ~/ 100);
         _stage = '正在分轨… $_progress%';
       });
     }
     return null;
+  }
+
+  /// 使用已经存在的两轨文件（后台分轨完成或缓存命中），不再重复计算。
+  Future<void> _useReadyStems(String vocals, String inst) async {
+    setState(() {
+      _started = true;
+      _running = false;
+      _progress = 100;
+      _stage = '已使用本地缓存的分轨结果';
+      _cached = true;
+    });
+    try {
+      await _setupPlayers(vocals, inst);
+      if (!mounted) return;
+      setState(() {});
+    } catch (error) {
+      _fail('加载分轨结果失败：$error');
+    }
   }
 
   Future<void> _downloadAndSeparate(String url) async {
@@ -102,8 +142,11 @@ class _StemPageState extends State<StemPage> {
       if (extension.length > 5 || extension.contains('/')) {
         extension = 'mp3';
       }
-      final path =
-          '${directory.path}/stem_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      // 用地址生成固定的文件名：同一首歌的临时文件路径、修改时间都不变，
+      // 分轨缓存才能命中，切回这首歌时不用重新下载与推理。
+      final path = '${directory.path}/stem_${_stableKey(url)}.$extension';
+      final cached = File(path);
+      final hasCache = await cached.exists() && await cached.length() > 1024;
       final dio = Dio(
         BaseOptions(
           followRedirects: true,
@@ -120,21 +163,38 @@ class _StemPageState extends State<StemPage> {
               cookies.map((c) => '${c.name}=${c.value}').join('; ');
         }
       } catch (_) {}
-      await dio.download(
-        url,
-        path,
-        onReceiveProgress: (received, total) {
-          if (!mounted || total <= 0) return;
-          setState(() {
-            _progress = (received * 15 ~/ total).clamp(1, 15);
-            _stage = '正在下载音频… ${received * 100 ~/ total}%';
-          });
-        },
-      );
+      if (!hasCache) {
+        await dio.download(
+          url,
+          path,
+          onReceiveProgress: (received, total) {
+            if (!mounted || total <= 0) return;
+            setState(() {
+              _progress = (received * 15 ~/ total).clamp(1, 15);
+              _stage = '正在下载音频… ${received * 100 ~/ total}%';
+            });
+          },
+        );
+      } else {
+        setState(() {
+          _progress = 15;
+          _stage = '已存在本机音频副本，直接分轨…';
+        });
+      }
       await _separate(path);
     } catch (error) {
       _fail('下载音频失败：$error');
     }
+  }
+
+  /// 生成稳定的文件名哈希（FNV-1a 64 位），同一地址每次结果一致。
+  static String _stableKey(String value) {
+    var hash = 0xcbf29ce484222325;
+    for (final unit in value.codeUnits) {
+      hash ^= unit;
+      hash = hash * 0x100000001b3;
+    }
+    return hash.toUnsigned(64).toRadixString(16);
   }
 
   Future<void> _separate(String path) async {
@@ -152,6 +212,7 @@ class _StemPageState extends State<StemPage> {
       final vocals = result?['vocals']?.toString();
       final inst = result?['instrumental']?.toString();
       final device = result?['device']?.toString() ?? '';
+      final cached = result?['cached'] == true;
       if (vocals == null || inst == null) {
         throw StateError('分轨结果为空');
       }
@@ -161,9 +222,12 @@ class _StemPageState extends State<StemPage> {
         _running = false;
         _progress = 100;
         _device = device;
-        _stage = device.isEmpty || device == 'CPU'
-            ? '分轨完成（CPU 计算）'
-            : '分轨完成（$device 加速）';
+        _cached = cached;
+        _stage = cached
+            ? '已使用本地缓存的分轨结果'
+            : (device.isEmpty || device == 'CPU'
+                ? '分轨完成（CPU 计算）'
+                : '分轨完成（$device 加速）');
       });
     } on PlatformException catch (error) {
       _fail(error.message ?? '分轨失败');
@@ -339,7 +403,7 @@ class _StemPageState extends State<StemPage> {
               _buildSourceChooser(context),
             ] else ...[
               LinearProgressIndicator(
-                value: _running ? _progress / 100 : null,
+                value: _running ? _progress / 100 : 1,
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(4),
               ),
@@ -357,7 +421,9 @@ class _StemPageState extends State<StemPage> {
             if (_vocalsPath != null) ...[
               const SizedBox(height: 18),
               Text(
-                '推理设备：${_device.isEmpty ? 'CPU' : _device}',
+                _cached
+                    ? '分轨结果：复用上次的本地缓存（未重新计算）'
+                    : '推理设备：${_device.isEmpty ? 'CPU' : _device}',
                 style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 6),

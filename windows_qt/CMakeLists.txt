@@ -85,6 +85,8 @@ set(APP_SOURCES
     src/tools.cpp
     src/video_player.h
     src/video_player.cpp
+    src/local_music_dialog.h
+    src/local_music_dialog.cpp
     # ---- 本机 AI 分轨（人声 / 伴奏）----
     src/stem/stem_dsp.h
     src/stem/stem_dsp.cpp

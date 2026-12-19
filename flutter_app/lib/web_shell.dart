@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'android_keepalive.dart';
 import 'downloads.dart';
+import 'local_music.dart';
 import 'main.dart' show scaffoldMessengerKey;
 import 'music_player.dart';
 import 'notification_settings.dart';
@@ -528,6 +529,13 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     );
   }
 
+  /// 设置页里的「本地音乐」入口：管理本机曲库并后台分轨。
+  Future<void> _openLocalMusic() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const LocalMusicPage()),
+    );
+  }
+
   void _syncTabFromUrl(WebUri? url) {
     if (url == null) return;
     final path = url.path.isEmpty ? '/' : url.path.toLowerCase();
@@ -816,6 +824,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                     onClearCache: _clearCache,
                     onLogout: _logout,
                     onOpenNotificationSettings: _openNotificationSettings,
+                    onOpenLocalMusic: _openLocalMusic,
                   ),
                 ],
               ),
@@ -946,6 +955,7 @@ class _MineView extends StatelessWidget {
     required this.onClearCache,
     required this.onLogout,
     required this.onOpenNotificationSettings,
+    required this.onOpenLocalMusic,
   });
 
   final String userName;
@@ -955,6 +965,7 @@ class _MineView extends StatelessWidget {
   final Future<void> Function() onClearCache;
   final Future<void> Function() onLogout;
   final VoidCallback onOpenNotificationSettings;
+  final VoidCallback onOpenLocalMusic;
 
   @override
   Widget build(BuildContext context) {
@@ -1066,6 +1077,17 @@ class _MineView extends StatelessWidget {
             title: '通知设置',
             subtitle: '接收通知、提示音与震动',
             onTap: onOpenNotificationSettings,
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, '音乐'),
+        _card(children: [
+          _tile(
+            context,
+            icon: Icons.library_music_outlined,
+            title: '本地音乐',
+            subtitle: '播放本机歌曲、后台 AI 分轨与试听',
+            onTap: onOpenLocalMusic,
           ),
         ]),
         const SizedBox(height: 18),

@@ -17,6 +17,7 @@
 #include "settings_dialog.h"
 #include "startup_trace.h"
 #include "stem/stem_dialog.h"
+#include "local_music_dialog.h"
 #include "tools.h"
 #include "updater.h"
 #include "video_player.h"
@@ -1171,6 +1172,14 @@ void MainWindow::buildShell()
     previewButton->setToolTip(QStringLiteral("本地预览 Live2D 桌宠，可直接导入 .lpk"));
     connect(previewButton, &QPushButton::clicked, this, &MainWindow::openLive2DPreview);
     side->addWidget(previewButton);
+
+    // 本地音乐：不依赖网页，直接播放本机歌曲并后台分轨。
+    auto *localMusicButton = new QPushButton(QStringLiteral("♫  本地音乐"), m_sidebar);
+    localMusicButton->setObjectName(QStringLiteral("capsule"));
+    localMusicButton->setCursor(Qt::PointingHandCursor);
+    localMusicButton->setToolTip(QStringLiteral("播放本机音乐，并在后台做 AI 分轨试听"));
+    connect(localMusicButton, &QPushButton::clicked, this, &MainWindow::openLocalMusic);
+    side->addWidget(localMusicButton);
 
     // 侧栏底部的退出登录：提交站点自身的退出表单，保留 Cookie 与防伪令牌。
     m_logoutButton = new QPushButton(QStringLiteral("退出登录"), m_sidebar);
@@ -2436,13 +2445,15 @@ void MainWindow::openStemForCurrentTrack()
         url.setPath(path);
         url.setQuery(QString());
     }
-    // 分轨播放会接管声音输出，先暂停网页音乐，避免两路声音重叠。
-    if (m_musicPlaying) {
-        runMusic(QStringLiteral("toggle()"));
-        m_musicPlaying = false;
-    }
+    // 分轨计算期间保留网页音乐，等双轨试听真正开始播放时再暂停。
     auto *dialog = new StemDialog(m_musicTrackTitle, url, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &StemDialog::playbackStarted, this, [this]() {
+        if (m_musicPlaying) {
+            runMusic(QStringLiteral("toggle()"));
+            m_musicPlaying = false;
+        }
+    });
     dialog->show();
     dialog->raise();
     dialog->activateWindow();
@@ -2459,6 +2470,27 @@ void MainWindow::openStemForLocalFile()
     }
     auto *dialog = new StemDialog(QFileInfo(path).completeBaseName(), path, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &StemDialog::playbackStarted, this, [this]() {
+        if (m_musicPlaying) {
+            runMusic(QStringLiteral("toggle()"));
+            m_musicPlaying = false;
+        }
+    });
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
+void MainWindow::openLocalMusic()
+{
+    auto *dialog = new LocalMusicDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &LocalMusicDialog::playbackStarted, this, [this]() {
+        if (m_musicPlaying) {
+            runMusic(QStringLiteral("toggle()"));
+            m_musicPlaying = false;
+        }
+    });
     dialog->show();
     dialog->raise();
     dialog->activateWindow();

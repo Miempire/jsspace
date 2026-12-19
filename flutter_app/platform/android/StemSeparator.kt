@@ -52,7 +52,12 @@ class StemSeparator(private val context: Context) {
         cancelled = true
     }
 
-    data class Output(val vocals: File, val instrumental: File, val device: String)
+    data class Output(
+        val vocals: File,
+        val instrumental: File,
+        val device: String,
+        val cached: Boolean = false,
+    )
 
     fun modelFile(): File = File(context.filesDir, "models/kim_vocal_2.onnx")
 
@@ -70,6 +75,13 @@ class StemSeparator(private val context: Context) {
 
     fun separate(path: String): Output {
         cancelled = false
+        val outDir = cacheDirFor(path)
+        val vocalsFile = File(outDir, "vocals.wav")
+        val instrumentalFile = File(outDir, "instrumental.wav")
+        // 同一首歌（路径 + 大小 + 修改时间都相同）已经分过就直接复用，不再解码与推理。
+        if (isReusable(vocalsFile) && isReusable(instrumentalFile)) {
+            return Output(vocalsFile, instrumentalFile, "缓存", true)
+        }
         val decoded = decode(path)
         val stereo = toStereo(decoded)
         val length = stereo.size / 2
@@ -78,17 +90,25 @@ class StemSeparator(private val context: Context) {
         }
         val vocals = analyze(stereo, length)
 
-        val outDir = File(context.cacheDir, "stems").apply { mkdirs() }
-        val vocalsFile = File(outDir, "vocals.wav")
-        val instrumentalFile = File(outDir, "instrumental.wav")
         writeWav(vocalsFile, vocals, length)
         val inst = FloatArray(length * 2)
         for (i in 0 until length * 2) {
             inst[i] = stereo[i] - vocals[i]
         }
         writeWav(instrumentalFile, inst, length)
-        return Output(vocalsFile, instrumentalFile, device ?: "CPU")
+        return Output(vocalsFile, instrumentalFile, device ?: "CPU", false)
     }
+
+    /** 按文件指纹（路径 + 大小 + 修改时间）建缓存目录，切回同一首歌时秒开。 */
+    private fun cacheDirFor(path: String): File {
+        val file = File(path)
+        val stamp = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
+        val digest = java.security.MessageDigest.getInstance("MD5").digest(stamp.toByteArray())
+        val key = digest.joinToString("") { String.format("%02x", it) }
+        return File(File(context.cacheDir, "stems"), key).apply { mkdirs() }
+    }
+
+    private fun isReusable(file: File): Boolean = file.exists() && file.length() > 1024
 
     fun export(source: File, displayName: String, mime: String): String {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

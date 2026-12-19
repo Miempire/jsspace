@@ -26,6 +26,10 @@ public:
     StemDialog(const QString &title, const QString &localPath, QWidget *parent = nullptr);
     ~StemDialog() override;
 
+signals:
+    /// 分轨结果开始播放，外部可据此暂停网页音乐 / 本机音乐。
+    void playbackStarted();
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 

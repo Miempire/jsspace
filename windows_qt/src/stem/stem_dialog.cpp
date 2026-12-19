@@ -352,6 +352,34 @@ void StemDialog::onDownloadProgress(qint64 received, qint64 total)
 
 void StemDialog::beginSeparation(const QString &path)
 {
+    if (m_workDir.isEmpty()) {
+        // 缓存按文件指纹（路径 + 大小 + 修改时间）分目录，同一首歌不必重复计算。
+        const QFileInfo info(path);
+        const QString stamp = QStringLiteral("%1|%2|%3")
+                                  .arg(info.absoluteFilePath())
+                                  .arg(info.size())
+                                  .arg(info.lastModified().toMSecsSinceEpoch());
+        m_workDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
+                    + QStringLiteral("/jsspace-stem/")
+                    + QString::fromLatin1(
+                          QCryptographicHash::hash(stamp.toUtf8(), QCryptographicHash::Md5).toHex());
+    }
+    QDir().mkpath(m_workDir);
+
+    // 命中旧结果时直接复用，省掉解码与推理。
+    const QString cachedVocals = m_workDir + QStringLiteral("/vocals.wav");
+    const QString cachedInst = m_workDir + QStringLiteral("/instrumental.wav");
+    if (QFileInfo(cachedVocals).size() > 1024 && QFileInfo(cachedInst).size() > 1024) {
+        setStage(QStringLiteral("正在载入上次的分轨结果…"), 96);
+        Result cached;
+        cached.ok = true;
+        cached.vocalsPath = cachedVocals;
+        cached.instPath = cachedInst;
+        cached.provider = QStringLiteral("缓存");
+        onFinished(cached);
+        return;
+    }
+
     if (!stem::MdxSeparator::engineAvailable()) {
         Result result;
         result.error = QStringLiteral("当前构建未内置分轨引擎，请更新到最新版本");
@@ -365,16 +393,6 @@ void StemDialog::beginSeparation(const QString &path)
         onFinished(result);
         return;
     }
-
-    if (m_workDir.isEmpty()) {
-        m_workDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
-                    + QStringLiteral("/jsspace-stem/")
-                    + QString::fromLatin1(
-                          QCryptographicHash::hash((path + m_title).toUtf8(),
-                                                   QCryptographicHash::Md5)
-                              .toHex());
-    }
-    QDir().mkpath(m_workDir);
 
     setStage(QStringLiteral("正在解码音频…"), 22);
     stem::AudioClip clip;
@@ -476,9 +494,13 @@ void StemDialog::onFinished(const Result &result)
     m_vocalsPath = result.vocalsPath;
     m_instPath = result.instPath;
     const bool accelerated = result.provider == QLatin1String("DirectML");
-    setStage(accelerated ? QStringLiteral("分轨完成（DirectML 显卡加速）")
-                         : QStringLiteral("分轨完成（CPU 计算）"),
-             100);
+    if (result.provider == QLatin1String("缓存")) {
+        setStage(QStringLiteral("分轨完成（复用本地缓存，未重新计算）"), 100);
+    } else {
+        setStage(accelerated ? QStringLiteral("分轨完成（DirectML 显卡加速）")
+                             : QStringLiteral("分轨完成（CPU 计算）"),
+                 100);
+    }
     if (m_hint && !result.gpuError.isEmpty()) {
         m_hint->setText(QStringLiteral("显卡加速未生效，已使用 CPU：%1").arg(result.gpuError));
     }
@@ -516,6 +538,8 @@ void StemDialog::togglePlay()
     const qint64 position = m_seek ? m_seek->value() : 0;
     m_vocalsPlayer->setPosition(position);
     m_instPlayer->setPosition(position);
+    // 双轨试听会接管声音输出，此时才需要暂停其它播放。
+    emit playbackStarted();
     m_vocalsPlayer->play();
     m_instPlayer->play();
     m_playing = true;

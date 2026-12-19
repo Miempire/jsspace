@@ -73,6 +73,8 @@ private:
     void openStemForCurrentTrack();
     /// 选择本地音频文件做本机 AI 分轨。
     void openStemForLocalFile();
+    /// 打开「本地音乐」窗口（侧栏入口）：本机曲库、播放与后台分轨。
+    void openLocalMusic();
     void refreshShell();
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
