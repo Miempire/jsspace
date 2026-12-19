@@ -130,6 +130,7 @@ jobs:
               output_folder_path='/tmp/tflite_out',
               batch_size=1,
               disable_group_convolution=True,
+              keep_shape_absolutely_input_names=['input'],
               non_verbose=True,
               check_onnx_tf_outputs_elementwise_close=False,
               check_onnx_tf_outputs_elementwise_close_full=False,
