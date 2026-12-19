@@ -807,9 +807,13 @@ jobs:
           rm -rf all-logs
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
-          git checkout -B ci-logs
+          git checkout --orphan ci-logs-tmp
+          # 只把日志放进孤儿提交：从构建提交分叉会把 build.yml 的改动一并带上，
+          # 而 GITHUB_TOKEN 不允许推送包含 workflow 文件变更的引用（会被拒绝）。
+          find . -mindepth 1 -maxdepth 1 ! -name ci-logs ! -name .git -exec rm -rf {} +
           git add -A
           git commit -m "ci logs: run ${{ github.run_id }}" || echo "no changes"
+          git branch -M ci-logs
           git push -f origin ci-logs
 
   # ---------------------------------------------------------------- Release
