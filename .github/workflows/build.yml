@@ -108,18 +108,18 @@ jobs:
           # onnx2tf 对这类 NCHW + 末轴 MatMul 的模型布局推导不可靠（Conv/BN 通道轴会算错），
           # 改用 ONNX -> PyTorch -> ai-edge-torch 的通路导出 LiteRT。
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --quiet onnx onnx2torch ai-edge-torch ai-edge-litert
+          python -m pip install --quiet onnx onnx2torch litert-torch ai-edge-litert
           python - <<'PY'
           import shutil
           import torch
           import onnx2torch
-          import ai_edge_torch
+          import litert_torch
 
           module = onnx2torch.convert('/tmp/kim_vocal_2.onnx')
           module.eval()
           sample = (torch.randn(1, 4, 3072, 256),)
           with torch.no_grad():
-              edge = ai_edge_torch.convert(module, sample)
+              edge = litert_torch.convert(module, sample)
           edge.export('/tmp/kim_vocal_2.tflite')
           shutil.copyfile('/tmp/kim_vocal_2.tflite', 'android/app/src/main/assets/models/kim_vocal_2.tflite')
           print('已导出 LiteRT 模型')
