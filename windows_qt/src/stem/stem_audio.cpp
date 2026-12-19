@@ -198,8 +198,8 @@ bool decodeAudio(const QString &path, AudioClip *clip, QString *error)
                          pcm.append(buffer.constData<char>(), buffer.byteCount());
                      });
     QObject::connect(&decoder, &QAudioDecoder::finished, &loop, &QEventLoop::quit);
-    QObject::connect(&decoder, &QAudioDecoder::error, &decoder,
-                     [&decoder, &failure, &loop](QAudioDecoder::Error) {
+    QObject::connect(&decoder, qOverload<QAudioDecoder::Error>(&QAudioDecoder::error),
+                     &decoder, [&decoder, &failure, &loop](QAudioDecoder::Error) {
                          failure = decoder.errorString();
                          loop.quit();
                      });
@@ -307,7 +307,7 @@ bool writeMp3(const QString &path, const float *samples, long long frames, int s
 {
 #ifdef Q_OS_WIN
     using Microsoft::WRL::ComPtr;
-    const bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    const bool comReady = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED) == S_OK;
     const bool mfReady = SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
     auto cleanup = [comReady, mfReady]() {
         if (mfReady) {

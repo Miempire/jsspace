@@ -24,6 +24,7 @@
 #include <QSettings>
 #include <QSlider>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -31,7 +32,7 @@
 
 #include <memory>
 
-#include "proxy/proxy_ui.h"
+#include "../proxy/proxy_ui.h"
 #include "stem_audio.h"
 #include "stem_separator.h"
 

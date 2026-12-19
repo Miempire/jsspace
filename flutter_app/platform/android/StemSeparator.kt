@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
 import org.jtransforms.fft.DoubleFFT_1D
 import java.io.File
 import java.io.FileOutputStream
@@ -258,8 +259,9 @@ class StemSeparator(private val context: Context) {
         options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         val session = env.createSession(model.absolutePath, options)
         val inputName = session.inputNames.first()
-        val inputInfo = session.inputInfo[inputName]
-        val shape = inputInfo?.tensorInfo?.shape ?: longArrayOf(1, 4, 3072, 8)
+        val nodeInfo = session.inputInfo[inputName]
+        val tensorInfo = nodeInfo?.info as? TensorInfo
+        val shape = tensorInfo?.shape ?: longArrayOf(1, 4, 3072, 8)
         val bins = if (shape.size == 4 && shape[2] > 0) shape[2].toInt() else 3072
         val dimT = if (shape.size == 4 && shape[3] > 0) shape[3].toInt() else 8
         val nfft = bins * 2
