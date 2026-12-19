@@ -103,8 +103,22 @@ jobs:
           size=$(stat -c%s /tmp/kim_vocal_2.onnx)
           echo "ONNX 模型大小：$size"
           if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
+          export PIP_NO_DEPS=0
           python -m pip install --quiet --upgrade pip
-          python -m pip install --quiet onnx onnx_graphsurgeon ai-edge-litert onnx2tf tensorflow-cpu tf-keras psutil
+          python -m pip install --quiet onnx2tf tensorflow-cpu tf-keras
+          # 该镜像上 onnx2tf 声明的依赖没有随包装上，按元数据逐个补齐。
+          python - <<'PY' > /tmp/onnx2tf_deps.txt
+          from importlib.metadata import requires
+          for item in requires('onnx2tf') or []:
+              if 'extra ==' in item:
+                  continue
+              print(item)
+          PY
+          echo "onnx2tf 依赖："; cat /tmp/onnx2tf_deps.txt
+          python -m pip install --quiet -r /tmp/onnx2tf_deps.txt \
+            onnx onnx_graphsurgeon onnxruntime ai-edge-litert sng4onnx \
+            flatbuffers protobuf ml_dtypes psutil
+          python -c "import onnx2tf, onnx, tensorflow as tf; print('onnx2tf ok', tf.__version__)"
           python - <<'PY'
           import glob, shutil, onnx2tf
           onnx2tf.convert(
