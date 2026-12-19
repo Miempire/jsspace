@@ -124,6 +124,7 @@ jobs:
           onnx2tf.convert(
               input_onnx_file_path='/tmp/kim_vocal_2.onnx',
               output_folder_path='/tmp/tflite_out',
+              batch_size=1,
               non_verbose=True,
               check_onnx_tf_outputs_elementwise_close=False,
               check_onnx_tf_outputs_elementwise_close_full=False,
