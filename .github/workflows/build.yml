@@ -154,6 +154,25 @@ jobs:
             done
           fi
 
+      - name: 增加 Maven Central 镜像
+        run: |
+          set -euo pipefail
+          # Maven Central 偶发 429 限流，用 Google 的官方镜像兜底。
+          python - <<'PY'
+          import io, os, re
+          mirror = 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'
+          for name in ("android/settings.gradle.kts", "android/build.gradle.kts"):
+              if not os.path.exists(name):
+                  continue
+              text = io.open(name, encoding="utf-8").read()
+              if "storage-download.googleapis.com" in text:
+                  continue
+              text = re.sub(r"repositories\s*\{",
+                            lambda m: m.group(0) + "\n        " + mirror, text)
+              io.open(name, "w", encoding="utf-8").write(text)
+              print("patched", name)
+          PY
+
       - name: 构建
         run: |
           set -uo pipefail
