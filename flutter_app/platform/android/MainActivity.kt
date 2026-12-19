@@ -63,6 +63,15 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /** 分轨页选择本地音频走原生文件选择器，这里转发结果。 */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val bridge = stemBridge
+        if (bridge != null && bridge.onActivityResult(requestCode, resultCode, data)) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

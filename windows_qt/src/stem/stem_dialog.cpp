@@ -344,7 +344,8 @@ void StemDialog::onDownloadProgress(qint64 received, qint64 total)
         setStage(QStringLiteral("正在下载音频…"), 0);
         return;
     }
-    const int percent = static_cast<int>(qBound<qint64>(0, received * 20 / total, 20));
+    const int percent = static_cast<int>(
+        qBound<qint64>(0, received * 20 / total, qint64(20)));
     setStage(QStringLiteral("正在下载音频… %1%").arg(static_cast<int>(received * 100 / total)),
              percent);
 }

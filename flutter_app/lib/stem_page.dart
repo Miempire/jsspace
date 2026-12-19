@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -213,16 +212,22 @@ class _StemPageState extends State<StemPage> {
   }
 
   Future<void> _pickLocalFile() async {
-    const group = XTypeGroup(
-      label: '音频',
-      extensions: <String>['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus'],
-    );
-    final file = await openFile(acceptedTypeGroups: const <XTypeGroup>[group]);
-    if (file == null) return;
-    if (_title.isEmpty) {
-      _title = file.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+    String? path;
+    try {
+      path = await _channel.invokeMethod<String>('pickAudio');
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? '无法读取所选文件')),
+        );
+      }
+      return;
     }
-    await _separate(file.path);
+    if (path == null || path.isEmpty) return;
+    if (_title.isEmpty) {
+      _title = path.split('/').last.replaceAll(RegExp(r'\.[^.]+$'), '');
+    }
+    await _separate(path);
   }
 
   Future<void> _togglePlay() async {
