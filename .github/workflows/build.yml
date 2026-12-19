@@ -104,7 +104,7 @@ jobs:
           echo "ONNX 模型大小：$size"
           if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
           python -m pip install --quiet --upgrade pip
-          python -m pip install --quiet onnx onnx_graphsurgeon onnx2tf tensorflow-cpu tf-keras psutil
+          python -m pip install --quiet onnx onnx_graphsurgeon ai-edge-litert onnx2tf tensorflow-cpu tf-keras psutil
           python - <<'PY'
           import glob, shutil, onnx2tf
           onnx2tf.convert(
