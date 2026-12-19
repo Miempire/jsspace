@@ -84,6 +84,11 @@ jobs:
           path: flutter_app/android/app/src/main/assets/models/kim_vocal_2.tflite
           key: stem-tflite-v1-kim-vocal-2
 
+      - name: 准备模型转换环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: 下载并转换分轨模型（ONNX → LiteRT）
         run: |
           set -euo pipefail
@@ -98,9 +103,9 @@ jobs:
           size=$(stat -c%s /tmp/kim_vocal_2.onnx)
           echo "ONNX 模型大小：$size"
           if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
-          python3 -m pip install --quiet --upgrade pip
-          python3 -m pip install --quiet onnx2tf tensorflow-cpu tf-keras psutil
-          python3 - <<'PY'
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet onnx onnx_graphsurgeon onnx2tf tensorflow-cpu tf-keras psutil
+          python - <<'PY'
           import glob, shutil, onnx2tf
           onnx2tf.convert(
               input_onnx_file_path='/tmp/kim_vocal_2.onnx',
