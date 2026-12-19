@@ -66,7 +66,7 @@ jobs:
           # workmanager 要求 minSdk 23
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           sed -i 's/^\( *\)compileOptions {/\1compileOptions {\n\1    isCoreLibraryDesugaringEnabled = true/' android/app/build.gradle.kts
-          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")\n    implementation("com.github.wendykierp:JTransforms:3.1")\n}\n' >> android/app/build.gradle.kts
+          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n    implementation("com.google.ai.edge.litert:litert:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.0")\n    implementation("com.github.wendykierp:JTransforms:3.1")\n}\n' >> android/app/build.gradle.kts
           # 关闭 release 的 R8 与 lint：JTransforms 引用 sun.misc.Cleaner 会导致 R8 报缺类，
           # 部分插件的 lintVital 在 CI 上也会自身崩溃，这里直接跳过。
           printf '\nandroid {\n    buildTypes {\n        getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }\n    }\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
@@ -78,15 +78,46 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" >/dev/null 2>&1 || true
           fi
 
-      - name: 下载分轨模型
+      - name: 缓存 LiteRT 分轨模型
+        uses: actions/cache@v4
+        with:
+          path: flutter_app/android/app/src/main/assets/models/kim_vocal_2.tflite
+          key: stem-tflite-v1-kim-vocal-2
+
+      - name: 下载并转换分轨模型（ONNX → LiteRT）
         run: |
           set -euo pipefail
           mkdir -p android/app/src/main/assets/models
+          target=android/app/src/main/assets/models/kim_vocal_2.tflite
+          if [ -s "$target" ]; then
+            echo "命中模型缓存，跳过转换：$(stat -c%s "$target") 字节"
+            exit 0
+          fi
           url="https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/Kim_Vocal_2.onnx"
-          curl -L --retry 3 --retry-delay 5 -o android/app/src/main/assets/models/kim_vocal_2.onnx "$url"
-          size=$(stat -c%s android/app/src/main/assets/models/kim_vocal_2.onnx)
-          echo "模型大小：$size"
+          curl -L --retry 3 --retry-delay 5 -o /tmp/kim_vocal_2.onnx "$url"
+          size=$(stat -c%s /tmp/kim_vocal_2.onnx)
+          echo "ONNX 模型大小：$size"
           if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet onnx2tf tensorflow-cpu psutil
+          python3 - <<'PY'
+          import glob, shutil, onnx2tf
+          onnx2tf.convert(
+              input_onnx_file_path='/tmp/kim_vocal_2.onnx',
+              output_folder_path='/tmp/tflite_out',
+              non_verbose=True,
+              check_onnx_tf_outputs_elementwise_close=False,
+              check_onnx_tf_outputs_elementwise_close_full=False,
+          )
+          files = glob.glob('/tmp/tflite_out/**/*float32.tflite', recursive=True) or \
+                  glob.glob('/tmp/tflite_out/**/*.tflite', recursive=True)
+          if not files:
+              raise SystemExit('没有生成 tflite 模型')
+          shutil.copyfile(files[0], 'android/app/src/main/assets/models/kim_vocal_2.tflite')
+          print('已生成：', files[0])
+          PY
+          test -s "$target"
+          echo "LiteRT 模型大小：$(stat -c%s "$target")"
 
       - name: 依赖
         run: |

@@ -11,21 +11,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
-import ai.onnxruntime.TensorInfo
-import ai.onnxruntime.providers.NnapiFlags
 import org.jtransforms.fft.DoubleFFT_1D
+import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
-import java.util.EnumSet
 
 /**
- * 本机音频分轨：MediaCodec 解码 → 分块 STFT → ONNX 推理 → 逆 STFT，
+ * 本机音频分轨：MediaCodec 解码 → 分块 STFT → LiteRT 推理 → 逆 STFT，
  * 输出人声与伴奏两轨。模型与推理全部在本机，不上传音频。
  */
 class StemSeparator(private val context: Context) {
@@ -34,7 +30,7 @@ class StemSeparator(private val context: Context) {
         private const val TARGET_RATE = 44100
         private const val HOP = 1024
         private const val MAX_SECONDS = 600
-        private const val MODEL_ASSET = "models/kim_vocal_2.onnx"
+        private const val MODEL_ASSET = "models/kim_vocal_2.tflite"
     }
 
     @Volatile
@@ -43,7 +39,7 @@ class StemSeparator(private val context: Context) {
     var onProgress: ((Int) -> Unit)? = null
     private var lastProgress = -1
 
-    /** 本次实际使用的推理设备：NNAPI（可调度 GPU / NPU）或 CPU。 */
+    /** 本次实际使用的推理设备：LiteRT GPU 委托或 CPU。 */
     @Volatile
     var device: String? = null
         private set
@@ -59,7 +55,7 @@ class StemSeparator(private val context: Context) {
         val cached: Boolean = false,
     )
 
-    fun modelFile(): File = File(context.filesDir, "models/kim_vocal_2.onnx")
+    fun modelFile(): File = File(context.filesDir, "models/kim_vocal_2.tflite")
 
     fun ensureModel(): File {
         val target = modelFile()
@@ -279,49 +275,24 @@ class StemSeparator(private val context: Context) {
 
     private fun analyze(stereo: FloatArray, length: Int): FloatArray {
         val model = ensureModel()
-        val env = OrtEnvironment.getEnvironment()
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-        // 先试 NNAPI（系统会把算子分派到 GPU / NPU），跑不通再回退 CPU。
-        val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            listOf(true, false)
-        } else {
-            listOf(false)
-        }
-        var opened: OrtSession? = null
-        var activeDevice = "CPU"
-        var inputName = ""
-        var bins = 3072
-        var dimT = 8
+        // 先试 GPU 委托（LiteRT GPU 走 OpenCL），跑不通再回退 CPU（XNNPACK）。
+        var engine: TfliteEngine? = null
         var lastError = ""
-        for (nnapi in candidates) {
-            var candidate: OrtSession? = null
+        for (useGpu in listOf(true, false)) {
             try {
-                candidate = openSession(env, model, nnapi, threads)
-                val name = candidate.inputNames.first()
-                val nodeInfo = candidate.inputInfo[name]
-                val tensorInfo = nodeInfo?.info as? TensorInfo
-                val shape = tensorInfo?.shape ?: longArrayOf(1, 4, 3072, 8)
-                val candidateBins = if (shape.size == 4 && shape[2] > 0) shape[2].toInt() else 3072
-                val candidateT = if (shape.size == 4 && shape[3] > 0) shape[3].toInt() else 8
-                // NNAPI 在部分机型或算子上会初始化成功但执行失败，先用零数据跑一帧确认。
-                warmUp(env, candidate, name, candidateBins, candidateT)
-                opened = candidate
-                activeDevice = if (nnapi) "NNAPI" else "CPU"
-                inputName = name
-                bins = candidateBins
-                dimT = candidateT
+                engine = openTflite(model, useGpu, threads)
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
-                try {
-                    candidate?.close()
-                } catch (_: Throwable) {
-                }
             }
         }
-        val session = opened ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
-        device = activeDevice
+        val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
+        device = if (session.gpu) "LiteRT GPU" else "LiteRT CPU"
+        val shape = session.interpreter.getInputTensor(0).shape()
+        val bins = if (shape.size == 4 && shape[2] > 0) shape[2] else 3072
+        val dimT = if (shape.size == 4 && shape[3] > 0) shape[3] else 8
         val nfft = bins * 2
 
         val window = DoubleArray(nfft) {
@@ -333,6 +304,12 @@ class StemSeparator(private val context: Context) {
         val outR = FloatArray(length)
         val envelope = FloatArray(length)
         val chunk = FloatArray(4 * bins * dimT)
+        val sampleCount = 4 * bins * dimT
+        val inputBuffer = ByteBuffer.allocateDirect(sampleCount * 4)
+            .order(ByteOrder.nativeOrder())
+        val outputBuffer = ByteBuffer.allocateDirect(sampleCount * 4)
+            .order(ByteOrder.nativeOrder())
+        val flat = FloatArray(sampleCount)
 
         val frames = length / HOP + 1
         val chunks = (frames + dimT - 1) / dimT
@@ -365,13 +342,13 @@ class StemSeparator(private val context: Context) {
                 }
             }
 
-            val tensorShape = longArrayOf(1, 4, bins.toLong(), dimT.toLong())
-            val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(chunk), tensorShape)
-            val output = session.run(mapOf(inputName to tensor))
-            val flat = FloatArray(4 * bins * dimT)
-            (output[0] as OnnxTensor).floatBuffer.get(flat)
-            output.close()
-            tensor.close()
+            inputBuffer.rewind()
+            inputBuffer.asFloatBuffer().put(chunk)
+            inputBuffer.rewind()
+            outputBuffer.rewind()
+            session.interpreter.run(inputBuffer, outputBuffer)
+            outputBuffer.rewind()
+            outputBuffer.asFloatBuffer().get(flat)
 
             for (f in 0 until dimT) {
                 val frameIndex = chunkIndex * dimT + f
@@ -433,50 +410,63 @@ class StemSeparator(private val context: Context) {
         return vocals
     }
 
-    private fun openSession(
-        env: OrtEnvironment,
-        model: File,
-        nnapi: Boolean,
-        threads: Int,
-    ): OrtSession {
-        val options = OrtSession.SessionOptions()
-        options.setIntraOpNumThreads(threads)
-        options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        if (nnapi) {
-            // FP16 让 NNAPI 更愿意把算子交给 GPU / NPU 执行。
-            options.addNnapi(EnumSet.of(NnapiFlags.NNAPI_FLAG_USE_FP16))
+    /** LiteRT 推理引擎：GPU 委托可用时优先，否则 XNNPACK/CPU。 */
+    private class TfliteEngine(
+        val interpreter: Interpreter,
+        private val delegate: GpuDelegate?,
+        val gpu: Boolean,
+    ) : AutoCloseable {
+        override fun close() {
+            try {
+                interpreter.close()
+            } catch (_: Throwable) {
+            }
+            try {
+                delegate?.close()
+            } catch (_: Throwable) {
+            }
         }
-        return env.createSession(model.absolutePath, options)
     }
 
-    /** 用一帧全零数据确认推理链路真的可执行。 */
-    private fun warmUp(
-        env: OrtEnvironment,
-        session: OrtSession,
-        inputName: String,
-        bins: Int,
-        dimT: Int,
-    ) {
-        val zeros = FloatArray(4 * bins * dimT)
-        val tensor = OnnxTensor.createTensor(
-            env,
-            FloatBuffer.wrap(zeros),
-            longArrayOf(1, 4, bins.toLong(), dimT.toLong()),
-        )
-        try {
-            val output = session.run(mapOf(inputName to tensor))
+    private fun openTflite(model: File, useGpu: Boolean, threads: Int): TfliteEngine {
+        var delegate: GpuDelegate? = null
+        val options = Interpreter.Options()
+        options.setNumThreads(threads)
+        options.setUseXNNPACK(true)
+        if (useGpu) {
+            // NNAPI 在 Android 15 已废弃，改用 LiteRT GPU 委托（OpenCL）。
+            val compatibility = CompatibilityList()
             try {
-                val value = output[0] as? OnnxTensor
-                    ?: throw IllegalStateException("推理输出为空")
-                if (value.floatBuffer.capacity() <= 0) {
-                    throw IllegalStateException("推理输出为空")
+                if (!compatibility.isDelegateSupportedOnThisDevice) {
+                    throw IllegalStateException("设备不支持 LiteRT GPU 委托")
                 }
+                val created = GpuDelegate(compatibility.bestOptionsForThisDevice)
+                delegate = created
+                options.addDelegate(created)
+                options.setAllowFp16PrecisionForFp32(true)
             } finally {
-                output.close()
+                compatibility.close()
             }
-        } finally {
-            tensor.close()
         }
+        val interpreter = Interpreter(model, options)
+        val shape = interpreter.getInputTensor(0).shape()
+        if (shape.size != 4 || shape[2] <= 0 || shape[3] <= 0) {
+            interpreter.close()
+            delegate?.close()
+            throw IllegalStateException("模型输入维度异常：${shape.joinToString()}")
+        }
+        // GPU 委托在部分机型上初始化成功但执行失败，先用零数据跑一帧确认。
+        val count = 4 * shape[2] * shape[3]
+        val zeros = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
+        val output = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
+        try {
+            interpreter.run(zeros, output)
+        } catch (error: Throwable) {
+            interpreter.close()
+            delegate?.close()
+            throw error
+        }
+        return TfliteEngine(interpreter, delegate, useGpu)
     }
 
     private fun reflectIndex(index: Int, length: Int): Int {

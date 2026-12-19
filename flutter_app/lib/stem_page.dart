@@ -395,7 +395,7 @@ class _StemPageState extends State<StemPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              '分轨在本机完成，音频不会上传。会优先尝试 NNAPI（GPU / NPU），不可用时自动回退 CPU。',
+              '分轨在本机完成，音频不会上传。会优先尝试 LiteRT GPU 加速，不可用时自动回退 CPU。',
               style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
