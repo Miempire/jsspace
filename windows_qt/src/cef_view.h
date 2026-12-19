@@ -83,6 +83,8 @@ signals:
 
     void downloadProgress(uint id, qint64 received, qint64 total);
     void downloadFinished(uint id, const QString &path, bool ok, const QString &reason);
+    /// 拦截到的网页下载（http/https）：交给原生分块续传下载器处理。
+    void downloadRequested(const QString &url, const QString &suggestedName);
 
 protected:
     void showEvent(QShowEvent *event) override;

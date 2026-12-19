@@ -591,6 +591,16 @@ public:
         }
         const uint32_t id = downloadItem->GetId();
         const QString suggested = fromCef(suggestedName);
+        const QString target = fromCef(downloadItem->GetURL().ToString());
+        const QUrl downloadUrl(target);
+        // http/https 下载改走原生分块续传，跨运营商丢包时支持断点重试；
+        // blob: / data: 等无法用独立请求下载的仍然交给 CEF。
+        if ((downloadUrl.scheme() == QLatin1String("http")
+             || downloadUrl.scheme() == QLatin1String("https"))
+            && state_->q && !target.isEmpty()) {
+            emit state_->q->downloadRequested(target, suggested);
+            return false;
+        }
         QString path;
         if (state_->savePathProvider) {
             path = state_->savePathProvider(id, suggested);

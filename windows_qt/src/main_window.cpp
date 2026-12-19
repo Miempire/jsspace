@@ -18,6 +18,7 @@
 #include "startup_trace.h"
 #include "stem/stem_dialog.h"
 #include "local_music_dialog.h"
+#include "resumable_download.h"
 #include "tools.h"
 #include "updater.h"
 #include "video_player.h"
@@ -803,6 +804,14 @@ void MainWindow::buildWebView()
             QStringLiteral("正在下载：%1").arg(QFileInfo(path).fileName()));
         return path;
     });
+
+    // 保存对话框不能在 CEF 下载回调里同步弹出，延后到下一轮事件循环。
+    connect(m_view, &JsspaceCefView::downloadRequested, this,
+            [this](const QString &url, const QString &name) {
+                QTimer::singleShot(0, this, [this, url, name]() {
+                    startResumableDownload(url, name);
+                });
+            });
 
     connect(m_view, &JsspaceCefView::loadProgress, this, [this](int progress) {
         if (!m_progress) {
@@ -2557,6 +2566,48 @@ void MainWindow::onDownloadFinished(uint id, const QString &path, bool ok,
         }
     });
     box->show();
+}
+
+void MainWindow::startResumableDownload(const QString &url, const QString &suggestedName)
+{
+    const QString name = suggestedName.isEmpty() ? QStringLiteral("下载文件") : suggestedName;
+    const QString defaultPath = QDir(downloadDirectory()).filePath(name);
+    const QString path =
+        QFileDialog::getSaveFileName(this, QStringLiteral("保存文件"), defaultPath);
+    if (path.isEmpty()) {
+        return;
+    }
+    const uint id = m_nextDownloadId++;
+    auto *bar = new QProgressBar(this);
+    bar->setObjectName(QStringLiteral("downloadBar"));
+    bar->setFixedWidth(180);
+    bar->setRange(0, 100);
+    bar->setValue(0);
+    bar->setFormat(QStringLiteral("%p%"));
+    statusBar()->addPermanentWidget(bar);
+    m_downloadBars.insert(id, bar);
+    statusBar()->showMessage(
+        QStringLiteral("正在下载：%1").arg(QFileInfo(path).fileName()));
+
+    // 下载接口需要登录态，先取网页 Cookie 再开始分块下载。
+    m_view->requestCookieHeader(QUrl(url), [this, url, path, id](const QString &cookie) {
+        auto *task = new ResumableDownload(this);
+        connect(task, &ResumableDownload::progress, this,
+                [this, id](qint64 received, qint64 total) {
+                    onDownloadProgress(id, received, total);
+                });
+        connect(task, &ResumableDownload::finished, this,
+                [this, id](const QString &file) {
+                    onDownloadFinished(id, file, true, QString());
+                });
+        connect(task, &ResumableDownload::failed, this,
+                [this, id, path](const QString &reason) {
+                    onDownloadFinished(id, path, false, reason);
+                });
+        connect(task, &ResumableDownload::finished, task, &QObject::deleteLater);
+        connect(task, &ResumableDownload::failed, task, &QObject::deleteLater);
+        task->start(QUrl(url), path, cookie);
+    });
 }
 
 void MainWindow::showLoadError()

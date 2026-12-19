@@ -98,6 +98,8 @@ private:
     void handleBridgeMessage(JsspaceCefView *source, const QString &kind, const QJsonObject &data);
     void onDownloadProgress(uint id, qint64 received, qint64 total);
     void onDownloadFinished(uint id, const QString &path, bool ok, const QString &reason);
+    /// 接手网页下载：原生分块并发 + 断点续传，抵抗跨运营商丢包。
+    void startResumableDownload(const QString &url, const QString &suggestedName);
     void showLoadError();
     void setFullScreenMode(bool on);
     void showViewContextMenu(const QPoint &globalPos, bool editable);
@@ -218,6 +220,8 @@ private:
     QVBoxLayout *m_navLayout = nullptr;
     QList<QPushButton *> m_capsules;
     QHash<uint, QProgressBar *> m_downloadBars;
+    /// 原生下载任务的自增 id，避开 CEF 的下载 id。
+    uint m_nextDownloadId = 0x40000000u;
     QPushButton *m_moreToggle = nullptr;
     QWidget *m_moreBox = nullptr;
     bool m_moreOpen = false;
