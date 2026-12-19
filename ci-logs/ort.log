@@ -1,0 +1,19 @@
+下载 https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/1.20.1
+
+FullName                                                                                          Length
+--------                                                                                          ------
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include                                           
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\lib                                               
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\cpu_provider_factory.h                    416
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\dml_provider_factory.h                    6463
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_c_api.h                       223104
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_cxx_api.h                     113961
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_cxx_inline.h                  83342
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_float16.h                     18395
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_lite_custom_op.h              63344
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_run_options_config_keys.h     2857
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\onnxruntime_session_options_config_keys.h 19005
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\include\provider_options.h                        498
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\lib\onnxruntime.dll                               14682160
+D:\a\jsspace\jsspace\windows_qt\onnxruntime-sdk\lib\onnxruntime.lib                               3198
+
