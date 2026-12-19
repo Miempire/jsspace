@@ -291,12 +291,8 @@ class StemSeparator(private val context: Context) {
         val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
         device = if (session.gpu) "LiteRT GPU" else "LiteRT CPU"
         val shape = session.interpreter.getInputTensor(0).shape()
-        // 折叠过 Transpose 的模型输入为 (1, 4, 帧数, 频点)：帧数(256) 远小于频点(3072)，
-        // 这里按大小区分，避免依赖固定顺序。
-        val dimA = if (shape.size == 4 && shape[2] > 0) shape[2] else 256
-        val dimB = if (shape.size == 4 && shape[3] > 0) shape[3] else 3072
-        val dimT = minOf(dimA, dimB)
-        val bins = maxOf(dimA, dimB)
+        val bins = if (shape.size == 4 && shape[2] > 0) shape[2] else 3072
+        val dimT = if (shape.size == 4 && shape[3] > 0) shape[3] else 256
         val nfft = bins * 2
 
         val window = DoubleArray(nfft) {
@@ -339,9 +335,8 @@ class StemSeparator(private val context: Context) {
                     fft.complexForward(frame)
                     val base = (channel * 2) * bins * dimT
                     for (b in 0 until bins) {
-                        // 输入张量顺序为 (频道, 帧, 频点)
-                        chunk[base + f * bins + b] = frame[b * 2].toFloat()
-                        chunk[base + bins * dimT + f * bins + b] =
+                        chunk[base + b * dimT + f] = frame[b * 2].toFloat()
+                        chunk[base + bins * dimT + b * dimT + f] =
                             frame[b * 2 + 1].toFloat()
                     }
                 }
