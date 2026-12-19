@@ -12,9 +12,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import org.jtransforms.fft.DoubleFFT_1D
+import org.tensorflow.lite.Delegate
 import org.tensorflow.lite.Interpreter
 import org.tensorflow.lite.gpu.CompatibilityList
 import org.tensorflow.lite.gpu.GpuDelegate
+import com.qualcomm.qti.QnnDelegate
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -277,19 +279,23 @@ class StemSeparator(private val context: Context) {
         val model = ensureModel()
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-        // 先试 GPU 委托（LiteRT GPU 走 OpenCL），跑不通再回退 CPU（XNNPACK）。
+        // 按设备能力依次尝试：骁龙 NPU（QNN/HTP）→ GPU（OpenCL）→ CPU（XNNPACK）。
         var engine: TfliteEngine? = null
         var lastError = ""
-        for (useGpu in listOf(true, false)) {
+        for (backend in listOf(Backend.NPU, Backend.GPU, Backend.CPU)) {
             try {
-                engine = openTflite(model, useGpu, threads)
+                engine = openTflite(model, backend, threads)
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
             }
         }
         val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
-        device = if (session.gpu) "LiteRT GPU" else "LiteRT CPU"
+        device = when (session.backend) {
+            Backend.NPU -> "LiteRT NPU"
+            Backend.GPU -> "LiteRT GPU"
+            Backend.CPU -> "LiteRT CPU"
+        }
         val shape = session.interpreter.getInputTensor(0).shape()
         val bins = if (shape.size == 4 && shape[2] > 0) shape[2] else 3072
         val dimT = if (shape.size == 4 && shape[3] > 0) shape[3] else 256
@@ -410,11 +416,14 @@ class StemSeparator(private val context: Context) {
         return vocals
     }
 
-    /** LiteRT 推理引擎：GPU 委托可用时优先，否则 XNNPACK/CPU。 */
+    /** 推理后端：NPU（骁龙 QNN）、GPU（OpenCL）、CPU（XNNPACK）。 */
+    private enum class Backend { NPU, GPU, CPU }
+
+    /** LiteRT 推理引擎：按实际生效的后端挂对应委托。 */
     private class TfliteEngine(
         val interpreter: Interpreter,
-        private val delegate: GpuDelegate?,
-        val gpu: Boolean,
+        private val delegate: Delegate?,
+        val backend: Backend,
     ) : AutoCloseable {
         override fun close() {
             try {
@@ -422,40 +431,74 @@ class StemSeparator(private val context: Context) {
             } catch (_: Throwable) {
             }
             try {
-                delegate?.close()
+                (delegate as? AutoCloseable)?.close()
             } catch (_: Throwable) {
             }
         }
     }
 
-    private fun openTflite(model: File, useGpu: Boolean, threads: Int): TfliteEngine {
-        var delegate: GpuDelegate? = null
+    /** 仅骁龙机型返回 QNN（HTP/NPU）委托，其余平台返回 null。 */
+    private fun createQnnDelegate(): Delegate? {
+        val vendor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.SOC_MANUFACTURER ?: ""
+        } else {
+            Build.HARDWARE ?: ""
+        }
+        if (!vendor.contains("qualcomm", ignoreCase = true)) {
+            return null
+        }
+        val options = QnnDelegate.Options()
+        options.setBackendType(QnnDelegate.Options.BackendType.HTP_BACKEND)
+        // 分轨是持续重负载，用持续高性能模式而不是瞬时 burst。
+        options.setHtpPerformanceMode(
+            QnnDelegate.Options.HtpPerformanceMode.HTP_PERFORMANCE_SUSTAINED_HIGH_PERFORMANCE,
+        )
+        options.setSkelLibraryDir(context.applicationInfo.nativeLibraryDir)
+        val delegate = QnnDelegate(options)
+        if (!delegate.isAvailable) {
+            delegate.close()
+            return null
+        }
+        return delegate
+    }
+
+    private fun openTflite(model: File, backend: Backend, threads: Int): TfliteEngine {
+        var delegate: Delegate? = null
         val options = Interpreter.Options()
         options.setNumThreads(threads)
         options.setUseXNNPACK(true)
-        if (useGpu) {
-            // NNAPI 在 Android 15 已废弃，改用 LiteRT GPU 委托（OpenCL）。
-            val compatibility = CompatibilityList()
-            try {
-                if (!compatibility.isDelegateSupportedOnThisDevice) {
-                    throw IllegalStateException("设备不支持 LiteRT GPU 委托")
-                }
-                val created = GpuDelegate(compatibility.bestOptionsForThisDevice)
+        when (backend) {
+            Backend.NPU -> {
+                val created = createQnnDelegate()
+                    ?: throw IllegalStateException("设备不支持 NPU 加速")
                 delegate = created
                 options.addDelegate(created)
-                options.setAllowFp16PrecisionForFp32(true)
-            } finally {
-                compatibility.close()
             }
+            Backend.GPU -> {
+                // NNAPI 在 Android 15 已废弃，改用 LiteRT GPU 委托（OpenCL）。
+                val compatibility = CompatibilityList()
+                try {
+                    if (!compatibility.isDelegateSupportedOnThisDevice) {
+                        throw IllegalStateException("设备不支持 LiteRT GPU 委托")
+                    }
+                    val created = GpuDelegate(compatibility.bestOptionsForThisDevice)
+                    delegate = created
+                    options.addDelegate(created)
+                    options.setAllowFp16PrecisionForFp32(true)
+                } finally {
+                    compatibility.close()
+                }
+            }
+            Backend.CPU -> Unit
         }
         val interpreter = Interpreter(model, options)
         val shape = interpreter.getInputTensor(0).shape()
         if (shape.size != 4 || shape[2] <= 0 || shape[3] <= 0) {
             interpreter.close()
-            delegate?.close()
+            (delegate as? AutoCloseable)?.close()
             throw IllegalStateException("模型输入维度异常：${shape.joinToString()}")
         }
-        // GPU 委托在部分机型上初始化成功但执行失败，先用零数据跑一帧确认。
+        // 委托在部分机型上初始化成功但执行失败，先用零数据跑一帧确认。
         val count = 4 * shape[2] * shape[3]
         val zeros = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
         val output = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
@@ -463,10 +506,10 @@ class StemSeparator(private val context: Context) {
             interpreter.run(zeros, output)
         } catch (error: Throwable) {
             interpreter.close()
-            delegate?.close()
+            (delegate as? AutoCloseable)?.close()
             throw error
         }
-        return TfliteEngine(interpreter, delegate, useGpu)
+        return TfliteEngine(interpreter, delegate, backend)
     }
 
     private fun reflectIndex(index: Int, length: Int): Int {

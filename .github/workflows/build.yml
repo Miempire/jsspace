@@ -66,10 +66,10 @@ jobs:
           # workmanager 要求 minSdk 23
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           sed -i 's/^\( *\)compileOptions {/\1compileOptions {\n\1    isCoreLibraryDesugaringEnabled = true/' android/app/build.gradle.kts
-          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n    implementation("com.google.ai.edge.litert:litert:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.0")\n    implementation("com.github.wendykierp:JTransforms:3.1")\n}\n' >> android/app/build.gradle.kts
+          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n    implementation("com.google.ai.edge.litert:litert:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu:1.4.0")\n    implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.0")\n    implementation("com.qualcomm.qti:qnn-litert-delegate:2.53.0")\n    implementation("com.qualcomm.qti:qnn-runtime:2.53.0")\n    implementation("com.github.wendykierp:JTransforms:3.1")\n}\n' >> android/app/build.gradle.kts
           # 关闭 release 的 R8 与 lint：JTransforms 引用 sun.misc.Cleaner 会导致 R8 报缺类，
           # 部分插件的 lintVital 在 CI 上也会自身崩溃，这里直接跳过。
-          printf '\nandroid {\n    buildTypes {\n        getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }\n    }\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+          printf '\nandroid {\n    buildTypes {\n        getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }\n    }\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n}\n' >> android/app/build.gradle.kts
           grep -n "compileSdk\|desugar" android/app/build.gradle.kts || true
 
           # 确保 Android SDK 36 平台可用
