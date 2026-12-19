@@ -120,11 +120,16 @@ jobs:
             flatbuffers protobuf ml_dtypes psutil
           python -c "import onnx2tf, onnx, tensorflow as tf; print('onnx2tf ok', tf.__version__)"
           python - <<'PY'
-          import glob, shutil, onnx2tf
+          import glob, shutil, onnx, onnx2tf
+          model = onnx.load('/tmp/kim_vocal_2.onnx')
+          print('模型输入：', [(i.name, [d.dim_value if d.HasField('dim_value') else d.dim_param
+                                       for d in i.type.tensor_type.shape.dim]) for i in model.graph.input])
+          print('算子类型：', sorted({n.op_type for n in model.graph.node}))
           onnx2tf.convert(
               input_onnx_file_path='/tmp/kim_vocal_2.onnx',
               output_folder_path='/tmp/tflite_out',
               batch_size=1,
+              disable_group_convolution=True,
               non_verbose=True,
               check_onnx_tf_outputs_elementwise_close=False,
               check_onnx_tf_outputs_elementwise_close_full=False,
