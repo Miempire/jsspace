@@ -468,36 +468,46 @@ jobs:
           New-Item -ItemType Directory -Force "$root/lib" | Out-Null
           $ok = $false
 
-          # 优先 DirectML 版（支持可选的显卡加速），失败再退回纯 CPU 版。
-          try {
-            $nupkg = "ort-directml.zip"
-            $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/1.20.1"
-            Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
-            Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing -ErrorAction Stop
-            Expand-Archive -Path $nupkg -DestinationPath "ort-tmp" -Force
-            Copy-Item "ort-tmp/build/native/include/*" "$root/include/" -Force
-            Copy-Item "ort-tmp/runtimes/win-x64/native/*" "$root/lib/" -Force
-            Remove-Item $nupkg, ort-tmp -Recurse -Force
-            $ok = (Test-Path "$root/lib/onnxruntime.dll") -and (Test-Path "$root/include/onnxruntime_cxx_api.h")
+          # 必须用 DirectML 版：只有它内置 DML 执行器，显卡加速才真正生效。
+          for ($attempt = 1; $attempt -le 3 -and -not $ok; $attempt++) {
+            try {
+              $nupkg = "ort-directml.zip"
+              $url = "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/1.20.1"
+              Write-Output "第 $attempt 次下载 $url" | Tee-Object -FilePath $log -Append
+              Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing -ErrorAction Stop
+              Expand-Archive -Path $nupkg -DestinationPath "ort-tmp" -Force
+              Copy-Item "ort-tmp/build/native/include/*" "$root/include/" -Force
+              Copy-Item "ort-tmp/runtimes/win-x64/native/*" "$root/lib/" -Force
+              Remove-Item $nupkg, ort-tmp -Recurse -Force
+              $ok = (Test-Path "$root/lib/onnxruntime.dll") -and (Test-Path "$root/include/onnxruntime_cxx_api.h")
+            }
+            catch {
+              Write-Output "第 $attempt 次 DirectML 包下载失败：$($_.Exception.Message)" |
+                Tee-Object -FilePath $log -Append
+              Start-Sleep -Seconds 10
+            }
           }
-          catch {
-            Write-Output "DirectML 包不可用：$($_.Exception.Message)" | Tee-Object -FilePath $log -Append
-          }
-
           if (-not $ok) {
-            $zip = "onnxruntime.zip"
-            $url = "https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-x64-1.20.1.zip"
-            Write-Output "下载 $url" | Tee-Object -FilePath $log -Append
-            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -ErrorAction Stop
-            Expand-Archive -Path $zip -DestinationPath "ort-cpu" -Force
-            $inner = (Get-ChildItem "ort-cpu" -Directory | Select-Object -First 1).FullName
-            Copy-Item "$inner/include/*" "$root/include/" -Force
-            Copy-Item "$inner/lib/*" "$root/lib/" -Force
-            Remove-Item $zip, ort-cpu -Recurse -Force
-            $ok = (Test-Path "$root/lib/onnxruntime.dll") -and (Test-Path "$root/include/onnxruntime_cxx_api.h")
+            throw "DirectML 版 ONNX Runtime 下载失败，无法内置显卡加速"
           }
 
-          if (-not $ok) { throw "ONNX Runtime 下载失败" }
+          # DirectML.dll 是显卡加速的运行库；个别情况下 NuGet 包里没带，单独补一份。
+          if (-not (Test-Path "$root/lib/DirectML.dll")) {
+            try {
+              $dmlZip = "dml.zip"
+              $dmlUrl = "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/1.15.4"
+              Write-Output "补齐 $dmlUrl" | Tee-Object -FilePath $log -Append
+              Invoke-WebRequest -Uri $dmlUrl -OutFile $dmlZip -UseBasicParsing -ErrorAction Stop
+              Expand-Archive -Path $dmlZip -DestinationPath "dml-tmp" -Force
+              Copy-Item "dml-tmp/bin/x64-win/DirectML.dll" "$root/lib/" -Force
+              Remove-Item $dmlZip, dml-tmp -Recurse -Force
+            } catch {
+              Write-Output "DirectML.dll 补齐失败：$($_.Exception.Message)" | Tee-Object -FilePath $log -Append
+            }
+          }
+          Write-Output ("DirectML.dll 就绪：" + (Test-Path "$root/lib/DirectML.dll")) |
+            Tee-Object -FilePath $log -Append
+
           Get-ChildItem $root -Recurse | Select-Object FullName, Length |
             Format-Table -AutoSize | Tee-Object -FilePath $log -Append
 
@@ -586,7 +596,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.7.0"
+          $shellVer = "1.7.3"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -644,7 +654,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.7.0"
+          $ver = "1.7.3"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

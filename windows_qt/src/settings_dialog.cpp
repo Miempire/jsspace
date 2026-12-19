@@ -128,7 +128,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     auto *stemLayout = new QVBoxLayout(stemGroup);
     m_stemGpu = new QCheckBox(
         QStringLiteral("使用显卡加速（DirectML，速度更快）"), stemGroup);
-    m_stemGpu->setChecked(QSettings().value(QStringLiteral("stem/gpu"), false).toBool());
+    m_stemGpu->setChecked(QSettings().value(QStringLiteral("stem/gpu"), true).toBool());
     if (!stem::MdxSeparator::gpuAvailable()) {
         m_stemGpu->setChecked(false);
         m_stemGpu->setEnabled(false);

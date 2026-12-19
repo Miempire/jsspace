@@ -405,7 +405,7 @@ void StemDialog::beginSeparation(const QString &path)
             [this, watcher]() { onFinished(watcher->result()); });
 
     const QString outDir = m_workDir;
-    const bool useGpu = QSettings().value(QStringLiteral("stem/gpu"), false).toBool();
+    const bool useGpu = QSettings().value(QStringLiteral("stem/gpu"), true).toBool();
     std::vector<float> mix = std::move(clip.samples);
     std::atomic_bool *cancel = &m_cancelFlag;
     watcher->setFuture(QtConcurrent::run([this, outDir, modelPath, useGpu, cancel,
@@ -419,23 +419,27 @@ void StemDialog::beginSeparation(const QString &path)
         }
         std::vector<float> vocals;
         auto lastReported = std::make_shared<int>(-1);
-        auto progress = [this, lastReported](int percent) {
+        auto provider = std::make_shared<QString>(separator.activeProvider());
+        auto progress = [this, lastReported, provider](int percent) {
             if (*lastReported == percent) {
                 return;
             }
             *lastReported = percent;
             QMetaObject::invokeMethod(
                 this,
-                [this, percent]() {
-                    setStage(QStringLiteral("AI 分轨中 %1%").arg(percent),
+                [this, percent, provider]() {
+                    setStage(QStringLiteral("AI 分轨中 %1%（%2）").arg(percent).arg(*provider),
                              28 + percent * 66 / 100);
                 },
                 Qt::QueuedConnection);
         };
         if (!separator.separate(mix, progress, cancel, &vocals, &error)) {
             result.error = error;
+            result.gpuError = separator.gpuError();
             return result;
         }
+        result.provider = separator.activeProvider();
+        result.gpuError = separator.gpuError();
 
         std::vector<float> inst(mix.size(), 0.0f);
         for (size_t i = 0; i < mix.size(); ++i) {
@@ -471,7 +475,13 @@ void StemDialog::onFinished(const Result &result)
 
     m_vocalsPath = result.vocalsPath;
     m_instPath = result.instPath;
-    setStage(QStringLiteral("分轨完成，可以试听或导出"), 100);
+    const bool accelerated = result.provider == QLatin1String("DirectML");
+    setStage(accelerated ? QStringLiteral("分轨完成（DirectML 显卡加速）")
+                         : QStringLiteral("分轨完成（CPU 计算）"),
+             100);
+    if (m_hint && !result.gpuError.isEmpty()) {
+        m_hint->setText(QStringLiteral("显卡加速未生效，已使用 CPU：%1").arg(result.gpuError));
+    }
     if (m_cancelButton) {
         m_cancelButton->setText(QStringLiteral("关闭"));
     }

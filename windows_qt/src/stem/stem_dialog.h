@@ -35,6 +35,8 @@ private:
         QString error;
         QString vocalsPath;
         QString instPath;
+        QString provider;
+        QString gpuError;
     };
 
     void setupUi();

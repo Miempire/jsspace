@@ -29,6 +29,7 @@ class _StemPageState extends State<StemPage> {
   bool _running = false;
   bool _started = false;
   String _title = '';
+  String _device = '';
   String? _vocalsPath;
   String? _instPath;
 
@@ -150,6 +151,7 @@ class _StemPageState extends State<StemPage> {
       );
       final vocals = result?['vocals']?.toString();
       final inst = result?['instrumental']?.toString();
+      final device = result?['device']?.toString() ?? '';
       if (vocals == null || inst == null) {
         throw StateError('分轨结果为空');
       }
@@ -158,7 +160,10 @@ class _StemPageState extends State<StemPage> {
       setState(() {
         _running = false;
         _progress = 100;
-        _stage = '分轨完成';
+        _device = device;
+        _stage = device.isEmpty || device == 'CPU'
+            ? '分轨完成（CPU 计算）'
+            : '分轨完成（$device 加速）';
       });
     } on PlatformException catch (error) {
       _fail(error.message ?? '分轨失败');
@@ -326,7 +331,7 @@ class _StemPageState extends State<StemPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              '分轨在本机完成，音频不会上传。',
+              '分轨在本机完成，音频不会上传。会优先尝试 NNAPI（GPU / NPU），不可用时自动回退 CPU。',
               style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
@@ -351,6 +356,11 @@ class _StemPageState extends State<StemPage> {
             ],
             if (_vocalsPath != null) ...[
               const SizedBox(height: 18),
+              Text(
+                '推理设备：${_device.isEmpty ? 'CPU' : _device}',
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
               _buildTransport(context),
               const SizedBox(height: 8),
               _trackRow(

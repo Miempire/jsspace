@@ -15,12 +15,14 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import ai.onnxruntime.providers.NnapiFlags
 import org.jtransforms.fft.DoubleFFT_1D
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.EnumSet
 
 /**
  * 本机音频分轨：MediaCodec 解码 → 分块 STFT → ONNX 推理 → 逆 STFT，
@@ -41,11 +43,16 @@ class StemSeparator(private val context: Context) {
     var onProgress: ((Int) -> Unit)? = null
     private var lastProgress = -1
 
+    /** 本次实际使用的推理设备：NNAPI（可调度 GPU / NPU）或 CPU。 */
+    @Volatile
+    var device: String? = null
+        private set
+
     fun cancel() {
         cancelled = true
     }
 
-    data class Output(val vocals: File, val instrumental: File)
+    data class Output(val vocals: File, val instrumental: File, val device: String)
 
     fun modelFile(): File = File(context.filesDir, "models/kim_vocal_2.onnx")
 
@@ -80,7 +87,7 @@ class StemSeparator(private val context: Context) {
             inst[i] = stereo[i] - vocals[i]
         }
         writeWav(instrumentalFile, inst, length)
-        return Output(vocalsFile, instrumentalFile)
+        return Output(vocalsFile, instrumentalFile, device ?: "CPU")
     }
 
     fun export(source: File, displayName: String, mime: String): String {
@@ -253,17 +260,48 @@ class StemSeparator(private val context: Context) {
     private fun analyze(stereo: FloatArray, length: Int): FloatArray {
         val model = ensureModel()
         val env = OrtEnvironment.getEnvironment()
-        val options = OrtSession.SessionOptions()
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-        options.setIntraOpNumThreads(threads)
-        options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        val session = env.createSession(model.absolutePath, options)
-        val inputName = session.inputNames.first()
-        val nodeInfo = session.inputInfo[inputName]
-        val tensorInfo = nodeInfo?.info as? TensorInfo
-        val shape = tensorInfo?.shape ?: longArrayOf(1, 4, 3072, 8)
-        val bins = if (shape.size == 4 && shape[2] > 0) shape[2].toInt() else 3072
-        val dimT = if (shape.size == 4 && shape[3] > 0) shape[3].toInt() else 8
+
+        // 先试 NNAPI（系统会把算子分派到 GPU / NPU），跑不通再回退 CPU。
+        val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            listOf(true, false)
+        } else {
+            listOf(false)
+        }
+        var opened: OrtSession? = null
+        var activeDevice = "CPU"
+        var inputName = ""
+        var bins = 3072
+        var dimT = 8
+        var lastError = ""
+        for (nnapi in candidates) {
+            var candidate: OrtSession? = null
+            try {
+                candidate = openSession(env, model, nnapi, threads)
+                val name = candidate.inputNames.first()
+                val nodeInfo = candidate.inputInfo[name]
+                val tensorInfo = nodeInfo?.info as? TensorInfo
+                val shape = tensorInfo?.shape ?: longArrayOf(1, 4, 3072, 8)
+                val candidateBins = if (shape.size == 4 && shape[2] > 0) shape[2].toInt() else 3072
+                val candidateT = if (shape.size == 4 && shape[3] > 0) shape[3].toInt() else 8
+                // NNAPI 在部分机型或算子上会初始化成功但执行失败，先用零数据跑一帧确认。
+                warmUp(env, candidate, name, candidateBins, candidateT)
+                opened = candidate
+                activeDevice = if (nnapi) "NNAPI" else "CPU"
+                inputName = name
+                bins = candidateBins
+                dimT = candidateT
+                break
+            } catch (error: Throwable) {
+                lastError = error.message ?: error.javaClass.simpleName
+                try {
+                    candidate?.close()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        val session = opened ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
+        device = activeDevice
         val nfft = bins * 2
 
         val window = DoubleArray(nfft) {
@@ -373,6 +411,52 @@ class StemSeparator(private val context: Context) {
             vocals[i * 2 + 1] = outR[i] * scale
         }
         return vocals
+    }
+
+    private fun openSession(
+        env: OrtEnvironment,
+        model: File,
+        nnapi: Boolean,
+        threads: Int,
+    ): OrtSession {
+        val options = OrtSession.SessionOptions()
+        options.setIntraOpNumThreads(threads)
+        options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        if (nnapi) {
+            // FP16 让 NNAPI 更愿意把算子交给 GPU / NPU 执行。
+            options.addNnapi(EnumSet.of(NnapiFlags.NNAPI_FLAG_USE_FP16))
+        }
+        return env.createSession(model.absolutePath, options)
+    }
+
+    /** 用一帧全零数据确认推理链路真的可执行。 */
+    private fun warmUp(
+        env: OrtEnvironment,
+        session: OrtSession,
+        inputName: String,
+        bins: Int,
+        dimT: Int,
+    ) {
+        val zeros = FloatArray(4 * bins * dimT)
+        val tensor = OnnxTensor.createTensor(
+            env,
+            FloatBuffer.wrap(zeros),
+            longArrayOf(1, 4, bins.toLong(), dimT.toLong()),
+        )
+        try {
+            val output = session.run(mapOf(inputName to tensor))
+            try {
+                val value = output[0] as? OnnxTensor
+                    ?: throw IllegalStateException("推理输出为空")
+                if (value.floatBuffer.capacity() <= 0) {
+                    throw IllegalStateException("推理输出为空")
+                }
+            } finally {
+                output.close()
+            }
+        } finally {
+            tensor.close()
+        }
     }
 
     private fun reflectIndex(index: Int, length: Int): Int {

@@ -81,6 +81,10 @@ struct MdxSeparator::Impl
 #endif
     Layout layout;
     bool loaded = false;
+    bool gpuActive = false;
+    QString provider = QStringLiteral("CPU");
+    QString gpuError;
+    QString modelPath;
 };
 
 MdxSeparator::MdxSeparator()
@@ -91,6 +95,13 @@ MdxSeparator::MdxSeparator()
 MdxSeparator::~MdxSeparator() = default;
 
 namespace {
+
+#ifdef JSSPACE_HAS_ORT
+#ifdef Q_OS_WIN
+/// 已加载的 onnxruntime.dll，用于取 DirectML 执行器的导出函数。
+HMODULE g_ortModule = nullptr;
+#endif
+#endif
 
 bool ensureEngine()
 {
@@ -118,6 +129,7 @@ bool ensureEngine()
             return;
         }
         Ort::InitApi(api);
+        g_ortModule = module;
         ready = true;
     });
     return ready;
@@ -125,6 +137,73 @@ bool ensureEngine()
     return false;
 #endif
 #else
+    return false;
+#endif
+}
+
+/// DirectML 执行器是否包含在当前 onnxruntime.dll 中。
+bool dmlExported()
+{
+#ifdef JSSPACE_HAS_ORT
+#ifdef Q_OS_WIN
+    if (!ensureEngine() || g_ortModule == nullptr) {
+        return false;
+    }
+    return GetProcAddress(g_ortModule, "OrtSessionOptionsAppendExecutionProvider_DML")
+           != nullptr;
+#else
+    return false;
+#endif
+#else
+    return false;
+#endif
+}
+
+/// 追加 DirectML 执行器。
+/// 注意：内置的 DML 执行器不认 SessionOptionsAppendExecutionProvider 的按名字接口，
+/// 必须调用 onnxruntime.dll 导出的 OrtSessionOptionsAppendExecutionProvider_DML，
+/// 否则会静默退回 CPU（这就是之前“显卡没有真正被调用”的原因）。
+bool appendDirectMl(Ort::SessionOptions &options, QString *error)
+{
+#ifdef JSSPACE_HAS_ORT
+#ifdef Q_OS_WIN
+    if (!ensureEngine() || g_ortModule == nullptr) {
+        if (error) {
+            *error = QStringLiteral("onnxruntime.dll 未加载");
+        }
+        return false;
+    }
+    using AppendDmlFn = OrtStatus *(ORT_API_CALL *)(OrtSessionOptions *, int);
+    auto append = reinterpret_cast<AppendDmlFn>(reinterpret_cast<void *>(
+        GetProcAddress(g_ortModule, "OrtSessionOptionsAppendExecutionProvider_DML")));
+    if (append == nullptr) {
+        if (error) {
+            *error = QStringLiteral("当前 onnxruntime.dll 不含 DirectML 执行器");
+        }
+        return false;
+    }
+    OrtStatus *status = append(options, 0);
+    if (status == nullptr) {
+        return true;
+    }
+    const OrtApi &api = Ort::GetApi();
+    if (error) {
+        *error = QString::fromLocal8Bit(api.GetErrorMessage(status));
+    }
+    api.ReleaseStatus(status);
+    return false;
+#else
+    Q_UNUSED(options);
+    if (error) {
+        *error = QStringLiteral("当前平台不支持 DirectML");
+    }
+    return false;
+#endif
+#else
+    Q_UNUSED(options);
+    if (error) {
+        *error = QStringLiteral("当前构建未内置分轨引擎");
+    }
     return false;
 #endif
 }
@@ -138,23 +217,8 @@ bool MdxSeparator::engineAvailable()
 
 bool MdxSeparator::gpuAvailable()
 {
-#ifdef JSSPACE_HAS_ORT
-    static const bool available = []() {
-        if (!ensureEngine()) {
-            return false;
-        }
-        try {
-            const std::vector<std::string> providers = Ort::GetAvailableProviders();
-            return std::find(providers.begin(), providers.end(), "DmlExecutionProvider")
-                   != providers.end();
-        } catch (...) {
-            return false;
-        }
-    }();
+    static const bool available = dmlExported();
     return available;
-#else
-    return false;
-#endif
 }
 
 QString MdxSeparator::defaultModelPath()
@@ -178,6 +242,10 @@ bool MdxSeparator::load(const QString &modelPath, bool preferGpu, QString *error
 #ifdef JSSPACE_HAS_ORT
     m_impl->loaded = false;
     m_impl->session.reset();
+    m_impl->gpuActive = false;
+    m_impl->provider = QStringLiteral("CPU");
+    m_impl->gpuError.clear();
+    m_impl->modelPath = modelPath;
     if (!QFileInfo::exists(modelPath)) {
         if (error) {
             *error = QStringLiteral("未找到分轨模型：%1").arg(modelPath);
@@ -201,20 +269,34 @@ bool MdxSeparator::load(const QString &modelPath, bool preferGpu, QString *error
         options.SetIntraOpNumThreads(static_cast<int>(threads));
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
         if (gpu) {
+            // DirectML 需要关闭内存复用，并使用顺序执行。
             options.DisableMemPattern();
             options.SetExecutionMode(ORT_SEQUENTIAL);
-            options.AppendExecutionProvider("Dml", {{"device_id", "0"}});
         }
         return options;
     };
 
     const std::wstring path = modelPath.toStdWString();
     if (preferGpu) {
-        try {
-            m_impl->session =
-                std::make_unique<Ort::Session>(*m_impl->env, path.c_str(), buildOptions(true));
-        } catch (...) {
-            m_impl->session.reset();
+        QString appendError;
+        Ort::SessionOptions gpuOptions = buildOptions(true);
+        if (!appendDirectMl(gpuOptions, &appendError)) {
+            m_impl->gpuError =
+                QStringLiteral("DirectML 不可用：%1").arg(appendError);
+        } else {
+            try {
+                m_impl->session = std::make_unique<Ort::Session>(*m_impl->env, path.c_str(),
+                                                                 gpuOptions);
+                m_impl->gpuActive = true;
+                m_impl->provider = QStringLiteral("DirectML");
+            } catch (const std::exception &ex) {
+                m_impl->session.reset();
+                m_impl->gpuError = QStringLiteral("DirectML 初始化失败：%1")
+                                       .arg(QString::fromLocal8Bit(ex.what()));
+            } catch (...) {
+                m_impl->session.reset();
+                m_impl->gpuError = QStringLiteral("DirectML 初始化失败：未知错误");
+            }
         }
     }
     if (!m_impl->session) {
@@ -276,6 +358,25 @@ bool MdxSeparator::isLoaded() const
     return m_impl->loaded;
 }
 
+QString MdxSeparator::activeProvider() const
+{
+    return m_impl->provider;
+}
+
+QString MdxSeparator::gpuError() const
+{
+    return m_impl->gpuError;
+}
+
+bool MdxSeparator::reloadCpu(QString *error)
+{
+    const QString gpuFailure = m_impl->gpuError;
+    const bool ok = load(m_impl->modelPath, false, error);
+    // 保留回退原因，方便界面提示“显卡加速为何没生效”。
+    m_impl->gpuError = gpuFailure;
+    return ok;
+}
+
 bool MdxSeparator::separate(const std::vector<float> &stereo44k,
                             const std::function<void(int)> &progress,
                             const std::atomic_bool *cancel, std::vector<float> *vocals,
@@ -324,8 +425,11 @@ bool MdxSeparator::separate(const std::vector<float> &stereo44k,
     const Ort::MemoryInfo memoryInfo =
         Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     const std::array<int64_t, 4> inputShape{1, 4, bins, chunkFrames};
-    const char *inputNames[] = {m_impl->inputName.c_str()};
-    const char *outputNames[] = {m_impl->outputName.c_str()};
+    // 名称保存为本地副本：显卡失败回退 CPU 时会重建 session，原指针可能失效。
+    const std::string inputName = m_impl->inputName;
+    const std::string outputName = m_impl->outputName;
+    const char *inputNames[] = {inputName.c_str()};
+    const char *outputNames[] = {outputName.c_str()};
 
     if (progress) {
         progress(0);
@@ -372,12 +476,33 @@ bool MdxSeparator::separate(const std::vector<float> &stereo44k,
         Ort::Value input = Ort::Value::CreateTensor<float>(
             memoryInfo, chunk.data(), chunk.size(), inputShape.data(), inputShape.size());
         std::vector<Ort::Value> outputs;
-        try {
-            outputs = m_impl->session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1,
-                                           outputNames, 1);
-        } catch (const std::exception &ex) {
+        QString runError;
+        auto runChunk = [&]() -> bool {
+            try {
+                outputs = m_impl->session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1,
+                                               outputNames, 1);
+                return true;
+            } catch (const std::exception &ex) {
+                runError = QString::fromLocal8Bit(ex.what());
+                return false;
+            } catch (...) {
+                runError = QStringLiteral("未知错误");
+                return false;
+            }
+        };
+        bool ran = runChunk();
+        if (!ran && m_impl->gpuActive) {
+            // 显卡推理在运行期失败（驱动 / 显存问题），退回 CPU 重试，避免整首失败。
+            const QString gpuFailure = runError;
+            if (reloadCpu(nullptr)) {
+                m_impl->gpuError =
+                    QStringLiteral("DirectML 运行失败，已回退 CPU：%1").arg(gpuFailure);
+                ran = runChunk();
+            }
+        }
+        if (!ran) {
             if (error) {
-                *error = QStringLiteral("分轨推理失败：%1").arg(QString::fromLocal8Bit(ex.what()));
+                *error = QStringLiteral("分轨推理失败：%1").arg(runError);
             }
             return false;
         }

@@ -47,6 +47,7 @@ class StemBridge(private val activity: Activity) {
                                     mapOf(
                                         "vocals" to output.vocals.absolutePath,
                                         "instrumental" to output.instrumental.absolutePath,
+                                        "device" to output.device,
                                     ),
                                 )
                             }
