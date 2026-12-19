@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'http_download.dart';
 import 'main.dart' show navigatorKey, scaffoldMessengerKey;
 
 /// 站点内文件下载：保存到系统下载目录（Android 为应用外部目录），完成后可一键打开。
@@ -51,22 +51,18 @@ class JsDownload {
       final target = File('${dir.path}${Platform.pathSeparator}$name');
       messenger?.showSnackBar(SnackBar(content: Text('开始下载：$name')));
 
-      final dio = Dio();
       // 下载地址多为登录后接口，必须携带 WebView 会话 Cookie，否则只会拿到登录页。
       final cookie = await _cookieHeader(url);
-      final response = await dio.download(
-        url,
+      // 跨运营商线路丢包严重：分块并发 + 断点续传，中断只重试出问题的那一段。
+      await HttpDownload(
+        url: url,
+        headers: <String, String>{
+          if (cookie.isNotEmpty) HttpHeaders.cookieHeader: cookie,
+          HttpHeaders.acceptHeader: '*/*',
+        },
+      ).toFile(
         target.path,
-        options: Options(
-          headers: {
-            if (cookie.isNotEmpty) HttpHeaders.cookieHeader: cookie,
-            HttpHeaders.acceptHeader: '*/*',
-          },
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 400,
-        ),
-        onReceiveProgress: (received, total) {
+        onProgress: (received, total) {
           if (total <= 0) return;
           final percent = (received / total * 100).clamp(0, 100).toStringAsFixed(0);
           // 替换上一条提示，避免进度条堆叠。
@@ -80,19 +76,6 @@ class JsDownload {
             );
         },
       );
-
-      final contentType =
-          response.headers.value(HttpHeaders.contentTypeHeader) ?? '';
-      if (contentType.contains('text/html')) {
-        // 登录态失效时服务端会重定向到登录页，避免把登录页当成文件保存。
-        if (await target.exists()) {
-          await target.delete();
-        }
-        messenger?.showSnackBar(
-          const SnackBar(content: Text('下载失败：登录状态已失效，请重新登录后再试')),
-        );
-        return;
-      }
 
       messenger?.showSnackBar(
         SnackBar(
