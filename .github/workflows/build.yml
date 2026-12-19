@@ -103,6 +103,44 @@ jobs:
           size=$(stat -c%s /tmp/kim_vocal_2.onnx)
           echo "ONNX 模型大小：$size"
           if [ "$size" -lt 20000000 ]; then echo "分轨模型下载不完整"; exit 1; fi
+          # 第 3 个节点是 Transpose[0,1,3,2]（交换 freq/time），onnx2tf 会把它误认成自己的
+          # 布局转换节点导致后续通道数全错。1x1 卷积与维度交换可交换，因此把它折叠进输入形状。
+          python - <<'PY'
+          import onnx
+          from onnx import shape_inference
+
+          model = onnx.load('/tmp/kim_vocal_2.onnx')
+          graph = model.graph
+          target = None
+          for node in graph.node:
+              if node.op_type == 'Transpose':
+                  perm = next((list(a.ints) for a in node.attribute if a.name == 'perm'), None)
+                  if perm == [0, 1, 3, 2]:
+                      target = node
+                      break
+          if target is None:
+              print('没有可折叠的 Transpose，按原图转换')
+          else:
+              src_name, dst_name = target.input[0], target.output[0]
+              for node in graph.node:
+                  for i, name in enumerate(node.input):
+                      if name == dst_name:
+                          node.input[i] = src_name
+              for out in graph.output:
+                  if out.name == dst_name:
+                      out.name = src_name
+              graph.node.remove(target)
+              dims = graph.input[0].type.tensor_type.shape.dim
+              last, second = dims[-1].dim_value, dims[-2].dim_value
+              dims[-1].dim_value = second
+              dims[-2].dim_value = last
+              del graph.value_info[:]
+              model = shape_inference.infer_shapes(model)
+              onnx.checker.check_model(model)
+              print('已折叠 Transpose，输入形状：', [(i.name, [d.dim_value if d.HasField('dim_value') else d.dim_param
+                                                  for d in i.type.tensor_type.shape.dim]) for i in model.graph.input])
+          onnx.save(model, '/tmp/kim_vocal_folded.onnx')
+          PY
           export PIP_NO_DEPS=0
           python -m pip install --quiet --upgrade pip
           python -m pip install --quiet onnx2tf tensorflow-cpu tf-keras
@@ -121,16 +159,15 @@ jobs:
           python -c "import onnx2tf, onnx, tensorflow as tf; print('onnx2tf ok', tf.__version__)"
           python - <<'PY'
           import glob, shutil, onnx, onnx2tf
-          model = onnx.load('/tmp/kim_vocal_2.onnx')
+          model = onnx.load('/tmp/kim_vocal_folded.onnx')
           print('模型输入：', [(i.name, [d.dim_value if d.HasField('dim_value') else d.dim_param
                                        for d in i.type.tensor_type.shape.dim]) for i in model.graph.input])
           print('算子类型：', sorted({n.op_type for n in model.graph.node}))
           onnx2tf.convert(
-              input_onnx_file_path='/tmp/kim_vocal_2.onnx',
+              input_onnx_file_path='/tmp/kim_vocal_folded.onnx',
               output_folder_path='/tmp/tflite_out',
               batch_size=1,
               disable_group_convolution=True,
-              keep_shape_absolutely_input_names=['input'],
               non_verbose=True,
               check_onnx_tf_outputs_elementwise_close=False,
               check_onnx_tf_outputs_elementwise_close_full=False,
