@@ -144,6 +144,48 @@ class StemSeparator(private val context: Context) {
         }
     }
 
+    /**
+     * 部分机型（如荣耀 MagicOS）会加密应用 logcat 的内容，导致 adb 读不到明文。
+     * 这里把加速诊断追加写入「下载/JSSpace/stem_debug.log」，可直接 adb pull 查看。
+     */
+    private fun appendDebugLog(line: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return
+        }
+        try {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val name = "stem_debug.log"
+            val existing = resolver.query(
+                collection,
+                arrayOf(MediaStore.Downloads._ID),
+                "${MediaStore.Downloads.DISPLAY_NAME}=?",
+                arrayOf(name),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    android.content.ContentUris.withAppendedId(collection, cursor.getLong(0))
+                } else {
+                    null
+                }
+            }
+            val uri = existing ?: resolver.insert(
+                collection,
+                ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/JSSpace")
+                },
+            ) ?: return
+            val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+                .format(java.util.Date())
+            resolver.openOutputStream(uri, "wa")?.use { output ->
+                output.write("[$stamp] $line\n".toByteArray())
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private class Decoded(val samples: ShortArray, val sampleRate: Int, val channels: Int)
 
     private fun decode(path: String): Decoded {
@@ -298,12 +340,15 @@ class StemSeparator(private val context: Context) {
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
-                attempts.append(backend.name).append("=不可用(").append(lastError).append(");")
+                val brief = error.stackTraceToString().replace("\n", " @ ").take(200)
+                attempts.append(backend.name).append("=不可用(").append(brief).append(");")
                 Log.w(TAG, "分轨加速后端 $backend 不可用：$lastError")
             }
         }
         accelAttempts = attempts.toString()
         Log.i(TAG, "分轨加速结果：$accelAttempts")
+        appendDebugLog("设备=${Build.MANUFACTURER}/${Build.MODEL} SoC=${Build.SOC_MODEL} " +
+            "Android=${Build.VERSION.RELEASE} 结果=$accelAttempts")
         val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
         device = when (session.backend) {
             Backend.NPU -> "LiteRT NPU"
@@ -453,12 +498,22 @@ class StemSeparator(private val context: Context) {
 
     /** 仅骁龙机型返回 QNN（HTP/NPU）委托，其余平台返回 null。 */
     private fun createQnnDelegate(): Delegate? {
-        val vendor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Build.SOC_MANUFACTURER ?: ""
-        } else {
-            Build.HARDWARE ?: ""
+        // 各厂商上报的字段不同：骁龙机上 SOC_MANUFACTURER 可能是 Qualcomm/QTI，
+        // 部分机型（如荣耀）只给出 "QTI" 或 SM8750 这类型号，需要一起判断。
+        val markers = listOf(
+            Build.SOC_MANUFACTURER ?: "",
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL ?: "" else "",
+            Build.HARDWARE ?: "",
+            Build.BOARD ?: "",
+        )
+        val isQualcomm = markers.any { marker ->
+            marker.contains("qualcomm", ignoreCase = true) ||
+                marker.equals("qti", ignoreCase = true) ||
+                marker.startsWith("qcom", ignoreCase = true) ||
+                marker.startsWith("sm", ignoreCase = true) ||
+                marker.startsWith("msm", ignoreCase = true)
         }
-        if (!vendor.contains("qualcomm", ignoreCase = true)) {
+        if (!isQualcomm) {
             return null
         }
         if (!QnnDelegate.checkCapability(QnnDelegate.Capability.HTP_RUNTIME_FP16)) {
