@@ -83,6 +83,12 @@ void LocalMusicDialog::setupUi()
     m_list = new QListWidget(this);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setAlternatingRowColors(true);
+    // 交替行必须显式给深色，否则会落回系统浅色调色板（偶数行发白）。
+    m_list->setStyleSheet(QStringLiteral(
+        "QListWidget{background:#0a1421;alternate-background-color:#0c1828;"
+        "border:1px solid rgba(148,163,184,.18);border-radius:10px;color:#dbe6f2;"
+        "selection-background-color:#14395c;outline:none;}"
+        "QListWidget::item{padding:8px 10px;}"));
     connect(m_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
         playPath(selectedPath());
     });
