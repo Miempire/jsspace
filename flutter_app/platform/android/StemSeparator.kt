@@ -90,14 +90,31 @@ class StemSeparator(private val context: Context) {
             return target
         }
         target.parentFile?.mkdirs()
+        // 模型 60MB 以上，按块拷贝并在块间响应取消，避免点了取消还在继续写盘。
         context.assets.open(MODEL_ASSET).use { input ->
-            FileOutputStream(target).use { output -> input.copyTo(output, 256 * 1024) }
+            FileOutputStream(target).use { output ->
+                val buffer = ByteArray(256 * 1024)
+                while (true) {
+                    if (cancelled) {
+                        throw IllegalStateException("已取消")
+                    }
+                    val read = input.read(buffer)
+                    if (read <= 0) {
+                        break
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
         }
         return target
     }
 
     fun separate(path: String): Output {
-        cancelled = false
+        // 不要在这里复位 cancelled：每次分轨都是新的实例，复位会把“还没开始就点了取消”
+        // 的信号清掉，导致取消无效。
+        if (cancelled) {
+            throw IllegalStateException("已取消")
+        }
         val outDir = cacheDirFor(path)
         val vocalsFile = File(outDir, "vocals.wav")
         val instrumentalFile = File(outDir, "instrumental.wav")
@@ -354,6 +371,10 @@ class StemSeparator(private val context: Context) {
         val cached = probedBackend
         val plan = if (cached != null) listOf(cached, Backend.CPU) else FULL_PLAN
         for (backend in plan) {
+            // 建图阶段（尤其 QNN 分档探测）耗时很长，每换一档都先看一眼是否已取消。
+            if (cancelled) {
+                throw IllegalStateException("已取消")
+            }
             try {
                 engine = openTflite(model, backend, threads)
                 attempts.append(backend.name).append("=可用;")

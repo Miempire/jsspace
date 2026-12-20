@@ -45,6 +45,8 @@ class _StemPageState extends State<StemPage> {
   bool _cached = false;
   String? _vocalsPath;
   String? _instPath;
+  /// 本页正在处理的音频路径，取消时按它精确停掉对应的分轨任务。
+  String _separatePath = '';
 
   AudioPlayer? _vocalsPlayer;
   AudioPlayer? _instPlayer;
@@ -146,6 +148,8 @@ class _StemPageState extends State<StemPage> {
       // 用地址生成固定的文件名：同一首歌的临时文件路径、修改时间都不变，
       // 分轨缓存才能命中，切回这首歌时不用重新下载与推理。
       final path = '${directory.path}/stem_${_stableKey(url)}.$extension';
+      // 提前记住路径：下载阶段点取消时也只针对这首歌，不会误伤别的任务。
+      _separatePath = path;
       final cached = File(path);
       final hasCache = await cached.exists() && await cached.length() > 1024;
       final dio = Dio(
@@ -199,6 +203,7 @@ class _StemPageState extends State<StemPage> {
   }
 
   Future<void> _separate(String path) async {
+    _separatePath = path;
     setState(() {
       _started = true;
       _running = true;
@@ -366,7 +371,10 @@ class _StemPageState extends State<StemPage> {
 
   Future<void> _cancel() async {
     try {
-      await _channel.invokeMethod<bool>('cancel');
+      await _channel.invokeMethod<bool>(
+        'cancel',
+        <String, dynamic>{'path': _separatePath},
+      );
     } catch (_) {}
     if (mounted) {
       Navigator.of(context).pop();

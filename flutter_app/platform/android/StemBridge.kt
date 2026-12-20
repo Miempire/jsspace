@@ -24,7 +24,8 @@ import java.io.File
 class StemBridge(private val activity: Activity) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var current: StemSeparator? = null
+    /** 正在跑的分轨任务，按音频路径索引：取消时只停对应那一首。 */
+    private val workers = HashMap<String, StemSeparator>()
     private var pendingPick: MethodChannel.Result? = null
     private var pendingPickMultiple = false
     private var pendingScan: MethodChannel.Result? = null
@@ -49,7 +50,7 @@ class StemBridge(private val activity: Activity) {
                     return
                 }
                 val worker = StemSeparator(activity.applicationContext)
-                current = worker
+                synchronized(workers) { workers[path] = worker }
                 worker.onProgress = { percent ->
                     mainHandler.post {
                         channel.invokeMethod(
@@ -81,12 +82,19 @@ class StemBridge(private val activity: Activity) {
                                 null,
                             )
                         }
+                    } finally {
+                        synchronized(workers) { workers.remove(path) }
                     }
                 }.start()
             }
 
             "cancel" -> {
-                current?.cancel()
+                // 传了 path 就只取消那一首，没传则全部取消。
+                val path = call.argument<String>("path") ?: ""
+                val targets = synchronized(workers) {
+                    if (path.isEmpty()) workers.values.toList() else listOfNotNull(workers[path])
+                }
+                targets.forEach { it.cancel() }
                 result.success(true)
             }
 
