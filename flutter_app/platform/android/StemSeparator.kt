@@ -10,6 +10,7 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.util.Log
 import android.provider.MediaStore
 import org.jtransforms.fft.DoubleFFT_1D
 import org.tensorflow.lite.Delegate
@@ -29,6 +30,7 @@ import java.nio.ByteOrder
 class StemSeparator(private val context: Context) {
 
     companion object {
+        private const val TAG = "JSSpaceStem"
         private const val TARGET_RATE = 44100
         private const val HOP = 1024
         private const val MAX_SECONDS = 600
@@ -46,6 +48,11 @@ class StemSeparator(private val context: Context) {
     var device: String? = null
         private set
 
+    /** 各加速后端的尝试结果，用于排查设备上为何没吃到 NPU / GPU。 */
+    @Volatile
+    var accelAttempts: String = ""
+        private set
+
     fun cancel() {
         cancelled = true
     }
@@ -55,6 +62,7 @@ class StemSeparator(private val context: Context) {
         val instrumental: File,
         val device: String,
         val cached: Boolean = false,
+        val attempts: String = "",
     )
 
     fun modelFile(): File = File(context.filesDir, "models/kim_vocal_2.tflite")
@@ -94,7 +102,7 @@ class StemSeparator(private val context: Context) {
             inst[i] = stereo[i] - vocals[i]
         }
         writeWav(instrumentalFile, inst, length)
-        return Output(vocalsFile, instrumentalFile, device ?: "CPU", false)
+        return Output(vocalsFile, instrumentalFile, device ?: "CPU", false, accelAttempts)
     }
 
     /** 按文件指纹（路径 + 大小 + 修改时间）建缓存目录，切回同一首歌时秒开。 */
@@ -282,14 +290,20 @@ class StemSeparator(private val context: Context) {
         // 按设备能力依次尝试：骁龙 NPU（QNN/HTP）→ GPU（OpenCL）→ CPU（XNNPACK）。
         var engine: TfliteEngine? = null
         var lastError = ""
+        val attempts = StringBuilder()
         for (backend in listOf(Backend.NPU, Backend.GPU, Backend.CPU)) {
             try {
                 engine = openTflite(model, backend, threads)
+                attempts.append(backend.name).append("=可用;")
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
+                attempts.append(backend.name).append("=不可用(").append(lastError).append(");")
+                Log.w(TAG, "分轨加速后端 $backend 不可用：$lastError")
             }
         }
+        accelAttempts = attempts.toString()
+        Log.i(TAG, "分轨加速结果：$accelAttempts")
         val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
         device = when (session.backend) {
             Backend.NPU -> "LiteRT NPU"
@@ -447,13 +461,20 @@ class StemSeparator(private val context: Context) {
         if (!vendor.contains("qualcomm", ignoreCase = true)) {
             return null
         }
+        if (!QnnDelegate.checkCapability(QnnDelegate.Capability.HTP_RUNTIME_FP16)) {
+            return null
+        }
         val options = QnnDelegate.Options()
         options.setBackendType(QnnDelegate.Options.BackendType.HTP_BACKEND)
+        options.setHtpPrecision(QnnDelegate.Options.HtpPrecision.HTP_PRECISION_FP16)
+        options.setGraphPriority(QnnDelegate.Options.GraphPriority.GRAPH_PRIORITY_HIGH)
         // 分轨是持续重负载，用持续高性能模式而不是瞬时 burst。
         options.setHtpPerformanceMode(
             QnnDelegate.Options.HtpPerformanceMode.HTP_PERFORMANCE_SUSTAINED_HIGH_PERFORMANCE,
         )
         options.setSkelLibraryDir(context.applicationInfo.nativeLibraryDir)
+        options.setLibraryPath(context.applicationInfo.nativeLibraryDir)
+        options.setLogLevel(QnnDelegate.Options.LogLevel.LOG_LEVEL_INFO)
         val delegate = QnnDelegate(options)
         if (!delegate.isAvailable) {
             delegate.close()

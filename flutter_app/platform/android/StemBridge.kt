@@ -69,6 +69,7 @@ class StemBridge(private val activity: Activity) {
                                     "instrumental" to output.instrumental.absolutePath,
                                     "device" to output.device,
                                     "cached" to output.cached,
+                                    "attempts" to output.attempts,
                                 ),
                             )
                         }

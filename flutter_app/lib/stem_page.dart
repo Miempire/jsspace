@@ -41,6 +41,7 @@ class _StemPageState extends State<StemPage> {
   bool _started = false;
   String _title = '';
   String _device = '';
+  String _attempts = '';
   bool _cached = false;
   String? _vocalsPath;
   String? _instPath;
@@ -213,6 +214,7 @@ class _StemPageState extends State<StemPage> {
       final inst = result?['instrumental']?.toString();
       final device = result?['device']?.toString() ?? '';
       final cached = result?['cached'] == true;
+      final attempts = result?['attempts']?.toString() ?? '';
       if (vocals == null || inst == null) {
         throw StateError('分轨结果为空');
       }
@@ -222,6 +224,7 @@ class _StemPageState extends State<StemPage> {
         _running = false;
         _progress = 100;
         _device = device;
+        _attempts = attempts;
         _cached = cached;
         _stage = cached
             ? '已使用本地缓存的分轨结果'
@@ -426,6 +429,13 @@ class _StemPageState extends State<StemPage> {
                     : '推理设备：${_device.isEmpty ? 'CPU' : _device}',
                 style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
               ),
+              if (_attempts.isNotEmpty && !_cached) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '加速尝试：$_attempts',
+                  style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+                ),
+              ],
               const SizedBox(height: 6),
               _buildTransport(context),
               const SizedBox(height: 8),
