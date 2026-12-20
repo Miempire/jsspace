@@ -461,6 +461,14 @@ public:
         }
     }
 
+    // 悬停链接时 Chromium 会给出目标地址，这里直接吞掉，避免窗口左下角
+    // 出现半透明的链接地址状态条。
+    void OnStatusMessage(CefRefPtr<CefBrowser> browser, const CefString &value) override
+    {
+        Q_UNUSED(browser);
+        Q_UNUSED(value);
+    }
+
     bool OnConsoleMessage(CefRefPtr<CefBrowser> browser,
                           cef_log_severity_t level,
                           const CefString &message,
