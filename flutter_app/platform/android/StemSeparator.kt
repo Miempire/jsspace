@@ -340,7 +340,8 @@ class StemSeparator(private val context: Context) {
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
-                val brief = error.stackTraceToString().replace("\n", " @ ").take(200)
+                // 原生失败原因都在异常消息里，栈帧对定位没有帮助，只保留消息。
+                val brief = lastError.replace("\n", " ").replace("  ", " ").take(300)
                 attempts.append(backend.name).append("=不可用(").append(brief).append(");")
                 Log.w(TAG, "分轨加速后端 $backend 不可用：$lastError")
             }
@@ -552,18 +553,25 @@ class StemSeparator(private val context: Context) {
             }
             Backend.GPU -> {
                 // NNAPI 在 Android 15 已废弃，改用 LiteRT GPU 委托（OpenCL）。
+                // 兼容性列表在部分机型（荣耀等）会误报不支持，这里只把它当成
+                // 选项建议，最终仍按默认选项真实创建一次委托。
+                var created: GpuDelegate? = null
                 val compatibility = CompatibilityList()
                 try {
-                    if (!compatibility.isDelegateSupportedOnThisDevice) {
-                        throw IllegalStateException("设备不支持 LiteRT GPU 委托")
+                    if (compatibility.isDelegateSupportedOnThisDevice) {
+                        created = GpuDelegate(compatibility.bestOptionsForThisDevice)
                     }
-                    val created = GpuDelegate(compatibility.bestOptionsForThisDevice)
-                    delegate = created
-                    options.addDelegate(created)
-                    options.setAllowFp16PrecisionForFp32(true)
+                } catch (_: Throwable) {
+                    // 取推荐选项失败不影响下面按默认选项重试。
                 } finally {
                     compatibility.close()
                 }
+                if (created == null) {
+                    created = GpuDelegate()
+                }
+                delegate = created
+                options.addDelegate(created)
+                options.setAllowFp16PrecisionForFp32(true)
             }
             Backend.CPU -> Unit
         }
