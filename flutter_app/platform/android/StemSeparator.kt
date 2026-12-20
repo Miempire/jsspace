@@ -35,6 +35,23 @@ class StemSeparator(private val context: Context) {
         private const val HOP = 1024
         private const val MAX_SECONDS = 600
         private const val MODEL_ASSET = "models/kim_vocal_2.tflite"
+
+        /**
+         * 首次探测时依次尝试的后端：先按不同配置试骁龙 NPU，
+         * 再试 Adreno 的 QNN GPU 通道和 LiteRT GPU，最后回退 CPU。
+         */
+        private val FULL_PLAN = listOf(
+            Backend.NPU,
+            Backend.NPU_SAFE,
+            Backend.NPU_SIGNED,
+            Backend.NPU_GPU,
+            Backend.GPU,
+            Backend.CPU,
+        )
+
+        /** 探测成功后固定下来，避免每次分轨都重新编译一遍 QNN 图。 */
+        @Volatile
+        private var probedBackend: Backend? = null
     }
 
     @Volatile
@@ -333,10 +350,17 @@ class StemSeparator(private val context: Context) {
         var engine: TfliteEngine? = null
         var lastError = ""
         val attempts = StringBuilder()
-        for (backend in listOf(Backend.NPU, Backend.GPU, Backend.CPU)) {
+        // 探测成功后固定后端，后续分轨直接用，避免重复编译 QNN 图。
+        val cached = probedBackend
+        val plan = if (cached != null) listOf(cached, Backend.CPU) else FULL_PLAN
+        for (backend in plan) {
             try {
                 engine = openTflite(model, backend, threads)
                 attempts.append(backend.name).append("=可用;")
+                // 缓存的后端临时失败时不改写结果，下次重新探测。
+                if (backend != Backend.CPU || cached == null) {
+                    probedBackend = backend
+                }
                 break
             } catch (error: Throwable) {
                 lastError = error.message ?: error.javaClass.simpleName
@@ -352,7 +376,10 @@ class StemSeparator(private val context: Context) {
             "Android=${Build.VERSION.RELEASE} 结果=$accelAttempts")
         val session = engine ?: throw IllegalStateException("分轨模型初始化失败：$lastError")
         device = when (session.backend) {
-            Backend.NPU -> "LiteRT NPU"
+            Backend.NPU -> "LiteRT NPU (HTP)"
+            Backend.NPU_SAFE -> "LiteRT NPU (HTP 默认档)"
+            Backend.NPU_SIGNED -> "LiteRT NPU (HTP signed PD)"
+            Backend.NPU_GPU -> "QNN GPU"
             Backend.GPU -> "LiteRT GPU"
             Backend.CPU -> "LiteRT CPU"
         }
@@ -476,8 +503,8 @@ class StemSeparator(private val context: Context) {
         return vocals
     }
 
-    /** 推理后端：NPU（骁龙 QNN）、GPU（OpenCL）、CPU（XNNPACK）。 */
-    private enum class Backend { NPU, GPU, CPU }
+    /** 推理后端：骁龙 QNN（HTP 不同配置 / Adreno GPU 通道）、LiteRT GPU、CPU。 */
+    private enum class Backend { NPU, NPU_SAFE, NPU_SIGNED, NPU_GPU, GPU, CPU }
 
     /** LiteRT 推理引擎：按实际生效的后端挂对应委托。 */
     private class TfliteEngine(
@@ -497,8 +524,14 @@ class StemSeparator(private val context: Context) {
         }
     }
 
-    /** 仅骁龙机型返回 QNN（HTP/NPU）委托，其余平台返回 null。 */
-    private fun createQnnDelegate(): Delegate? {
+    /**
+     * 仅骁龙机型返回 QNN 委托，其余平台返回 null。
+     *
+     * 同一个模型在 HTP 上有多种配置，失败原因也各不相同：持续高性能档不被 SoC 认可、
+     * 机型拒绝 unsigned PD、或者图对 HTP 内存来说太大。这里按配置分别创建，
+     * 由上层逐个试，失败的具体后端会记进诊断日志。
+     */
+    private fun createQnnDelegate(backend: Backend): Delegate? {
         // 各厂商上报的字段不同：骁龙机上 SOC_MANUFACTURER 可能是 Qualcomm/QTI，
         // 部分机型（如荣耀）只给出 "QTI" 或 SM8750 这类型号，需要一起判断。
         val markers = listOf(
@@ -517,17 +550,43 @@ class StemSeparator(private val context: Context) {
         if (!isQualcomm) {
             return null
         }
-        if (!QnnDelegate.checkCapability(QnnDelegate.Capability.HTP_RUNTIME_FP16)) {
-            return null
-        }
         val options = QnnDelegate.Options()
-        options.setBackendType(QnnDelegate.Options.BackendType.HTP_BACKEND)
-        options.setHtpPrecision(QnnDelegate.Options.HtpPrecision.HTP_PRECISION_FP16)
-        options.setGraphPriority(QnnDelegate.Options.GraphPriority.GRAPH_PRIORITY_HIGH)
-        // 分轨是持续重负载，用持续高性能模式而不是瞬时 burst。
-        options.setHtpPerformanceMode(
-            QnnDelegate.Options.HtpPerformanceMode.HTP_PERFORMANCE_SUSTAINED_HIGH_PERFORMANCE,
-        )
+        if (backend == Backend.NPU_GPU) {
+            // Adreno 走 QNN 自己的 GPU 后端：算子覆盖与 HTP 不同，也不受 HTP 图内存限制。
+            if (!QnnDelegate.checkCapability(QnnDelegate.Capability.GPU_RUNTIME)) {
+                return null
+            }
+            options.setBackendType(QnnDelegate.Options.BackendType.GPU_BACKEND)
+            options.setGpuPrecision(QnnDelegate.Options.GpuPrecision.GPU_PRECISION_FP16)
+            options.setGpuPerformanceMode(
+                QnnDelegate.Options.GpuPerformanceMode.GPU_PERFORMANCE_HIGH,
+            )
+        } else {
+            if (!QnnDelegate.checkCapability(QnnDelegate.Capability.HTP_RUNTIME_FP16)) {
+                return null
+            }
+            options.setBackendType(QnnDelegate.Options.BackendType.HTP_BACKEND)
+            options.setHtpPrecision(QnnDelegate.Options.HtpPrecision.HTP_PRECISION_FP16)
+            if (backend == Backend.NPU_SAFE) {
+                // 先排除性能模式：部分 SoC 不认持续高性能档，会在建图阶段直接失败。
+                options.setGraphPriority(QnnDelegate.Options.GraphPriority.GRAPH_PRIORITY_DEFAULT)
+                options.setHtpPerformanceMode(
+                    QnnDelegate.Options.HtpPerformanceMode.HTP_PERFORMANCE_DEFAULT,
+                )
+            } else {
+                options.setGraphPriority(QnnDelegate.Options.GraphPriority.GRAPH_PRIORITY_HIGH)
+                // 分轨是持续重负载，用持续高性能模式而不是瞬时 burst。
+                options.setHtpPerformanceMode(
+                    QnnDelegate.Options.HtpPerformanceMode.HTP_PERFORMANCE_SUSTAINED_HIGH_PERFORMANCE,
+                )
+            }
+            if (backend == Backend.NPU_SIGNED) {
+                // 少数机型（荣耀等）不允许 unsigned PD 的 HTP 上下文。
+                options.setHtpPdSession(
+                    QnnDelegate.Options.HtpPdSession.HTP_PD_SESSION_SIGNED,
+                )
+            }
+        }
         options.setSkelLibraryDir(context.applicationInfo.nativeLibraryDir)
         options.setLibraryPath(context.applicationInfo.nativeLibraryDir)
         options.setLogLevel(QnnDelegate.Options.LogLevel.LOG_LEVEL_INFO)
@@ -545,8 +604,8 @@ class StemSeparator(private val context: Context) {
         options.setNumThreads(threads)
         options.setUseXNNPACK(true)
         when (backend) {
-            Backend.NPU -> {
-                val created = createQnnDelegate()
+            Backend.NPU, Backend.NPU_SAFE, Backend.NPU_SIGNED, Backend.NPU_GPU -> {
+                val created = createQnnDelegate(backend)
                     ?: throw IllegalStateException("设备不支持 NPU 加速")
                 delegate = created
                 options.addDelegate(created)
