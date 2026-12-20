@@ -33,6 +33,8 @@ struct Layout {
     int nfft = 6144;
     int bins = 3072;
     int chunkFrames = 8;
+    // 模型 batch 维是动态的时，一次推理塞多个分块，减少往返、提高显卡占用。
+    int batch = 1;
 };
 
 Layout layoutFromBins(int dimF)
@@ -333,6 +335,8 @@ bool MdxSeparator::load(const QString &modelPath, bool preferGpu, QString *error
         }
         m_impl->layout = layoutFromBins(dimF);
         m_impl->layout.chunkFrames = dimT > 0 ? dimT : 8;
+        const bool dynamicBatch = shape.size() == 4 && shape[0] <= 0;
+        m_impl->layout.batch = dynamicBatch ? 4 : 1;
     } catch (const std::exception &ex) {
         if (error) {
             *error = QStringLiteral("读取模型结构失败：%1").arg(QString::fromLocal8Bit(ex.what()));
@@ -417,14 +421,16 @@ bool MdxSeparator::separate(const std::vector<float> &stereo44k,
     std::vector<float> outR(static_cast<size_t>(length), 0.0f);
     std::vector<float> envelope(static_cast<size_t>(length), 0.0f);
 
-    std::vector<float> chunk(static_cast<size_t>(4) * bins * chunkFrames, 0.0f);
+    const size_t chunkStride = static_cast<size_t>(4) * bins * chunkFrames;
+    int batchSize = layout.batch > 0 ? layout.batch : 1;
+    std::vector<float> chunk(chunkStride * static_cast<size_t>(batchSize), 0.0f);
     std::vector<std::complex<float>> spectrum(bins);
     std::vector<std::complex<float>> frameSpectrum(nfft);
     std::vector<float> frameTime(nfft);
 
     const Ort::MemoryInfo memoryInfo =
         Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    const std::array<int64_t, 4> inputShape{1, 4, bins, chunkFrames};
+    std::array<int64_t, 4> inputShape{1, 4, bins, chunkFrames};
     // 名称保存为本地副本：显卡失败回退 CPU 时会重建 session，原指针可能失效。
     const std::string inputName = m_impl->inputName;
     const std::string outputName = m_impl->outputName;
@@ -435,79 +441,8 @@ bool MdxSeparator::separate(const std::vector<float> &stereo44k,
         progress(0);
     }
 
-    for (int chunkIndex = 0; chunkIndex < chunks; ++chunkIndex) {
-        if (cancel && cancel->load()) {
-            if (error) {
-                *error = QStringLiteral("已取消");
-            }
-            return false;
-        }
-        std::fill(chunk.begin(), chunk.end(), 0.0f);
-
-        for (int f = 0; f < chunkFrames; ++f) {
-            const int frameIndex = chunkIndex * chunkFrames + f;
-            if (frameIndex >= frames) {
-                break;
-            }
-            const long long start = static_cast<long long>(frameIndex) * kHop - nfft / 2;
-            for (int channel = 0; channel < 2; ++channel) {
-                for (int i = 0; i < nfft; ++i) {
-                    const long long index = reflectIndex(start + i, length);
-                    frameTime[static_cast<size_t>(i)] =
-                        stereo44k[static_cast<size_t>(2 * index + channel)]
-                        * window[static_cast<size_t>(i)];
-                }
-                fft.forward(frameTime.data(), frameSpectrum.data());
-                float *base = chunk.data()
-                              + static_cast<size_t>(bins) * chunkFrames * (channel * 2);
-                for (int b = 0; b < bins; ++b) {
-                    spectrum[static_cast<size_t>(b)] = frameSpectrum[static_cast<size_t>(b)];
-                    base[static_cast<size_t>(b) * chunkFrames + f] =
-                        spectrum[static_cast<size_t>(b)].real();
-                }
-                base += static_cast<size_t>(bins) * chunkFrames;
-                for (int b = 0; b < bins; ++b) {
-                    base[static_cast<size_t>(b) * chunkFrames + f] =
-                        spectrum[static_cast<size_t>(b)].imag();
-                }
-            }
-        }
-
-        Ort::Value input = Ort::Value::CreateTensor<float>(
-            memoryInfo, chunk.data(), chunk.size(), inputShape.data(), inputShape.size());
-        std::vector<Ort::Value> outputs;
-        QString runError;
-        auto runChunk = [&]() -> bool {
-            try {
-                outputs = m_impl->session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1,
-                                               outputNames, 1);
-                return true;
-            } catch (const std::exception &ex) {
-                runError = QString::fromLocal8Bit(ex.what());
-                return false;
-            } catch (...) {
-                runError = QStringLiteral("未知错误");
-                return false;
-            }
-        };
-        bool ran = runChunk();
-        if (!ran && m_impl->gpuActive) {
-            // 显卡推理在运行期失败（驱动 / 显存问题），退回 CPU 重试，避免整首失败。
-            const QString gpuFailure = runError;
-            if (reloadCpu(nullptr)) {
-                m_impl->gpuError =
-                    QStringLiteral("DirectML 运行失败，已回退 CPU：%1").arg(gpuFailure);
-                ran = runChunk();
-            }
-        }
-        if (!ran) {
-            if (error) {
-                *error = QStringLiteral("分轨推理失败：%1").arg(runError);
-            }
-            return false;
-        }
-        const float *result = outputs[0].GetTensorMutableData<float>();
-
+    // 把一轨推理结果（一个分块的频谱）逆变换回时域并按窗叠加。
+    auto writeChunk = [&](const float *result, int chunkIndex) {
         for (int f = 0; f < chunkFrames; ++f) {
             const int frameIndex = chunkIndex * chunkFrames + f;
             if (frameIndex >= frames) {
@@ -549,9 +484,102 @@ bool MdxSeparator::separate(const std::vector<float> &stereo44k,
                     window[static_cast<size_t>(i)] * window[static_cast<size_t>(i)];
             }
         }
+    };
+
+    int chunkIndex = 0;
+    while (chunkIndex < chunks) {
+        if (cancel && cancel->load()) {
+            if (error) {
+                *error = QStringLiteral("已取消");
+            }
+            return false;
+        }
+        const int batchCount = std::min(batchSize, chunks - chunkIndex);
+        std::fill(chunk.begin(), chunk.begin() + chunkStride * static_cast<size_t>(batchCount),
+                  0.0f);
+
+        for (int n = 0; n < batchCount; ++n) {
+            float *slice = chunk.data() + chunkStride * static_cast<size_t>(n);
+            for (int f = 0; f < chunkFrames; ++f) {
+                const int frameIndex = (chunkIndex + n) * chunkFrames + f;
+                if (frameIndex >= frames) {
+                    break;
+                }
+                const long long start = static_cast<long long>(frameIndex) * kHop - nfft / 2;
+                for (int channel = 0; channel < 2; ++channel) {
+                    for (int i = 0; i < nfft; ++i) {
+                        const long long index = reflectIndex(start + i, length);
+                        frameTime[static_cast<size_t>(i)] =
+                            stereo44k[static_cast<size_t>(2 * index + channel)]
+                            * window[static_cast<size_t>(i)];
+                    }
+                    fft.forward(frameTime.data(), frameSpectrum.data());
+                    float *base = slice + static_cast<size_t>(bins) * chunkFrames * (channel * 2);
+                    for (int b = 0; b < bins; ++b) {
+                        spectrum[static_cast<size_t>(b)] =
+                            frameSpectrum[static_cast<size_t>(b)];
+                        base[static_cast<size_t>(b) * chunkFrames + f] =
+                            spectrum[static_cast<size_t>(b)].real();
+                    }
+                    base += static_cast<size_t>(bins) * chunkFrames;
+                    for (int b = 0; b < bins; ++b) {
+                        base[static_cast<size_t>(b) * chunkFrames + f] =
+                            spectrum[static_cast<size_t>(b)].imag();
+                    }
+                }
+            }
+        }
+
+        inputShape[0] = batchCount;
+        Ort::Value input = Ort::Value::CreateTensor<float>(
+            memoryInfo, chunk.data(), chunkStride * static_cast<size_t>(batchCount),
+            inputShape.data(), inputShape.size());
+        std::vector<Ort::Value> outputs;
+        QString runError;
+        auto runChunk = [&]() -> bool {
+            try {
+                outputs = m_impl->session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1,
+                                               outputNames, 1);
+                return true;
+            } catch (const std::exception &ex) {
+                runError = QString::fromLocal8Bit(ex.what());
+                return false;
+            } catch (...) {
+                runError = QStringLiteral("未知错误");
+                return false;
+            }
+        };
+        bool ran = runChunk();
+        if (!ran && m_impl->gpuActive) {
+            // 显卡推理在运行期失败（驱动 / 显存问题），退回 CPU 重试，避免整首失败。
+            const QString gpuFailure = runError;
+            if (reloadCpu(nullptr)) {
+                m_impl->gpuError =
+                    QStringLiteral("DirectML 运行失败，已回退 CPU：%1").arg(gpuFailure);
+                ran = runChunk();
+            }
+        }
+        if (!ran) {
+            if (batchCount > 1 && batchSize > 1) {
+                // 模型 / 驱动不接受多分块批量，退回单块重跑本轮。
+                batchSize = 1;
+                chunk.assign(chunkStride, 0.0f);
+                continue;
+            }
+            if (error) {
+                *error = QStringLiteral("分轨推理失败：%1").arg(runError);
+            }
+            return false;
+        }
+
+        const float *result = outputs[0].GetTensorMutableData<float>();
+        for (int n = 0; n < batchCount; ++n) {
+            writeChunk(result + chunkStride * static_cast<size_t>(n), chunkIndex + n);
+        }
+        chunkIndex += batchCount;
 
         if (progress) {
-            progress(static_cast<int>(100LL * (chunkIndex + 1) / chunks));
+            progress(static_cast<int>(100LL * chunkIndex / chunks));
         }
     }
 
