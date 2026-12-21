@@ -44,6 +44,11 @@ void main() {
       '/MiniApps/Run/memory-match#fragment',
       '/MiniApps/Run/%6demory-match', '/MiniApps/Run/memory-match%2f..',
       '/MiniApps/Run/other/../memory-match',
+      'https://jsspace.xyz:6443/MiniApps/Run/other/../memory-match',
+      '/MiniApps/Run/./memory-match',
+      '/MiniApps/Run/%2e/memory-match',
+      '/MiniApps/Run/memory-match?',
+      '/MiniApps/Run/memory-match#',
       r'\evil.test\MiniApps\Run\memory-match',
       'javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,test', '/Login',
     ]) { expect(policy.resolveLaunch(url), isNull, reason: url); }

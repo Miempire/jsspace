@@ -48,9 +48,18 @@ class MiniAppUrlPolicy {
       uri.host == server.host && uri.port == server.port && uri.userInfo.isEmpty;
 
   Uri? resolveLaunch(String raw) {
+    // Uri parsing/resolution can normalize dot segments (and percent escapes).
+    // Check the original spelling first, before that evidence is lost.
+    final path = '/MiniApps/Run/$id';
+    final absolute = Uri(
+      scheme: server.scheme,
+      host: server.host,
+      port: server.hasPort ? server.port : null,
+      path: path,
+    ).toString();
+    if (raw != path && raw != absolute) return null;
     final uri = Uri.tryParse(raw);
-    if (uri == null || raw.contains('\\') || raw.contains('%') ||
-        uri.path != '/MiniApps/Run/$id') return null;
+    if (uri == null) return null;
     final target = server.resolveUri(uri);
     return allows(target) ? target : null;
   }
