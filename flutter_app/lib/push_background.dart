@@ -9,7 +9,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'android_keepalive.dart';
 import 'notifications.dart';
-import 'web_shell.dart' show kServerUrl;
+import 'config.dart' show kServerUrl;
 
 /// Android 后台推送：定期从服务器拉取推送内容池中属于当前账号的条目，
 /// 通过系统通知展示后回执。登录态复用 WebView 中的会话 Cookie。

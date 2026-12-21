@@ -41,6 +41,27 @@ Future<void> main() async {
 class JsSpaceApp extends StatelessWidget {
   const JsSpaceApp({super.key});
 
+  ThemeData _theme(Color seed, Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+    return ThemeData(
+      useMaterial3: true, colorScheme: scheme,
+      scaffoldBackgroundColor: scheme.surface,
+      appBarTheme: AppBarTheme(backgroundColor: scheme.surface, centerTitle: false,
+        scrolledUnderElevation: 0, elevation: 0),
+      cardTheme: CardThemeData(elevation: 0, color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
+      inputDecorationTheme: InputDecorationTheme(filled: true,
+        fillColor: scheme.surfaceContainerLow,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: scheme.primary)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16)),
+      listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4)),
+      snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 与站点青绿色主题保持一致。
@@ -50,16 +71,8 @@ class JsSpaceApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: scaffoldMessengerKey,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: seed,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: seed,
-        brightness: Brightness.dark,
-      ),
+      theme: _theme(seed, Brightness.light),
+      darkTheme: _theme(seed, Brightness.dark),
       themeMode: ThemeMode.system,
       home: const WebShell(),
     );

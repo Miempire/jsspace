@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(JSSpaceClient VERSION 1.7.10 LANGUAGES CXX)
+project(JSSpaceClient VERSION 1.7.12 LANGUAGES CXX)
 
 # CEF 158 的公开头文件使用了 C++20 的 concepts/requires，必须按 C++20 编译。
 set(CMAKE_CXX_STANDARD 20)
@@ -59,6 +59,9 @@ set(APP_SOURCES
     src/main.cpp
     src/main_window.h
     src/main_window.cpp
+    src/miniapp_dialog.h
+    src/miniapp_dialog.cpp
+    src/miniapp_policy.h
     src/cef_app.h
     src/cef_app.cpp
     src/cef_view.h
@@ -160,12 +163,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Mi Empire"
             VALUE "FileDescription", "Jsspace"
-            VALUE "FileVersion", "1.7.10"
+            VALUE "FileVersion", "1.7.12"
             VALUE "InternalName", "JSSpace"
             VALUE "LegalCopyright", "Copyright (C) 2022-2026 MI Empire.All Rights Reserved by Mi Empire."
             VALUE "OriginalFilename", "JSSpace.exe"
             VALUE "ProductName", "Jsspace"
-            VALUE "ProductVersion", "1.7.10"
+            VALUE "ProductVersion", "1.7.12"
         END
     END
     BLOCK "VarFileInfo"

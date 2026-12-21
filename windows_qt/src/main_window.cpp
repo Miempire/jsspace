@@ -2,6 +2,7 @@
 
 #include "asset_service.h"
 #include "cef_view.h"
+#include "miniapp_dialog.h"
 #include "custom_window.h"
 #include "pet_window.h"
 #ifdef JSSPACE_HAS_LIVE2D
@@ -90,7 +91,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.10";
+constexpr char kAppVersion[] = "1.7.12";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -1173,6 +1174,25 @@ void MainWindow::buildShell()
     m_navLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
     scroll->setWidget(holder);
     side->addWidget(scroll, 1);
+
+    // 独立小程序容器：复用 CEF，不连接主页面原生开放接口。
+    auto *miniAppsButton = new QPushButton(QStringLiteral("◈  小程序 · 游戏"), m_sidebar);
+    miniAppsButton->setObjectName(QStringLiteral("capsule"));
+    miniAppsButton->setCursor(Qt::PointingHandCursor);
+    miniAppsButton->setToolTip(QStringLiteral("发现即点即用的小程序和在线小游戏"));
+    connect(miniAppsButton, &QPushButton::clicked, this, [this]() {
+        // 单一中心窗口，重复点击只激活现有窗口，不重复运行游戏音频。
+        if (auto *existing = findChild<MiniAppDialog *>(QStringLiteral("miniAppCenter"))) {
+            existing->showNormal();
+            existing->raise();
+            existing->activateWindow();
+            return;
+        }
+        auto *dialog = new MiniAppDialog(m_homeUrl, this);
+        dialog->setObjectName(QStringLiteral("miniAppCenter"));
+        dialog->show();
+    });
+    side->addWidget(miniAppsButton);
 
     // 本地桌宠预览：不依赖网页，直接在本机看模型、导入 .lpk。
     auto *previewButton = new QPushButton(QStringLiteral("◈  桌宠预览"), m_sidebar);
@@ -2738,6 +2758,10 @@ void MainWindow::setFullScreenMode(bool on)
 void MainWindow::handleBridgeMessage(JsspaceCefView *source, const QString &kind,
                                      const QJsonObject &data)
 {
+    // 直接顶层打开小程序资源也不接收通知、视频或业务桥接消息。
+    if (source == m_view && !isTrustedPage(source->url())) {
+        return;
+    }
     if (kind == QLatin1String("notify")) {
         if (source == m_view && m_notifier
             && QSettings().value(QStringLiteral("notify/enabled"), true).toBool()) {
@@ -3272,6 +3296,12 @@ bool MainWindow::isTrustedPage(const QUrl &url) const
     }
     const QString scheme = url.scheme().toLower();
     if (scheme != QStringLiteral("http") && scheme != QStringLiteral("https")) {
+        return false;
+    }
+    // 小程序资源即使被用户直接作为顶层网页打开，也不继承主站原生权限。
+    const QString path = url.path().toLower();
+    if (path == QStringLiteral("/miniapps") || path.startsWith(QStringLiteral("/miniapps/"))
+        || path.startsWith(QStringLiteral("/api/miniapps/"))) {
         return false;
     }
     // 信任主域与它的全部子域（如 www.jsspace.xyz）；只比较主机名，端口不影响判定。

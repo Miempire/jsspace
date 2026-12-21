@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'android_keepalive.dart';
+import 'config.dart';
+import 'miniapps_page.dart';
 import 'downloads.dart';
 import 'local_music.dart';
 import 'main.dart' show scaffoldMessengerKey;
@@ -20,11 +22,7 @@ import 'offline_cache.dart';
 import 'push_background.dart';
 import 'stem_page.dart';
 
-/// 站点入口，可在构建时用 --dart-define=JSSPACE_SERVER_URL=... 覆盖。
-const String kServerUrl = String.fromEnvironment(
-  'JSSPACE_SERVER_URL',
-  defaultValue: 'https://jsspace.xyz:6443',
-);
+export 'config.dart' show kServerUrl;
 
 class _ShellTab {
   const _ShellTab(this.label, this.icon, this.path, {this.local = false});
@@ -40,6 +38,7 @@ const List<_ShellTab> _tabs = <_ShellTab>[
   _ShellTab('文章', Icons.article_outlined, '/Posts'),
   _ShellTab('视频', Icons.play_circle_outline, '/Videos'),
   _ShellTab('音乐', Icons.music_note_outlined, '/Music'),
+  _ShellTab('小程序', Icons.widgets_outlined, '', local: true),
   _ShellTab('我的', Icons.person_outline, '', local: true),
 ];
 
@@ -300,6 +299,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     allowContentAccess: true,
     javaScriptCanOpenWindowsAutomatically: true,
     supportMultipleWindows: false,
+    useShouldOverrideUrlLoading: true,
   );
 
   late final List<UserScript> _userScripts = <UserScript>[
@@ -362,7 +362,12 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     if (url.isEmpty) {
       return;
     }
-    final target = _base.resolve(url).toString();
+    final resolved = _base.resolve(url);
+    if (_isMiniAppUrl(resolved)) {
+      if (mounted) unawaited(_selectTab(3));
+      return;
+    }
+    final target = resolved.toString();
     if (_controller == null) {
       _pendingLaunchUrl = target;
       return;
@@ -442,6 +447,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
         ? path == '/'
         : (path == target || path.startsWith('$target/'));
     if (onTab) {
+      if (mounted) setState(() { _tabIndex = index; _error = null; });
       // 已在目标栏目内（含详情页）时重新载入当前页面。
       await controller?.reload();
       return;
@@ -455,10 +461,25 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     );
   }
 
+  Future<bool> _bridgeAllowed(InAppWebViewController controller) async {
+    final uri = await controller.getUrl();
+    return uri != null && uri.scheme == _base.scheme &&
+      uri.host == _base.host && uri.port == _base.port && !_isMiniAppUrl(uri);
+  }
+
+  bool _isMiniAppUrl(Uri uri) =>
+      uri.path.toLowerCase() == '/miniapps' ||
+      uri.path.toLowerCase().startsWith('/miniapps/') ||
+      uri.path.toLowerCase().startsWith('/api/miniapps');
+
   /// 从本地页面跳回网页并加载指定路径。
   Future<void> _openPath(String path) async {
-    final target =
-        path.startsWith('http') ? path : _base.resolve(path).toString();
+    final resolved = _base.resolve(path);
+    if (_isMiniAppUrl(resolved)) {
+      await _selectTab(3);
+      return;
+    }
+    final target = resolved.toString();
     setState(() {
       _tabIndex = 0;
       _error = null;
@@ -537,7 +558,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   }
 
   void _syncTabFromUrl(WebUri? url) {
-    if (url == null) return;
+    if (url == null || _tabs[_tabIndex].local) return;
     final path = url.path.isEmpty ? '/' : url.path.toLowerCase();
     var next = -1;
     for (var i = 0; i < _tabs.length; i++) {
@@ -555,6 +576,10 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   }
 
   Future<void> _handleSystemBack() async {
+    if (_tabs[_tabIndex].local) {
+      await _selectTab(0);
+      return;
+    }
     final controller = _controller;
     if (controller != null && await controller.canGoBack()) {
       await controller.goBack();
@@ -619,7 +644,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 child: Stack(
                   children: [
               IndexedStack(
-                index: _tabs[_tabIndex].local ? 1 : 0,
+                index: _tabIndex == 3 ? 2 : (_tabs[_tabIndex].local ? 1 : 0),
                 children: [
                   InAppWebView(
                 initialSettings: _settings,
@@ -630,14 +655,14 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceNotify',
                     callback: (args) async {
-                      if (args.isEmpty) return false;
+                      if (!await _bridgeAllowed(controller) || args.isEmpty) return false;
                       return AppNotifications.handle(args.first);
                     },
                   );
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceMusic',
                     callback: (args) async {
-                      if (args.isEmpty) return null;
+                      if (!await _bridgeAllowed(controller) || args.isEmpty) return null;
                       final handler = musicHandler;
                       if (handler == null) {
                         _showMusicTip(
@@ -674,7 +699,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceMusicCommand',
                     callback: (args) async {
-                      if (args.isEmpty) return null;
+                      if (!await _bridgeAllowed(controller) || args.isEmpty) return null;
                       final handler = musicHandler;
                       if (handler == null) return null;
                       try {
@@ -689,7 +714,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceUser',
                     callback: (args) async {
-                      if (args.isEmpty) return null;
+                      if (!await _bridgeAllowed(controller) || args.isEmpty) return null;
                       try {
                         final data = jsonDecode(args.first.toString())
                             as Map<String, dynamic>;
@@ -726,6 +751,11 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 },
                 onLoadStart: (controller, url) {
                   if (!mounted) return;
+                  if (url != null && _isMiniAppUrl(url)) {
+                    unawaited(controller.stopLoading());
+                    unawaited(_selectTab(3));
+                    return;
+                  }
                   setState(() {
                     _loading = true;
                     _progress = 0;
@@ -797,7 +827,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   // 登录/退出等页面变化后同步最新用户状态。
                   controller.evaluateJavascript(source: _userProbeScript);
                 },
-                onDownloadStartRequest: (controller, request) {
+                onDownloadStartRequest: (controller, request) async {
+                  if (!await _bridgeAllowed(controller) ||
+                      _isMiniAppUrl(Uri.parse(request.url.toString()))) return;
                   JsDownload.start(
                     request.url.toString(),
                     request.suggestedFilename,
@@ -806,6 +838,10 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 shouldOverrideUrlLoading: (controller, action) async {
                   final uri = action.request.url;
                   if (uri == null) return NavigationActionPolicy.ALLOW;
+                  if (_isMiniAppUrl(uri)) {
+                    if (action.isForMainFrame != false) unawaited(_selectTab(3));
+                    return NavigationActionPolicy.CANCEL;
+                  }
                   final scheme = uri.scheme.toLowerCase();
                   // 站点内外链接一律在应用内打开，不做浏览器跳转。
                   if (scheme == 'http' || scheme == 'https') {
@@ -825,9 +861,27 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                     onLogout: _logout,
                     onOpenNotificationSettings: _openNotificationSettings,
                     onOpenLocalMusic: _openLocalMusic,
+                    onOpenMiniApps: () => _selectTab(3),
                   ),
+                  MiniAppsPage(onLogin: () => _openPath('/Login')),
                 ],
               ),
+              if (_loading && _progress < .15 && !_tabs[_tabIndex].local)
+                Positioned.fill(child: IgnorePointer(child: ColoredBox(
+                  color: colors.surface,
+                  child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(color: colors.primaryContainer,
+                        borderRadius: BorderRadius.circular(28)),
+                      child: Icon(Icons.water_drop_rounded, size: 42, color: colors.primary)),
+                    const SizedBox(height: 24),
+                    const Text('静水空间', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    Text('正在连接你的小世界', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                    const SizedBox(height: 24),
+                    const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                  ])),
+                ))),
               if (_loading && !_tabs[_tabIndex].local)
                 Positioned(
                   top: 0,
@@ -894,7 +948,10 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
         bottomNavigationBar: Platform.isMacOS
             ? null
             : NavigationBar(
-                height: 62,
+                height: 76,
+                elevation: 0,
+                backgroundColor: colors.surfaceContainerLow,
+                indicatorColor: colors.primaryContainer,
                 selectedIndex: _tabIndex,
                 onDestinationSelected: _selectTab,
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -956,6 +1013,7 @@ class _MineView extends StatelessWidget {
     required this.onLogout,
     required this.onOpenNotificationSettings,
     required this.onOpenLocalMusic,
+    required this.onOpenMiniApps,
   });
 
   final String userName;
@@ -966,6 +1024,7 @@ class _MineView extends StatelessWidget {
   final Future<void> Function() onLogout;
   final VoidCallback onOpenNotificationSettings;
   final VoidCallback onOpenLocalMusic;
+  final VoidCallback onOpenMiniApps;
 
   @override
   Widget build(BuildContext context) {
@@ -1035,7 +1094,13 @@ class _MineView extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(child: _quickAction(context, Icons.widgets_rounded, '小程序', '发现一点新鲜', onOpenMiniApps)),
+          const SizedBox(width: 12),
+          Expanded(child: _quickAction(context, Icons.library_music_rounded, '本地音乐', '你的随身曲库', onOpenLocalMusic)),
+        ]),
+        const SizedBox(height: 24),
         _sectionTitle(context, '账号'),
         _card(children: [
           _tile(
@@ -1118,12 +1183,27 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.7.10',
+            '静水空间客户端 v1.7.12',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
       ],
     );
+  }
+
+  Widget _quickAction(BuildContext context, IconData icon, String title,
+      String subtitle, VoidCallback onTap) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(
+        padding: const EdgeInsets.all(18), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: colors.primary, size: 28),
+            const SizedBox(height: 14),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+          ]))));
   }
 
   Widget _sectionTitle(BuildContext context, String text) {
@@ -1173,7 +1253,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.7.10\n\n'
+          '静水空间客户端 v1.7.12\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

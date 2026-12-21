@@ -1,4 +1,5 @@
 #include "cef_view.h"
+#include "miniapp_policy.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -104,6 +105,8 @@ struct ViewState : public CefBaseRefCounted
     bool appFullscreen = false;
     bool created = false;
     bool closing = false;
+    bool miniAppMode = false;
+    QUrl miniAppOrigin;
 
     int nextEvalId = 1;
     QHash<int, std::function<void(const QVariant &)>> pendingEvals;
@@ -166,6 +169,11 @@ public:
         Q_UNUSED(queryId);
         Q_UNUSED(persistent);
 
+        // 所有子框架都没有宿主桥接权限，包括 eval 回调通道。
+        // 小程序视图仅保留宿主自己的 runJavaScript 求值回执。
+        if (!frame || !frame->IsMain()) {
+            return false;
+        }
         QJsonParseError error{};
         const QJsonDocument doc =
             QJsonDocument::fromJson(QByteArray::fromStdString(request.ToString()), &error);
@@ -205,6 +213,10 @@ public:
             return true;
         }
 
+        if (state_->miniAppMode) {
+            callback->Failure(403, "Mini app native bridge disabled");
+            return true;
+        }
         if (kind == QLatin1String("notify") || kind == QLatin1String("video")
             || kind == QLatin1String("app")) {
             // 开放接口只允许主框架调用，避免第三方 iframe 借用桥接能力。
@@ -299,6 +311,10 @@ public:
         Q_UNUSED(extraInfo);
         Q_UNUSED(noJavascriptAccess);
 
+        // 隔离视图不将 window.open 转交原生或主站浏览器。
+        if (state_->miniAppMode) {
+            return true;
+        }
         // 站内链接在当前视图内导航，只有站外链接才交给系统浏览器。
         if (!targetUrl.empty()) {
             const QUrl target(QString::fromStdString(targetUrl.ToString()));
@@ -511,6 +527,9 @@ public:
         Q_UNUSED(isRedirect);
         if (frame && frame->IsMain() && request) {
             const QUrl target(fromCef(request->GetURL()));
+            if (state_->miniAppMode && !miniAppNavigationAllowed(state_->miniAppOrigin, target)) {
+                return true;
+            }
             if (target.isLocalFile() && isHtmlPath(target.toLocalFile())) {
                 // 本地网页文件拖入窗口时，交给「我的网页」导入流程，而不是导航。
                 // 导入流程可能弹出对话框，放到下一轮 Qt 事件循环，避免阻塞 CEF 回调。
@@ -594,7 +613,7 @@ public:
                           CefRefPtr<CefBeforeDownloadCallback> callback) override
     {
         Q_UNUSED(browser);
-        if (!downloadItem || !callback) {
+        if (state_->miniAppMode || !downloadItem || !callback) {
             return false;
         }
         const uint32_t id = downloadItem->GetId();
@@ -1049,6 +1068,16 @@ void JsspaceCefView::setAppFullScreen(bool on)
     if (m_impl->state) {
         m_impl->state->appFullscreen = on;
     }
+}
+
+void JsspaceCefView::setMiniAppMode(const QUrl &serverOrigin)
+{
+    // 必须在首次 show/load 之前调用，避免对活跃视图切换信任模型。
+    if (m_impl->state->created) {
+        return;
+    }
+    m_impl->state->miniAppMode = true;
+    m_impl->state->miniAppOrigin = serverOrigin;
 }
 
 void JsspaceCefView::setDownloadPathProvider(

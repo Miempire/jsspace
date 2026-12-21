@@ -133,6 +133,9 @@ jobs:
           exec > >(tee -a "$GITHUB_WORKSPACE/logs/android.log") 2>&1
           flutter pub get
 
+      - name: 小程序模型与导航策略测试
+        run: flutter test test/miniapp_model_test.dart
+
       - name: 生成应用图标
         run: |
           set -euo pipefail
@@ -593,6 +596,17 @@ jobs:
           cmake --build build-win *>&1 | Tee-Object -FilePath $log -Append
           exit $LASTEXITCODE
 
+      - name: 小程序 CEF 导航策略测试
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          cmake -S windows_qt/tests -B build-miniapp-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-miniapp-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build-miniapp-tests --output-on-failure
+          exit $LASTEXITCODE
+
       - name: 部署运行库
         shell: pwsh
         run: |
@@ -654,7 +668,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.7.10"
+          $shellVer = "1.7.12"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -712,7 +726,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.7.10"
+          $ver = "1.7.12"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

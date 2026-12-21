@@ -59,6 +59,9 @@ public:
     void setDownloadPathProvider(
         const std::function<QString(uint id, const QString &suggested)> &provider);
 
+    /// 小程序专用容器：创建浏览器前设置，关闭业务桥接、弹窗和下载，限定顶层路由。
+    void setMiniAppMode(const QUrl &serverOrigin);
+
     /// 主动关闭浏览器；析构时自动调用。
     void closeBrowser();
 

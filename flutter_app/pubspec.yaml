@@ -1,7 +1,7 @@
 name: jsspace_client
 description: 静水空间客户端（Android / macOS 壳）
 publish_to: none
-version: 1.7.10+56
+version: 1.7.12+58
 
 environment:
   sdk: ^3.9.0
@@ -22,6 +22,8 @@ dependencies:
   audio_service: ^0.18.15
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.2
 
