@@ -91,23 +91,17 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.14";
+constexpr char kAppVersion[] = "1.7.15";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
 (function () {
-  // WebGL 自检：结果写进客户端日志，便于定位「不支持 WebGL」的机器/显卡组合。
-  try {
-    var probe = document.createElement('canvas');
-    var gl = probe.getContext('webgl2') || probe.getContext('webgl');
-    var info = gl && gl.getExtension('WEBGL_debug_renderer_info');
-    console.log('[jsspace] webgl=' + (gl ? 'ok' : 'no') + ' renderer='
-      + (gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '-'));
-  } catch (e) {
-    console.log('[jsspace] webgl error ' + e);
-  }
-  if (!gl && window.cefQuery) {
-    // 通知客户端：这台机器拿不到 WebGL，需要改用软件渲染（重启后生效）。
+  // WebGL 自检：GPU 进程初始化可能晚于页面加载，偶发失败时重试几次，
+  // 避免一次临时失败就把客户端永久切到软件渲染。
+  var probeAttempt = 0;
+  function reportWebglUnavailable() {
+    console.log('[jsspace] webgl=no renderer=- (retries exhausted)');
+    if (!window.cefQuery) return;
     try {
       window.cefQuery({
         request: JSON.stringify({ __jsspace: 'app', data: { type: 'webgl', ok: false } }),
@@ -116,6 +110,31 @@ const char *kHideChromeScript = R"JS(
       });
     } catch (e) {}
   }
+  function probeWebgl() {
+    var gl = null;
+    var renderer = '-';
+    try {
+      var probe = document.createElement('canvas');
+      gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (gl) {
+        var info = gl.getExtension('WEBGL_debug_renderer_info');
+        renderer = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+      }
+    } catch (e) {
+      if (probeAttempt === 0) console.log('[jsspace] webgl error ' + e);
+    }
+    if (gl) {
+      console.log('[jsspace] webgl=ok renderer=' + renderer);
+      return;
+    }
+    probeAttempt += 1;
+    if (probeAttempt < 5) {
+      setTimeout(probeWebgl, probeAttempt * 500);
+      return;
+    }
+    reportWebglUnavailable();
+  }
+  probeWebgl();
   var id = 'jsspace-app-shell';
   if (document.getElementById(id)) return;
   var style = document.createElement('style');
@@ -2802,8 +2821,8 @@ void MainWindow::handleWebglUnavailable()
     }
     QDir().mkpath(dir);
     QFile flag(flagPath);
-    if (flag.open(QIODevice::WriteOnly)) {
-        flag.write("1");
+    if (flag.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        flag.write(QByteArray::number(QDateTime::currentSecsSinceEpoch()));
         flag.close();
     }
     statusBar()->showMessage(

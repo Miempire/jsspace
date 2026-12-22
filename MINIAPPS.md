@@ -89,11 +89,11 @@ Flutter 原生列表的收藏/最近使用与网页商店的收藏/最近使用�
 
 - 应用运行于仅授予 `allow-scripts` 的 opaque-origin iframe，不授予 `allow-same-origin`、顶层跳转、弹窗、表单或设备权限。
 - 宿主核对 iframe `source`、opaque `origin` 和当前会话标识；只支持 SDK 白名单方法，不转发主站账号令牌、Cookie 或原生开放接口。
-- CSP 限制应用资源来自自己的资产命名空间，关闭网络连接、worker、嵌套 frame 和表单提交。
+- CSP 限制应用资源来自自己的资产命名空间；包内 JSON 修复版允许 fetch/XHR 读取本应用 `/api/miniapps/{id}/assets/` 下的静态资源，并以无凭据 CORS 支持 opaque-origin iframe；主站业务 API、外网、worker、嵌套 frame 和表单提交仍受限制。
 - Flutter runner 不注册站点通知/下载/音乐等原生 JavaScript handler，限制顶层导航，拒绝设备权限及新窗口。
 - Windows MiniAppMode 在 CEF 消息接收处关闭业务桥接、弹窗与下载，并限制顶层同源应用中心路由；所有 CEF 子框架均不接受原生桥接消息。
 - 普通主视图直接打开小程序路径也会排除原生桥接信任，避免绕过独立容器。
-- 首版针对普通 HTML/CSS/classic JavaScript 应用；ES modules、跨域 API、联网游戏、Worker、依赖 fetch 的游戏引擎资源加载、第三方 CDN 和完整微信 API 不是本轮兼容目标，需后续设计应用 manifest、网络白名单和能力授权。
+- 首版针对普通 HTML/CSS/classic JavaScript 应用；修复后支持本包相对路径 JSON fetch，但不等于已兼容所有游戏引擎。ES modules、跨域 API、联网游戏、Worker、第三方 CDN 和完整微信 API 不是本轮兼容目标，需后续设计应用 manifest、网络白名单和能力授权。
 
 ## 部署顺序
 
