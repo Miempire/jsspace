@@ -152,7 +152,7 @@ bool keyExists(HKEY root, const std::wstring &subKey)
 }
 
 /// 稀疏包的注册信息落在当前用户的 AppModel 仓库里，键名形如
-/// JSSpace.Shell_1.7.16.0_x64__<发布者哈希>。
+/// JSSpace.Shell_1.7.17.0_x64__<发布者哈希>。
 bool packageInRepository()
 {
     const std::wstring base = L"Software\\Classes\\Local Settings\\Software\\Microsoft\\"

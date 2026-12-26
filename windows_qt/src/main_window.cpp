@@ -92,7 +92,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.16";
+constexpr char kAppVersion[] = "1.7.17";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -144,7 +144,11 @@ const char *kHideChromeScript = R"JS(
     + '.nav-backdrop,.nav-toggle{display:none!important}'
     + 'footer.footer{display:none!important}'
     + 'body{padding-top:0!important}'
-    // 接管页面滚动条绘制：细窄圆角、半透明滑块，悬停高亮主题色，替代 Chromium 默认的粗灰滚动条
+    // 接管页面滚动条绘制：新版 Chromium 已弃用 ::-webkit-scrollbar，改用标准 scrollbar-width / scrollbar-color，
+    // 细窄圆角滑块并跟随站点主题色；下面保留 WebKit 规则兼容旧内核。
+    + 'html,*{scrollbar-width:thin!important;'
+    + 'scrollbar-color:rgba(148,163,184,.46) transparent!important;'
+    + 'scrollbar-color:color-mix(in srgb,var(--muted) 52%,transparent) transparent!important}'
     + '*::-webkit-scrollbar{width:10px;height:10px}'
     + '*::-webkit-scrollbar-track{background:transparent}'
     + '*::-webkit-scrollbar-thumb{background:rgba(148,163,184,.34);'
