@@ -1,0 +1,31 @@
+11.0.101
+  Determining projects to restore...
+  Restored D:\a\jsspace\jsspace\jslink\dotnet\Jsl\Jsl.csproj (in 19.09 sec).
+  Jsl -> D:\a\jsspace\jsspace\jslink\dotnet\Jsl\bin\x64\Release\net10.0\win-x64\jsl.dll
+  Jsl -> D:\a\jsspace\jsspace\build-jsl\
+
+    Directory: D:\a\jsspace\jsspace\build-jsl
+
+Name           : jsl.exe
+Length         : 37655736
+CreationTime   : 12/26/2026 5:30:09 AM
+LastWriteTime  : 12/26/2026 5:30:09 AM
+LastAccessTime : 12/26/2026 5:30:09 AM
+Mode           : -a---
+LinkType       : 
+Target         : 
+VersionInfo    : File:             D:\a\jsspace\jsspace\build-jsl\jsl.exe
+                 InternalName:     jsl.dll
+                 OriginalFilename: jsl.dll
+                 FileVersion:      1.0.0.0
+                 FileDescription:  jsl
+                 Product:          jsl
+                 ProductVersion:   1.0.0+a262dcface2a40832dbe16667cdd11836ce5f6a3
+                 Debug:            False
+                 Patched:          False
+                 PreRelease:       False
+                 PrivateBuild:     False
+                 SpecialBuild:     False
+                 Language:         Language Neutral
+                 
+

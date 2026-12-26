@@ -1,0 +1,18 @@
+Start testing: Dec 26 05:34 Coordinated Universal Time
+----------------------------------------------------------
+1/1 Testing: miniapp_navigation_policy
+1/1 Test: miniapp_navigation_policy
+Command: "D:/a/jsspace/jsspace/build-miniapp-tests/miniapp_policy_test.exe"
+Directory: D:/a/jsspace/jsspace/build-miniapp-tests
+"miniapp_navigation_policy" start time: Dec 26 05:34 Coordinated Universal Time
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"miniapp_navigation_policy" end time: Dec 26 05:34 Coordinated Universal Time
+"miniapp_navigation_policy" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 26 05:34 Coordinated Universal Time

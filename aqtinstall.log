@@ -1,0 +1,221 @@
+2026-12-26 05:28:18,780 - aqt.main - INFO - installer 2008 aqtinstall(aqt) v3.3.0 on Python 3.12.10 [CPython MSC v.1943 64 bit (AMD64)]
+2026-12-26 05:28:18,780 - aqt.helper - DEBUG - helper 2008 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/Updates.xml.sha256
+2026-12-26 05:28:20,828 - aqt.helper - DEBUG - helper 2008 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/extensions/qtwebengine/683/msvc2022_64/Updates.xml.sha256
+2026-12-26 05:28:22,502 - aqt.archives - INFO - archives 2008 Found extension qtwebengine
+2026-12-26 05:28:22,502 - aqt.helper - DEBUG - helper 2008 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/extensions/qtpdf/683/msvc2022_64/Updates.xml.sha256
+2026-12-26 05:28:24,249 - aqt.archives - INFO - archives 2008 Found extension qtpdf
+2026-12-26 05:28:26,216 - aqt.helper - DEBUG - helper 6728 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.addons.qtmultimedia.win64_msvc2022_64/6.8.3-0-202503201308qtmultimedia-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:26,222 - aqt.helper - DEBUG - helper 6448 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtbase-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:26,230 - aqt.helper - DEBUG - helper 5224 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtsvg-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:26,259 - aqt.helper - DEBUG - helper 4892 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtdeclarative-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:27,193 - aqt.helper - INFO - helper 6728 Downloading qtmultimedia...
+2026-12-26 05:28:27,193 - aqt.installer - DEBUG - installer 6728 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.addons.qtmultimedia.win64_msvc2022_64/6.8.3-0-202503201308qtmultimedia-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:27,208 - aqt.helper - INFO - helper 6448 Downloading qtbase...
+2026-12-26 05:28:27,208 - aqt.installer - DEBUG - installer 6448 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtbase-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:27,228 - aqt.helper - INFO - helper 5224 Downloading qtsvg...
+2026-12-26 05:28:27,228 - aqt.installer - DEBUG - installer 5224 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtsvg-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:27,251 - aqt.helper - INFO - helper 4892 Downloading qtdeclarative...
+2026-12-26 05:28:27,251 - aqt.installer - DEBUG - installer 4892 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtdeclarative-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:28,217 - aqt.helper - DEBUG - helper 6728 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.addons.qtmultimedia.win64_msvc2022_64/6.8.3-0-202503201308qtmultimedia-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:28,217 - aqt.helper - INFO - helper 6728 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:28,221 - aqt.helper - DEBUG - helper 6448 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtbase-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:28,221 - aqt.helper - INFO - helper 6448 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:28,237 - aqt.helper - DEBUG - helper 4892 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtdeclarative-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:28,237 - aqt.helper - DEBUG - helper 5224 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qtsvg-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:28,237 - aqt.helper - INFO - helper 4892 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:28,237 - aqt.helper - INFO - helper 5224 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:29,407 - aqt.installer - INFO - installer 5224 Finished installation of qtsvg-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 3.18147010
+2026-12-26 05:28:29,428 - aqt.helper - DEBUG - helper 5224 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttools-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:30,481 - aqt.helper - INFO - helper 5224 Downloading qttools...
+2026-12-26 05:28:30,481 - aqt.installer - DEBUG - installer 5224 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttools-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:31,468 - aqt.helper - DEBUG - helper 5224 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttools-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:31,468 - aqt.helper - INFO - helper 5224 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:35,384 - aqt.installer - INFO - installer 6728 Finished installation of qtmultimedia-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 9.17152220
+2026-12-26 05:28:35,400 - aqt.helper - DEBUG - helper 6728 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttranslations-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z.sha256
+2026-12-26 05:28:36,379 - aqt.installer - INFO - installer 5224 Finished installation of qttools-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 6.95460000
+2026-12-26 05:28:36,395 - aqt.helper - DEBUG - helper 5224 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308d3dcompiler_47-x64.7z.sha256
+2026-12-26 05:28:36,524 - aqt.helper - INFO - helper 6728 Downloading qttranslations...
+2026-12-26 05:28:36,524 - aqt.installer - DEBUG - installer 6728 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttranslations-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:37,459 - aqt.helper - DEBUG - helper 6728 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308qttranslations-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z
+2026-12-26 05:28:37,459 - aqt.helper - INFO - helper 6728 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:38,301 - aqt.helper - INFO - helper 5224 Downloading d3dcompiler_47...
+2026-12-26 05:28:38,301 - aqt.installer - DEBUG - installer 5224 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308d3dcompiler_47-x64.7z
+2026-12-26 05:28:39,298 - aqt.installer - INFO - installer 6728 Finished installation of qttranslations-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 3.90023950
+2026-12-26 05:28:39,312 - aqt.helper - DEBUG - helper 5224 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308d3dcompiler_47-x64.7z
+2026-12-26 05:28:39,312 - aqt.helper - INFO - helper 5224 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:39,312 - aqt.helper - DEBUG - helper 6728 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308opengl32sw-64-mesa_11_2_2-signed_sha256.7z.sha256
+2026-12-26 05:28:40,310 - aqt.helper - INFO - helper 6728 Downloading opengl32sw...
+2026-12-26 05:28:40,310 - aqt.installer - DEBUG - installer 6728 Download URL: https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308opengl32sw-64-mesa_11_2_2-signed_sha256.7z
+2026-12-26 05:28:40,421 - aqt.installer - INFO - installer 5224 Finished installation of d3dcompiler_47-x64.7z in 4.02810330
+2026-12-26 05:28:41,064 - aqt.installer - INFO - installer 6448 Finished installation of qtbase-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 14.84616250
+2026-12-26 05:28:41,203 - aqt.helper - DEBUG - helper 6728 Asked to redirect(302) to: https://qt.mirror.constant.com/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/6.8.3-0-202503201308opengl32sw-64-mesa_11_2_2-signed_sha256.7z
+2026-12-26 05:28:41,203 - aqt.helper - INFO - helper 6728 Redirected: qt.mirror.constant.com
+2026-12-26 05:28:42,565 - aqt.installer - INFO - installer 6728 Finished installation of opengl32sw-64-mesa_11_2_2-signed_sha256.7z in 3.25429280
+2026-12-26 05:28:54,116 - aqt.installer - INFO - installer 4892 Finished installation of qtdeclarative-Windows-Windows_11_23H2-MSVC2022-Windows-Windows_11_23H2-X86_64.7z in 27.85781650
+2026-12-26 05:28:54,247 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\bin\qmake.exe
+2026-12-26 05:28:54,251 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Concurrent.prl
+2026-12-26 05:28:54,253 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Concurrentd.prl
+2026-12-26 05:28:54,253 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Core.prl
+2026-12-26 05:28:54,253 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Cored.prl
+2026-12-26 05:28:54,253 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DBus.prl
+2026-12-26 05:28:54,255 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DBusd.prl
+2026-12-26 05:28:54,255 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Designer.prl
+2026-12-26 05:28:54,255 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DesignerComponents.prl
+2026-12-26 05:28:54,257 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DesignerComponentsd.prl
+2026-12-26 05:28:54,257 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Designerd.prl
+2026-12-26 05:28:54,257 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DeviceDiscoverySupport.prl
+2026-12-26 05:28:54,259 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6DeviceDiscoverySupportd.prl
+2026-12-26 05:28:54,259 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6EntryPoint.prl
+2026-12-26 05:28:54,259 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6EntryPointd.prl
+2026-12-26 05:28:54,261 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExampleIcons.prl
+2026-12-26 05:28:54,261 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExampleIconsd.prl
+2026-12-26 05:28:54,261 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExamplesAssetDownloader.prl
+2026-12-26 05:28:54,263 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6ExamplesAssetDownloaderd.prl
+2026-12-26 05:28:54,263 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FbSupport.prl
+2026-12-26 05:28:54,263 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FbSupportd.prl
+2026-12-26 05:28:54,265 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FFmpegMediaPluginImpl.prl
+2026-12-26 05:28:54,265 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6FFmpegMediaPluginImpld.prl
+2026-12-26 05:28:54,267 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Gui.prl
+2026-12-26 05:28:54,267 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Guid.prl
+2026-12-26 05:28:54,267 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Help.prl
+2026-12-26 05:28:54,267 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Helpd.prl
+2026-12-26 05:28:54,269 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsAnimation.prl
+2026-12-26 05:28:54,269 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsAnimationd.prl
+2026-12-26 05:28:54,269 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsFolderListModel.prl
+2026-12-26 05:28:54,271 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsFolderListModeld.prl
+2026-12-26 05:28:54,271 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsPlatform.prl
+2026-12-26 05:28:54,271 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsPlatformd.prl
+2026-12-26 05:28:54,271 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsQmlModels.prl
+2026-12-26 05:28:54,273 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsQmlModelsd.prl
+2026-12-26 05:28:54,273 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSettings.prl
+2026-12-26 05:28:54,273 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSettingsd.prl
+2026-12-26 05:28:54,275 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSharedImage.prl
+2026-12-26 05:28:54,275 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsSharedImaged.prl
+2026-12-26 05:28:54,275 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsWavefrontMesh.prl
+2026-12-26 05:28:54,275 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6LabsWavefrontMeshd.prl
+2026-12-26 05:28:54,277 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Multimedia.prl
+2026-12-26 05:28:54,277 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Multimediad.prl
+2026-12-26 05:28:54,277 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaQuick.prl
+2026-12-26 05:28:54,279 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaQuickd.prl
+2026-12-26 05:28:54,279 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaTestLib.prl
+2026-12-26 05:28:54,279 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaTestLibd.prl
+2026-12-26 05:28:54,279 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaWidgets.prl
+2026-12-26 05:28:54,281 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6MultimediaWidgetsd.prl
+2026-12-26 05:28:54,281 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Network.prl
+2026-12-26 05:28:54,282 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Networkd.prl
+2026-12-26 05:28:54,283 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGL.prl
+2026-12-26 05:28:54,283 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLd.prl
+2026-12-26 05:28:54,283 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLWidgets.prl
+2026-12-26 05:28:54,283 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6OpenGLWidgetsd.prl
+2026-12-26 05:28:54,285 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PacketProtocol.prl
+2026-12-26 05:28:54,285 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PacketProtocold.prl
+2026-12-26 05:28:54,285 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PrintSupport.prl
+2026-12-26 05:28:54,285 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6PrintSupportd.prl
+2026-12-26 05:28:54,287 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Qml.prl
+2026-12-26 05:28:54,287 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlAssetDownloader.prl
+2026-12-26 05:28:54,287 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlAssetDownloaderd.prl
+2026-12-26 05:28:54,287 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCompiler.prl
+2026-12-26 05:28:54,289 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCompilerd.prl
+2026-12-26 05:28:54,289 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCore.prl
+2026-12-26 05:28:54,289 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlCored.prl
+2026-12-26 05:28:54,291 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Qmld.prl
+2026-12-26 05:28:54,292 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDebug.prl
+2026-12-26 05:28:54,292 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDebugd.prl
+2026-12-26 05:28:54,293 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDom.prl
+2026-12-26 05:28:54,294 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlDomd.prl
+2026-12-26 05:28:54,294 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLocalStorage.prl
+2026-12-26 05:28:54,295 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLocalStoraged.prl
+2026-12-26 05:28:54,296 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLS.prl
+2026-12-26 05:28:54,296 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlLSd.prl
+2026-12-26 05:28:54,297 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlMeta.prl
+2026-12-26 05:28:54,298 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlMetad.prl
+2026-12-26 05:28:54,298 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlModels.prl
+2026-12-26 05:28:54,299 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlModelsd.prl
+2026-12-26 05:28:54,299 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlNetwork.prl
+2026-12-26 05:28:54,299 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlNetworkd.prl
+2026-12-26 05:28:54,300 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlToolingSettings.prl
+2026-12-26 05:28:54,301 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlToolingSettingsd.prl
+2026-12-26 05:28:54,301 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlTypeRegistrar.prl
+2026-12-26 05:28:54,302 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlTypeRegistrard.prl
+2026-12-26 05:28:54,303 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlWorkerScript.prl
+2026-12-26 05:28:54,303 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlWorkerScriptd.prl
+2026-12-26 05:28:54,304 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlXmlListModel.prl
+2026-12-26 05:28:54,305 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QmlXmlListModeld.prl
+2026-12-26 05:28:54,305 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick.prl
+2026-12-26 05:28:54,305 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick3DSpatialAudio.prl
+2026-12-26 05:28:54,306 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quick3DSpatialAudiod.prl
+2026-12-26 05:28:54,307 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2.prl
+2026-12-26 05:28:54,307 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Basic.prl
+2026-12-26 05:28:54,308 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Basicd.prl
+2026-12-26 05:28:54,309 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2BasicStyleImpl.prl
+2026-12-26 05:28:54,309 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2BasicStyleImpld.prl
+2026-12-26 05:28:54,310 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2d.prl
+2026-12-26 05:28:54,311 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FluentWinUI3StyleImpl.prl
+2026-12-26 05:28:54,311 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FluentWinUI3StyleImpld.prl
+2026-12-26 05:28:54,313 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Fusion.prl
+2026-12-26 05:28:54,313 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Fusiond.prl
+2026-12-26 05:28:54,314 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FusionStyleImpl.prl
+2026-12-26 05:28:54,314 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2FusionStyleImpld.prl
+2026-12-26 05:28:54,314 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Imagine.prl
+2026-12-26 05:28:54,316 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Imagined.prl
+2026-12-26 05:28:54,317 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2ImagineStyleImpl.prl
+2026-12-26 05:28:54,317 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2ImagineStyleImpld.prl
+2026-12-26 05:28:54,317 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Impl.prl
+2026-12-26 05:28:54,318 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Impld.prl
+2026-12-26 05:28:54,319 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Material.prl
+2026-12-26 05:28:54,319 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Materiald.prl
+2026-12-26 05:28:54,320 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2MaterialStyleImpl.prl
+2026-12-26 05:28:54,321 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2MaterialStyleImpld.prl
+2026-12-26 05:28:54,321 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Universal.prl
+2026-12-26 05:28:54,322 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2Universald.prl
+2026-12-26 05:28:54,322 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2UniversalStyleImpl.prl
+2026-12-26 05:28:54,323 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2UniversalStyleImpld.prl
+2026-12-26 05:28:54,323 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2WindowsStyleImpl.prl
+2026-12-26 05:28:54,324 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControls2WindowsStyleImpld.prl
+2026-12-26 05:28:54,325 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControlsTestUtils.prl
+2026-12-26 05:28:54,325 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickControlsTestUtilsd.prl
+2026-12-26 05:28:54,326 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Quickd.prl
+2026-12-26 05:28:54,326 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2.prl
+2026-12-26 05:28:54,327 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2d.prl
+2026-12-26 05:28:54,327 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2QuickImpl.prl
+2026-12-26 05:28:54,328 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2QuickImpld.prl
+2026-12-26 05:28:54,329 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2Utils.prl
+2026-12-26 05:28:54,329 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickDialogs2Utilsd.prl
+2026-12-26 05:28:54,330 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickEffects.prl
+2026-12-26 05:28:54,330 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickEffectsd.prl
+2026-12-26 05:28:54,330 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickLayouts.prl
+2026-12-26 05:28:54,332 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickLayoutsd.prl
+2026-12-26 05:28:54,332 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickParticles.prl
+2026-12-26 05:28:54,332 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickParticlesd.prl
+2026-12-26 05:28:54,332 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickShapes.prl
+2026-12-26 05:28:54,334 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickShapesd.prl
+2026-12-26 05:28:54,334 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTemplates2.prl
+2026-12-26 05:28:54,334 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTemplates2d.prl
+2026-12-26 05:28:54,336 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTest.prl
+2026-12-26 05:28:54,336 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestd.prl
+2026-12-26 05:28:54,336 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestUtils.prl
+2026-12-26 05:28:54,338 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickTestUtilsd.prl
+2026-12-26 05:28:54,338 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImage.prl
+2026-12-26 05:28:54,338 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImaged.prl
+2026-12-26 05:28:54,338 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImageGenerator.prl
+2026-12-26 05:28:54,340 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickVectorImageGeneratord.prl
+2026-12-26 05:28:54,340 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickWidgets.prl
+2026-12-26 05:28:54,340 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6QuickWidgetsd.prl
+2026-12-26 05:28:54,340 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SpatialAudio.prl
+2026-12-26 05:28:54,342 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SpatialAudiod.prl
+2026-12-26 05:28:54,342 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Sql.prl
+2026-12-26 05:28:54,342 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Sqld.prl
+2026-12-26 05:28:54,344 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Svg.prl
+2026-12-26 05:28:54,344 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Svgd.prl
+2026-12-26 05:28:54,344 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SvgWidgets.prl
+2026-12-26 05:28:54,346 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6SvgWidgetsd.prl
+2026-12-26 05:28:54,346 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Test.prl
+2026-12-26 05:28:54,346 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Testd.prl
+2026-12-26 05:28:54,348 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6UiTools.prl
+2026-12-26 05:28:54,348 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6UiToolsd.prl
+2026-12-26 05:28:54,348 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Widgets.prl
+2026-12-26 05:28:54,348 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Widgetsd.prl
+2026-12-26 05:28:54,350 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Xml.prl
+2026-12-26 05:28:54,351 - aqt.updater - INFO - updater 2008 Patching D:\a\jsspace\jsspace\Qt\6.8.3\msvc2022_64\lib\Qt6Xmld.prl
+2026-12-26 05:28:54,351 - aqt.main - INFO - installer 2008 Finished installation
+2026-12-26 05:28:54,351 - aqt.main - INFO - installer 2008 Time elapsed: 35.57116380 second
