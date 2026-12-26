@@ -133,6 +133,25 @@ void JSSpaceCefApp::OnBeforeCommandLineProcessing(
         "PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,"
         "GlicActorUi,AutofillActorMode,CalculateNativeWinOcclusion";
     commandLine->AppendSwitchWithValue("disable-features", disableFeatures);
+
+    // 页面滚动条统一交给 Chromium 的覆盖式滚动条绘制：不占布局宽度、细窄半透明、悬停才显形，
+    // 避免默认的粗灰 Windows 滚动条；站点页面自带 ::-webkit-scrollbar 样式时以页面样式为准。
+    // 同样先读取已有的 enable-features 再追加，避免冲掉 CEF 预设的特性开关。
+    std::string enableFeatures;
+    if (commandLine->HasSwitch("enable-features")) {
+        enableFeatures = commandLine->GetSwitchValue("enable-features").ToString();
+    }
+    auto appendFeature = [&enableFeatures](const char *feature) {
+        const std::string wrapped = "," + enableFeatures + ",";
+        if (wrapped.find(std::string(",") + feature + ",") == std::string::npos) {
+            if (!enableFeatures.empty()) {
+                enableFeatures += ",";
+            }
+            enableFeatures += feature;
+        }
+    };
+    appendFeature("OverlayScrollbar");
+    commandLine->AppendSwitchWithValue("enable-features", enableFeatures);
 }
 
 bool JSSpaceCefApp::OnAlreadyRunningAppRelaunch(

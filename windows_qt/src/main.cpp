@@ -36,7 +36,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.7.15";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.7.16";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -78,7 +78,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.7.15"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.7.16"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
@@ -139,8 +139,8 @@ int main(int argc, char *argv[])
     settings.external_message_pump = 1;
     settings.persist_session_cookies = 1;
     settings.log_severity = LOGSEVERITY_INFO;
-    // 与客户端深色背景一致，避免首帧闪白。
-    settings.background_color = 0xFF0B1220;
+    // 与站点默认深色背景（--bg #0a0f14）一致，避免首帧闪白。
+    settings.background_color = 0xFF0A0F14;
     CefString(&settings.log_file).FromString((dataDir + QStringLiteral("/cef.log")).toStdString());
     // 只设置 root_cache_path：缓存与 profile 都由 CEF 在该目录下统一管理，
     // 避免再手工追加 --user-data-dir 造成同一开关出现两个不同取值。

@@ -20,6 +20,9 @@ import 'notification_settings.dart';
 import 'notifications.dart';
 import 'offline_cache.dart';
 import 'push_background.dart';
+import 'share_receiver.dart';
+import 'share_sheet.dart';
+import 'site_theme.dart';
 import 'stem_page.dart';
 
 export 'config.dart' show kServerUrl;
@@ -81,6 +84,46 @@ const String _userProbeScript = r'''
     };
     if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
       window.flutter_inappwebview.callHandler('jsSpaceUser', JSON.stringify(payload));
+    }
+  } catch (e) {}
+})();
+''';
+
+/// 读取站点当前外观预设（body 上的 theme-* 类与 :root 计算色值），
+/// 供安卓端把原生界面固定成对应的深色系（动态主题不跟随动画，省电）。
+const String _themeProbeScript = r'''
+(function () {
+  try {
+    var rootStyle = getComputedStyle(document.documentElement);
+    function cssVar(name) { return (rootStyle.getPropertyValue(name) || '').trim(); }
+    var bodyCls = document.body ? (' ' + document.body.className + ' ') : ' ';
+    var key = '';
+    bodyCls.split(/\s+/).forEach(function (c) {
+      if (c.indexOf('theme-') === 0 && c !== 'theme-light' && c !== 'theme-flow' && c !== 'theme-dark') {
+        key = c.slice(6);
+      }
+    });
+    var payload = {
+      key: key,
+      light: bodyCls.indexOf(' theme-light ') >= 0,
+      animated: bodyCls.indexOf(' theme-flow ') >= 0,
+      colors: {
+        bg: cssVar('--bg'),
+        surface: cssVar('--surface'),
+        surface2: cssVar('--surface-2'),
+        surface3: cssVar('--surface-3'),
+        border: cssVar('--border'),
+        text: cssVar('--text'),
+        muted: cssVar('--muted'),
+        accent: cssVar('--accent'),
+        accentDim: cssVar('--accent-dim'),
+        accentInk: cssVar('--accent-ink'),
+        blue: cssVar('--blue'),
+        danger: cssVar('--danger')
+      }
+    };
+    if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+      window.flutter_inappwebview.callHandler('jsSpaceTheme', JSON.stringify(payload));
     }
   } catch (e) {}
 })();
@@ -327,6 +370,8 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     AppNotifications.init(onOpenUrl: _openUrlFromNotification);
     AndroidKeepAlive.init(onOpenUrl: _openUrlFromNotification);
+    // 接收系统分享面板发来的文本、图片、视频与文件。
+    ShareReceiver.init(onShare: _handleShare);
     _startPushPolling();
     // 原生播放器接管音乐后，网页只能靠这条通道拿到进度与控制状态。
     _musicTimer = Timer.periodic(
@@ -355,6 +400,40 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
           )
           .then((_) {}, onError: (Object _) {}),
     );
+  }
+
+  /// 处理其他应用分享进来的内容：纯链接直接打开，纯文本复制，带文件时弹出确认面板。
+  void _handleShare(SharedPayload payload) {
+    if (!mounted) return;
+    if (payload.files.isEmpty) {
+      final url = payload.firstUrl;
+      if (url != null) {
+        _openPath(url);
+        return;
+      }
+      if (payload.text.isNotEmpty) {
+        Clipboard.setData(ClipboardData(text: payload.text));
+        _showMusicTip('已复制分享的文本');
+      }
+      return;
+    }
+    showShareSheet(
+      context,
+      payload,
+      readCsrf: _readCsrfToken,
+      openPath: _openPath,
+    );
+  }
+
+  /// 读取当前页面的防伪令牌，供原生上传请求携带。
+  Future<String> _readCsrfToken() async {
+    try {
+      final value = await _controller?.evaluateJavascript(
+        source: "document.querySelector('meta[name=\"csrf-token\"]')?.getAttribute('content')||''",
+      );
+      if (value is String) return value;
+    } catch (_) {}
+    return '';
   }
 
   /// 通知点击或后台推送携带的站内链接，交给当前 WebView 打开。
@@ -741,6 +820,15 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                       return null;
                     },
                   );
+                  // 站点外观预设：原生界面固定成对应深色系（动态主题取基准色）。
+                  controller.addJavaScriptHandler(
+                    handlerName: 'jsSpaceTheme',
+                    callback: (args) async {
+                      if (!await _bridgeAllowed(controller) || args.isEmpty) return null;
+                      await SiteTheme.applyProbe(args.first.toString());
+                      return null;
+                    },
+                  );
                   final pending = _pendingLaunchUrl;
                   if (pending != null) {
                     _pendingLaunchUrl = null;
@@ -779,6 +867,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   }
                   await controller.evaluateJavascript(source: _hideChromeScript);
                   await controller.evaluateJavascript(source: _userProbeScript);
+                  await controller.evaluateJavascript(source: _themeProbeScript);
                   if (!fromCache) {
                     // 保存页面快照，断网时可用它还原界面。
                     try {
@@ -824,8 +913,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 },
                 onUpdateVisitedHistory: (controller, url, isReload) {
                   _syncTabFromUrl(url);
-                  // 登录/退出等页面变化后同步最新用户状态。
+                  // 登录/退出等页面变化后同步最新用户状态与站点外观。
                   controller.evaluateJavascript(source: _userProbeScript);
+                  controller.evaluateJavascript(source: _themeProbeScript);
                 },
                 onDownloadStartRequest: (controller, request) async {
                   if (!await _bridgeAllowed(controller) ||
@@ -1183,7 +1273,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.7.15',
+            '静水空间客户端 v1.7.16',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1253,7 +1343,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.7.15\n\n'
+          '静水空间客户端 v1.7.16\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

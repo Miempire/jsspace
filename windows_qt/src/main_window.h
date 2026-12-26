@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QColor>
+#include <QElapsedTimer>
 #include <QIcon>
 #include <QHash>
 #include <QJsonArray>
@@ -16,6 +18,7 @@
 #include <functional>
 
 class QAction;
+class QGraphicsDropShadowEffect;
 class QKeyEvent;
 class QLabel;
 class QMenu;
@@ -27,6 +30,27 @@ class QSlider;
 class QSystemTrayIcon;
 class QTimer;
 class QVBoxLayout;
+
+/// 客户端原生界面配色：由站点当前外观预设（CSS 变量）解析而来。
+/// 动态主题由定时器按站点关键帧插值，静态主题直接取页面计算值。
+struct ClientTheme
+{
+    QString key = QStringLiteral("classic");
+    bool light = false;
+    bool animated = false;
+    QColor bg{0x0a, 0x0f, 0x14};
+    QColor surface{0x11, 0x18, 0x21};
+    QColor surface2{0x16, 0x20, 0x2b};
+    QColor surface3{0x1c, 0x28, 0x36};
+    QColor border{0x23, 0x32, 0x41};
+    QColor text{0xe7, 0xee, 0xf5};
+    QColor muted{0x90, 0xa4, 0xb5};
+    QColor accent{0x5e, 0xea, 0xd4};
+    QColor accentDim{0x2d, 0xd4, 0xbf};
+    QColor accentInk{0x04, 0x21, 0x1c};
+    QColor blue{0x8b, 0xa7, 0xff};
+    QColor danger{0xf8, 0x71, 0x71};
+};
 class JsspaceCefView;
 class CustomWindow;
 class PetWindow;
@@ -78,6 +102,23 @@ private:
     void refreshShell();
     void applyShell(const QJsonObject &data);
     void rebuildCapsules(const QJsonArray &items, const QJsonArray &more);
+
+    /// 解析页面探测到的主题信息并应用到原生界面。
+    void applyShellTheme(const QJsonObject &theme);
+    /// 拉取站点公开的外观接口，发现后台换了主题时同步原生界面并刷新网页。
+    void pollSiteTheme();
+    /// 应用一套原生界面配色（与当前一致时跳过重刷）。
+    void applyClientTheme(const ClientTheme &theme, bool force = false);
+    /// 按配色生成主窗口样式表。
+    QString clientThemeStyleSheet(const ClientTheme &theme) const;
+    /// 按当前主题重设标题栏深浅与底色。
+    void applyTitleBarTheme();
+    /// 托盘菜单跟随当前主题。
+    void updateTrayMenuTheme();
+    /// 动态主题逐帧插值并刷新界面。
+    void tickThemeAnimation();
+    /// 计算动态主题在指定时刻的配色。
+    ClientTheme animatedThemeFrame(const QString &key, qint64 elapsedMs) const;
 
     /// 打开「本地桌宠预览」对话框（侧栏入口）。
     void openLive2DPreview();
@@ -228,6 +269,13 @@ private:
     QString m_userUrl;
     /// 上一次导航结构的指纹，用于跳过重复的侧栏重建。
     QString m_shellSignature;
+    /// 当前站点主题与原生界面配色。
+    ClientTheme m_theme;
+    QString m_siteThemeKey;
+    QString m_themeAnimatedKey;
+    QTimer *m_themeTimer = nullptr;
+    QElapsedTimer m_themeClock;
+    QGraphicsDropShadowEffect *m_logoGlow = nullptr;
     /// 页面快照去重：同一地址短时间内不重复序列化 DOM。
     QString m_lastSnapshotKey;
     qint64 m_lastSnapshotMs = 0;

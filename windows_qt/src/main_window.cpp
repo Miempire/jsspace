@@ -38,6 +38,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <cmath>
 #include <QDesktopServices>
 #include <QFile>
 #include <QFileDialog>
@@ -91,7 +92,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.15";
+constexpr char kAppVersion[] = "1.7.16";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -142,7 +143,21 @@ const char *kHideChromeScript = R"JS(
   style.textContent = 'header.topbar{display:none!important}'
     + '.nav-backdrop,.nav-toggle{display:none!important}'
     + 'footer.footer{display:none!important}'
-    + 'body{padding-top:0!important}';
+    + 'body{padding-top:0!important}'
+    // 接管页面滚动条绘制：细窄圆角、半透明滑块，悬停高亮主题色，替代 Chromium 默认的粗灰滚动条
+    + '*::-webkit-scrollbar{width:10px;height:10px}'
+    + '*::-webkit-scrollbar-track{background:transparent}'
+    + '*::-webkit-scrollbar-thumb{background:rgba(148,163,184,.34);'
+    + 'background:color-mix(in srgb,var(--muted) 42%,transparent);'
+    + 'border:2px solid transparent;border-radius:999px;background-clip:padding-box}'
+    + '*::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.56);'
+    + 'background:color-mix(in srgb,var(--accent) 60%,transparent);'
+    + 'border:2px solid transparent;border-radius:999px;background-clip:padding-box}'
+    + '*::-webkit-scrollbar-thumb:active{background:rgba(148,163,184,.78);'
+    + 'background:color-mix(in srgb,var(--accent) 82%,transparent);'
+    + 'border:2px solid transparent;border-radius:999px;background-clip:padding-box}'
+    + '*::-webkit-scrollbar-corner{background:transparent}'
+    + '*::-webkit-scrollbar-button{display:none;width:0;height:0}';
   document.documentElement.appendChild(style);
 })();
 )JS";
@@ -182,6 +197,36 @@ const char *kProbeScript = R"JS(
   var avatar = document.querySelector('.topbar .usermenu .avatar');
   var user = document.querySelector('.topbar .usermenu');
   var login = document.querySelector('.topbar-actions a[href*="/Login"]');
+
+  // 站点当前外观预设：body 上的 theme-* 类与 :root 的计算色值，供原生侧栏同步配色。
+  var rootStyle = getComputedStyle(document.documentElement);
+  function cssVar(name) { return (rootStyle.getPropertyValue(name) || '').trim(); }
+  var bodyCls = document.body ? (' ' + document.body.className + ' ') : ' ';
+  var themeKey = '';
+  bodyCls.split(/\s+/).forEach(function (c) {
+    if (c.indexOf('theme-') === 0 && c !== 'theme-light' && c !== 'theme-flow' && c !== 'theme-dark') {
+      themeKey = c.slice(6);
+    }
+  });
+  var theme = {
+    key: themeKey,
+    light: bodyCls.indexOf(' theme-light ') >= 0,
+    animated: bodyCls.indexOf(' theme-flow ') >= 0,
+    colors: {
+      bg: cssVar('--bg'),
+      surface: cssVar('--surface'),
+      surface2: cssVar('--surface-2'),
+      surface3: cssVar('--surface-3'),
+      border: cssVar('--border'),
+      text: cssVar('--text'),
+      muted: cssVar('--muted'),
+      accent: cssVar('--accent'),
+      accentDim: cssVar('--accent-dim'),
+      accentInk: cssVar('--accent-ink'),
+      blue: cssVar('--blue'),
+      danger: cssVar('--danger')
+    }
+  };
   return JSON.stringify({
     nav: nav,
     more: more,
@@ -189,7 +234,8 @@ const char *kProbeScript = R"JS(
     site: site || document.title || '静水空间',
     avatar: avatar ? (avatar.textContent || '').trim() : '',
     user: user ? abs(user.getAttribute('href')) : (login ? abs(login.getAttribute('href')) : ''),
-    loggedIn: !!user
+    loggedIn: !!user,
+    theme: theme
   });
 })();
 )JS";
@@ -788,6 +834,17 @@ MainWindow::MainWindow(QWidget *parent)
     navigateTo(m_homeUrl);
     QTimer::singleShot(0, this, [this]() { applyDarkTitleBar(); });
 
+    // 站点外观在后台切换后，定时探测一次，让原生侧栏与网页跟着换肤。
+    auto *themePoll = new QTimer(this);
+    themePoll->setInterval(45000);
+    connect(themePoll, &QTimer::timeout, this, [this]() {
+        if (m_pageReady && m_view && !m_showingError) {
+            refreshShell();
+        }
+        pollSiteTheme();
+    });
+    themePoll->start();
+
     // 启动后安静检查一次更新，有新版本时再弹窗提示。
     QTimer::singleShot(6000, this, [this]() { checkForUpdates(); });
 }
@@ -1142,11 +1199,11 @@ void MainWindow::buildShell()
     m_logoLabel->setFixedSize(38, 38);
     m_logoLabel->setAlignment(Qt::AlignCenter);
 
-    auto *glow = new QGraphicsDropShadowEffect(m_logoLabel);
-    glow->setBlurRadius(22);
-    glow->setColor(QColor(20, 184, 166, 130));
-    glow->setOffset(0, 4);
-    m_logoLabel->setGraphicsEffect(glow);
+    m_logoGlow = new QGraphicsDropShadowEffect(m_logoLabel);
+    m_logoGlow->setBlurRadius(22);
+    m_logoGlow->setColor(QColor(94, 234, 212, 130));
+    m_logoGlow->setOffset(0, 4);
+    m_logoLabel->setGraphicsEffect(m_logoGlow);
 
     auto *brandBox = new QVBoxLayout();
     brandBox->setSpacing(1);
@@ -1261,78 +1318,8 @@ void MainWindow::buildShell()
         restorePetSpecs();
     });
 
-    setStyleSheet(QStringLiteral(
-        "QMainWindow{background:#0b1220}"
-        "#sidebar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #0c1728,stop:1 #0e1c30);"
-        "border-right:1px solid rgba(148,163,184,.14)}"
-        "#logo{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2dd4bf,stop:1 #0ea5e9);"
-        "color:#04211f;border-radius:12px;font-size:17px;font-weight:800}"
-        "#brand{color:#f1f5f9;font-size:14px;font-weight:700}"
-        "#tagline{color:#5b6b82;font-size:10px;letter-spacing:2px}"
-        "#divider{background:rgba(148,163,184,.16);border:none}"
-        "#group{color:#5b6b82;font-size:10px;font-weight:700;letter-spacing:1px;"
-        "padding:10px 8px 6px 8px}"
-        "#avatar{background:#17263c;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);"
-        "border-radius:17px;font-size:13px;font-weight:700}"
-        "#avatar:hover{background:#1e3350;border-color:#38bdf8}"
-        "#capsule{text-align:left;padding:10px 14px;border:none;border-radius:19px;"
-        "background:transparent;color:#94a3b8;font-size:13px}"
-        "#capsule:hover{background:rgba(148,163,184,.12);color:#e2e8f0}"
-        "#capsule:checked{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:700}"
-        "#capsule:checked:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #2dd4bf,stop:1 #38bdf8)}"
-        "#moreToggle{text-align:left;padding:8px 12px;border:none;background:transparent;"
-        "color:#7f8ea6;font-size:11px;border-radius:12px}"
-        "#moreToggle:hover{background:rgba(148,163,184,.10);color:#cbd5e1}"
-        "#moreToggle:checked{color:#93c5fd}"
-        "#moreBox{background:transparent}"
-        "#logout{text-align:left;padding:8px 12px;margin-top:6px;border:1px solid "
-        "rgba(148,163,184,.18);border-radius:12px;background:rgba(148,163,184,.06);"
-        "color:#94a3b8;font-size:12px}"
-        "#logout:hover{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4);"
-        "color:#fca5a5}"
-        "#foot{color:#475569;font-size:10px;padding-top:10px}"
-        "#topProgress{background:transparent;border:none}"
-        "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #0ea5e9);border-radius:2px}"
-        "#musicBar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
-        "stop:0 #0f1d31,stop:1 #0b1626);border-top:1px solid rgba(148,163,184,.16)}"
-        "#musicMark{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
-        "stop:0 #2dd4bf,stop:1 #0ea5e9);color:#04211f;border-radius:10px;"
-        "font-size:16px;font-weight:700}"
-        "#musicTitle{color:#e2e8f0;font-size:13px;font-weight:600}"
-        "#musicArtist{color:#64748b;font-size:11px}"
-        "#musicTime{color:#94a3b8;font-size:11px}"
-        "#musicPlay{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
-        "stop:0 #2dd4bf,stop:1 #0ea5e9);color:#04211f;border:none;border-radius:18px;"
-        "font-size:14px;font-weight:700}"
-        "#musicPlay:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
-        "stop:0 #5eead4,stop:1 #38bdf8)}"
-        "#musicGhost{background:transparent;border:none;color:#94a3b8;font-size:13px;"
-        "border-radius:15px}"
-        "#musicGhost:hover{background:rgba(148,163,184,.16);color:#e2e8f0}"
-        "#musicSeek::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
-        "border-radius:2px}"
-        "#musicSeek::sub-page:horizontal{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #38bdf8);border-radius:2px}"
-        "#musicSeek::add-page:horizontal{background:transparent}"
-        "#musicSeek::handle:horizontal{width:12px;height:12px;margin:-4px 0;"
-        "border-radius:6px;background:#2dd4bf}"
-        "#musicVolume::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
-        "border-radius:2px}"
-        "#musicVolume::sub-page:horizontal{background:#2dd4bf;border-radius:2px}"
-        "#musicVolume::add-page:horizontal{background:transparent}"
-        "#musicVolume::handle:horizontal{width:10px;height:10px;margin:-3px 0;"
-        "border-radius:5px;background:#94a3b8}"
-        "QScrollBar:vertical{background:transparent;width:6px;margin:2px 0}"
-        "QScrollBar::handle:vertical{background:rgba(148,163,184,.28);"
-        "border-radius:3px;min-height:32px}"
-        "QScrollBar::handle:vertical:hover{background:rgba(148,163,184,.5)}"
-        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
-        "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}"
-        "QStatusBar{background:#0c1728;color:#8fa3bd;"
-        "border-top:1px solid rgba(148,163,184,.12)}"));
+    // 原生侧栏、底部播放条与状态栏的配色由站点当前主题生成，默认先按经典深色绘制。
+    applyClientTheme(m_theme, true);
 }
 
 QIcon MainWindow::makeAppIcon()
@@ -1371,19 +1358,485 @@ QIcon MainWindow::makeAppIcon()
 
 void MainWindow::applyDarkTitleBar()
 {
+    applyTitleBarTheme();
+}
+
+void MainWindow::applyTitleBarTheme()
+{
 #ifdef Q_OS_WIN
     const HWND hwnd = reinterpret_cast<HWND>(winId());
     if (!hwnd) {
         return;
     }
-    BOOL dark = TRUE;
+    // 浅色主题用亮色标题栏，深色主题用暗色标题栏，底色跟随站点 --bg。
+    BOOL dark = m_theme.light ? FALSE : TRUE;
     if (FAILED(DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)))) {
         DwmSetWindowAttribute(hwnd, 19, &dark, sizeof(dark));
     }
     // Windows 11 支持自定义标题栏底色，失败时忽略。
-    const COLORREF caption = RGB(12, 23, 40);
+    const COLORREF caption = RGB(m_theme.bg.red(), m_theme.bg.green(), m_theme.bg.blue());
     DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
 #endif
+}
+
+namespace {
+
+QString themeHex(const QColor &color)
+{
+    return color.name(QColor::HexRgb);
+}
+
+QString themeRgba(const QColor &color, double alpha)
+{
+    return QStringLiteral("rgba(%1,%2,%3,%4)")
+        .arg(color.red())
+        .arg(color.green())
+        .arg(color.blue())
+        .arg(QString::number(alpha, 'f', 2));
+}
+
+QColor themeMix(const QColor &from, const QColor &to, double t)
+{
+    const double k = qBound(0.0, t, 1.0);
+    return QColor::fromRgbF(from.redF() + (to.redF() - from.redF()) * k,
+                            from.greenF() + (to.greenF() - from.greenF()) * k,
+                            from.blueF() + (to.blueF() - from.blueF()) * k);
+}
+
+// 动态主题关键帧：与 wwwroot/css/site.css 的 @keyframes theme-*-flow 保持一致。
+struct FlowStop
+{
+    QColor accent;
+    QColor accentDim;
+    QColor blue;
+    QColor bg;
+    QColor surface;
+};
+
+struct FlowTheme
+{
+    QString key;
+    bool light = false;
+    int durationMs = 20000;
+    FlowStop stops[4];
+    QColor surface2;
+    QColor surface3;
+    QColor border;
+    QColor text;
+    QColor muted;
+    QColor accentInk;
+    QColor danger;
+};
+
+FlowStop flowStop(const char *accent, const char *accentDim, const char *blue,
+                  const char *bg, const char *surface)
+{
+    return FlowStop{QColor(QString::fromLatin1(accent)), QColor(QString::fromLatin1(accentDim)),
+                    QColor(QString::fromLatin1(blue)), QColor(QString::fromLatin1(bg)),
+                    QColor(QString::fromLatin1(surface))};
+}
+
+const QList<FlowTheme> &flowThemes()
+{
+    static const QList<FlowTheme> list = []() {
+        QList<FlowTheme> out;
+
+        FlowTheme aurora;
+        aurora.key = QStringLiteral("aurora-flow");
+        aurora.durationMs = 18000;
+        aurora.stops[0] = flowStop("#c4b5fd", "#a78bfa", "#7dd3fc", "#0b0a18", "#131126");
+        aurora.stops[1] = flowStop("#7dd3fc", "#38bdf8", "#f0abfc", "#0a1224", "#111a2e");
+        aurora.stops[2] = flowStop("#f0abfc", "#e879f9", "#c4b5fd", "#150b22", "#1b1130");
+        aurora.stops[3] = aurora.stops[0];
+        aurora.surface2 = QColor(QStringLiteral("#1a1730"));
+        aurora.surface3 = QColor(QStringLiteral("#221e3d"));
+        aurora.border = QColor(QStringLiteral("#2c2750"));
+        aurora.text = QColor(QStringLiteral("#eceaff"));
+        aurora.muted = QColor(QStringLiteral("#a3a0c4"));
+        aurora.accentInk = QColor(QStringLiteral("#1b1235"));
+        aurora.danger = QColor(QStringLiteral("#fb7185"));
+        out.append(aurora);
+
+        FlowTheme sunset;
+        sunset.key = QStringLiteral("sunset-flow");
+        sunset.durationMs = 20000;
+        sunset.stops[0] = flowStop("#fb923c", "#f97316", "#fcd34d", "#140d0b", "#1d1411");
+        sunset.stops[1] = flowStop("#fb7185", "#f43f5e", "#f0abfc", "#1a0c12", "#241219");
+        sunset.stops[2] = flowStop("#fbbf24", "#f59e0b", "#fb923c", "#160f09", "#201610");
+        sunset.stops[3] = sunset.stops[0];
+        sunset.surface2 = QColor(QStringLiteral("#261a16"));
+        sunset.surface3 = QColor(QStringLiteral("#31211b"));
+        sunset.border = QColor(QStringLiteral("#3d2a22"));
+        sunset.text = QColor(QStringLiteral("#f6ebe4"));
+        sunset.muted = QColor(QStringLiteral("#bfa698"));
+        sunset.accentInk = QColor(QStringLiteral("#2a1204"));
+        sunset.danger = QColor(QStringLiteral("#f87171"));
+        out.append(sunset);
+
+        FlowTheme emerald;
+        emerald.key = QStringLiteral("emerald-flow");
+        emerald.durationMs = 20000;
+        emerald.stops[0] = flowStop("#34d399", "#10b981", "#22d3ee", "#06120f", "#0b1a16");
+        emerald.stops[1] = flowStop("#2dd4bf", "#14b8a6", "#a3e635", "#071512", "#0c1f1a");
+        emerald.stops[2] = flowStop("#60a5fa", "#3b82f6", "#34d399", "#071018", "#0c1a26");
+        emerald.stops[3] = emerald.stops[0];
+        emerald.surface2 = QColor(QStringLiteral("#112520"));
+        emerald.surface3 = QColor(QStringLiteral("#18332c"));
+        emerald.border = QColor(QStringLiteral("#21463c"));
+        emerald.text = QColor(QStringLiteral("#e8f7f1"));
+        emerald.muted = QColor(QStringLiteral("#93b8aa"));
+        emerald.accentInk = QColor(QStringLiteral("#04251a"));
+        emerald.danger = QColor(QStringLiteral("#fb7185"));
+        out.append(emerald);
+
+        FlowTheme neon;
+        neon.key = QStringLiteral("neon-wave");
+        neon.durationMs = 20000;
+        neon.stops[0] = flowStop("#f472b6", "#ec4899", "#818cf8", "#12061a", "#1a0c26");
+        neon.stops[1] = flowStop("#818cf8", "#6366f1", "#22d3ee", "#0b0a22", "#111030");
+        neon.stops[2] = flowStop("#22d3ee", "#06b6d4", "#f472b6", "#06141f", "#0b1e2c");
+        neon.stops[3] = neon.stops[0];
+        neon.surface2 = QColor(QStringLiteral("#231233"));
+        neon.surface3 = QColor(QStringLiteral("#2e1a42"));
+        neon.border = QColor(QStringLiteral("#3b2454"));
+        neon.text = QColor(QStringLiteral("#f2ebff"));
+        neon.muted = QColor(QStringLiteral("#b3a2cf"));
+        neon.accentInk = QColor(QStringLiteral("#2b0a1d"));
+        neon.danger = QColor(QStringLiteral("#fb7185"));
+        out.append(neon);
+
+        FlowTheme dawn;
+        dawn.key = QStringLiteral("dawn-flow");
+        dawn.light = true;
+        dawn.durationMs = 22000;
+        dawn.stops[0] = flowStop("#e11d48", "#be123c", "#7c3aed", "#faf3ea", "#fffdf9");
+        dawn.stops[1] = flowStop("#c026d3", "#a21caf", "#2563eb", "#f7edf9", "#fffaff");
+        dawn.stops[2] = flowStop("#0d9488", "#0f766e", "#6366f1", "#eef7f5", "#fbfffe");
+        dawn.stops[3] = dawn.stops[0];
+        dawn.surface2 = QColor(QStringLiteral("#f4ece0"));
+        dawn.surface3 = QColor(QStringLiteral("#ecdfce"));
+        dawn.border = QColor(QStringLiteral("#e0d2bd"));
+        dawn.text = QColor(QStringLiteral("#2c2620"));
+        dawn.muted = QColor(QStringLiteral("#75695b"));
+        dawn.accentInk = QColor(QStringLiteral("#ffffff"));
+        dawn.danger = QColor(QStringLiteral("#dc2626"));
+        out.append(dawn);
+
+        return out;
+    }();
+    return list;
+}
+
+} // namespace
+
+ClientTheme MainWindow::animatedThemeFrame(const QString &key, qint64 elapsedMs) const
+{
+    for (const FlowTheme &def : flowThemes()) {
+        if (def.key != key) {
+            continue;
+        }
+        const double phase = std::fmod(static_cast<double>(elapsedMs) / def.durationMs, 1.0);
+        int segment = 0;
+        if (phase >= 0.66) {
+            segment = 2;
+        } else if (phase >= 0.33) {
+            segment = 1;
+        }
+        const double t0 = segment * 0.33;
+        const double u = qBound(0.0, (phase - t0) / 0.33, 1.0);
+        // 与 CSS ease-in-out 近似的余弦缓动
+        const double eased = 0.5 - 0.5 * std::cos(3.14159265358979323846 * u);
+        const FlowStop &from = def.stops[segment];
+        const FlowStop &to = def.stops[segment + 1];
+        ClientTheme theme;
+        theme.key = def.key;
+        theme.light = def.light;
+        theme.animated = true;
+        theme.accent = themeMix(from.accent, to.accent, eased);
+        theme.accentDim = themeMix(from.accentDim, to.accentDim, eased);
+        theme.blue = themeMix(from.blue, to.blue, eased);
+        theme.bg = themeMix(from.bg, to.bg, eased);
+        theme.surface = themeMix(from.surface, to.surface, eased);
+        theme.surface2 = def.surface2;
+        theme.surface3 = def.surface3;
+        theme.border = def.border;
+        theme.text = def.text;
+        theme.muted = def.muted;
+        theme.accentInk = def.accentInk;
+        theme.danger = def.danger;
+        return theme;
+    }
+    return m_theme;
+}
+
+void MainWindow::tickThemeAnimation()
+{
+    if (m_themeAnimatedKey.isEmpty()) {
+        return;
+    }
+    const qint64 elapsed = m_themeClock.isValid() ? m_themeClock.elapsed() : 0;
+    applyClientTheme(animatedThemeFrame(m_themeAnimatedKey, elapsed));
+}
+
+QString MainWindow::clientThemeStyleSheet(const ClientTheme &t) const
+{
+    const QColor accentHover = themeMix(t.accent, QColor(255, 255, 255), 0.2);
+    const QColor blueHover = themeMix(t.blue, QColor(255, 255, 255), 0.2);
+    QString qss = QStringLiteral(
+        "QMainWindow{background:@BG@}"
+        "#sidebar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 @SURFACE@,stop:1 @BG@);"
+        "border-right:1px solid @BORDER@}"
+        "#logo{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @ACCENT@,stop:1 @BLUE@);"
+        "color:@INK@;border-radius:12px;font-size:17px;font-weight:800}"
+        "#brand{color:@TEXT@;font-size:14px;font-weight:700}"
+        "#tagline{color:@MUTED@;font-size:10px;letter-spacing:2px}"
+        "#divider{background:@BORDER@;border:none}"
+        "#group{color:@MUTED@;font-size:10px;font-weight:700;letter-spacing:1px;"
+        "padding:10px 8px 6px 8px}"
+        "#avatar{background:@SURFACE2@;color:@ACCENT@;border:1px solid @ACCENT35@;"
+        "border-radius:17px;font-size:13px;font-weight:700}"
+        "#avatar:hover{background:@SURFACE3@;border-color:@ACCENT@}"
+        "#capsule{text-align:left;padding:10px 14px;border:none;border-radius:19px;"
+        "background:transparent;color:@MUTED@;font-size:13px}"
+        "#capsule:hover{background:@TEXTHOVER@;color:@TEXT@}"
+        "#capsule:checked{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);color:@INK@;font-weight:700}"
+        "#capsule:checked:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 @ACCENT_HOVER@,stop:1 @BLUE_HOVER@)}"
+        "#moreToggle{text-align:left;padding:8px 12px;border:none;background:transparent;"
+        "color:@MUTED@;font-size:11px;border-radius:12px}"
+        "#moreToggle:hover{background:@TEXTHOVER@;color:@TEXT@}"
+        "#moreToggle:checked{color:@ACCENT@}"
+        "#moreBox{background:transparent}"
+        "#logout{text-align:left;padding:8px 12px;margin-top:6px;border:1px solid @BORDER@;"
+        "border-radius:12px;background:@TEXTFAINT@;color:@MUTED@;font-size:12px}"
+        "#logout:hover{background:@DANGER12@;border-color:@DANGER40@;color:@DANGER@}"
+        "#foot{color:@MUTED70@;font-size:10px;padding-top:10px}"
+        "#topProgress{background:transparent;border:none}"
+        "#topProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);border-radius:2px}"
+        "#musicBar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
+        "stop:0 @SURFACE2@,stop:1 @SURFACE@);border-top:1px solid @BORDER@}"
+        "#musicMark{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);color:@INK@;border-radius:10px;"
+        "font-size:16px;font-weight:700}"
+        "#musicTitle{color:@TEXT@;font-size:13px;font-weight:600}"
+        "#musicArtist{color:@MUTED@;font-size:11px}"
+        "#musicTime{color:@MUTED@;font-size:11px}"
+        "#musicPlay{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);color:@INK@;border:none;border-radius:18px;"
+        "font-size:14px;font-weight:700}"
+        "#musicPlay:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 @ACCENT_HOVER@,stop:1 @BLUE_HOVER@)}"
+        "#musicGhost{background:transparent;border:none;color:@MUTED@;font-size:13px;"
+        "border-radius:15px}"
+        "#musicGhost:hover{background:@TEXT10@;color:@TEXT@}"
+        "#musicSeek::groove:horizontal{height:4px;background:@MUTED24@;"
+        "border-radius:2px}"
+        "#musicSeek::sub-page:horizontal{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 @ACCENT_DIM@,stop:1 @BLUE@);border-radius:2px}"
+        "#musicSeek::add-page:horizontal{background:transparent}"
+        "#musicSeek::handle:horizontal{width:12px;height:12px;margin:-4px 0;"
+        "border-radius:6px;background:@ACCENT@}"
+        "#musicVolume::groove:horizontal{height:4px;background:@MUTED24@;"
+        "border-radius:2px}"
+        "#musicVolume::sub-page:horizontal{background:@ACCENT@;border-radius:2px}"
+        "#musicVolume::add-page:horizontal{background:transparent}"
+        "#musicVolume::handle:horizontal{width:10px;height:10px;margin:-3px 0;"
+        "border-radius:5px;background:@MUTED@}"
+        "QScrollBar:vertical{background:transparent;width:6px;margin:2px 0}"
+        "QScrollBar::handle:vertical{background:@MUTED30@;"
+        "border-radius:3px;min-height:32px}"
+        "QScrollBar::handle:vertical:hover{background:@MUTED50@}"
+        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
+        "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}"
+        "QStatusBar{background:@SURFACE@;color:@MUTED@;"
+        "border-top:1px solid @BORDER@}");
+
+    qss.replace(QStringLiteral("@SURFACE2@"), themeHex(t.surface2));
+    qss.replace(QStringLiteral("@SURFACE3@"), themeHex(t.surface3));
+    qss.replace(QStringLiteral("@SURFACE@"), themeHex(t.surface));
+    qss.replace(QStringLiteral("@BORDER@"), themeHex(t.border));
+    qss.replace(QStringLiteral("@ACCENT_HOVER@"), themeHex(accentHover));
+    qss.replace(QStringLiteral("@BLUE_HOVER@"), themeHex(blueHover));
+    qss.replace(QStringLiteral("@ACCENT_DIM@"), themeHex(t.accentDim));
+    qss.replace(QStringLiteral("@ACCENT35@"), themeRgba(t.accent, 0.35));
+    qss.replace(QStringLiteral("@ACCENT@"), themeHex(t.accent));
+    qss.replace(QStringLiteral("@BLUE@"), themeHex(t.blue));
+    qss.replace(QStringLiteral("@INK@"), themeHex(t.accentInk));
+    qss.replace(QStringLiteral("@TEXT10@"), themeRgba(t.text, 0.10));
+    qss.replace(QStringLiteral("@TEXTHOVER@"), themeRgba(t.text, 0.08));
+    qss.replace(QStringLiteral("@TEXTFAINT@"), themeRgba(t.text, 0.05));
+    qss.replace(QStringLiteral("@TEXT@"), themeHex(t.text));
+    qss.replace(QStringLiteral("@MUTED70@"), themeRgba(t.muted, 0.72));
+    qss.replace(QStringLiteral("@MUTED50@"), themeRgba(t.muted, 0.50));
+    qss.replace(QStringLiteral("@MUTED30@"), themeRgba(t.muted, 0.30));
+    qss.replace(QStringLiteral("@MUTED24@"), themeRgba(t.muted, 0.24));
+    qss.replace(QStringLiteral("@MUTED@"), themeHex(t.muted));
+    qss.replace(QStringLiteral("@DANGER40@"), themeRgba(t.danger, 0.40));
+    qss.replace(QStringLiteral("@DANGER12@"), themeRgba(t.danger, 0.12));
+    qss.replace(QStringLiteral("@DANGER@"), themeHex(t.danger));
+    qss.replace(QStringLiteral("@BG@"), themeHex(t.bg));
+    return qss;
+}
+
+void MainWindow::updateTrayMenuTheme()
+{
+    if (!m_trayMenu) {
+        return;
+    }
+    const ClientTheme &t = m_theme;
+    QString qss = QStringLiteral(
+        "QMenu#trayMenu{background:@SURFACE2@;border:1px solid @BORDER@;"
+        "border-radius:12px;padding:8px}"
+        "QMenu#trayMenu::item{padding:8px 28px 8px 16px;margin:2px 6px;border-radius:8px;"
+        "color:@TEXT@;font-size:13px}"
+        "QMenu#trayMenu::item:selected{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);color:@INK@;font-weight:600}"
+        "QMenu#trayMenu::item:disabled{color:@MUTED@;background:transparent}"
+        "QMenu#trayMenu::separator{height:1px;background:@BORDER@;margin:6px 12px}"
+        "QMenu#trayMenu::indicator{width:14px;height:14px;border-radius:4px;"
+        "border:1px solid @MUTED50@;background:transparent;margin-left:4px}"
+        "QMenu#trayMenu::indicator:checked{background:@ACCENT@;border-color:@ACCENT@}"
+        "QLabel#trayBrand{color:@ACCENT@;font-size:12px;font-weight:700;letter-spacing:1px;"
+        "padding:6px 14px 4px 14px}");
+    qss.replace(QStringLiteral("@SURFACE2@"), themeHex(t.surface2));
+    qss.replace(QStringLiteral("@BORDER@"), themeHex(t.border));
+    qss.replace(QStringLiteral("@ACCENT@"), themeHex(t.accent));
+    qss.replace(QStringLiteral("@BLUE@"), themeHex(t.blue));
+    qss.replace(QStringLiteral("@INK@"), themeHex(t.accentInk));
+    qss.replace(QStringLiteral("@TEXT@"), themeHex(t.text));
+    qss.replace(QStringLiteral("@MUTED50@"), themeRgba(t.muted, 0.45));
+    qss.replace(QStringLiteral("@MUTED@"), themeHex(t.muted));
+    m_trayMenu->setStyleSheet(qss);
+}
+
+void MainWindow::applyClientTheme(const ClientTheme &theme, bool force)
+{
+    const bool same = theme.key == m_theme.key && theme.light == m_theme.light
+        && theme.animated == m_theme.animated && theme.bg == m_theme.bg
+        && theme.surface == m_theme.surface && theme.surface2 == m_theme.surface2
+        && theme.surface3 == m_theme.surface3 && theme.border == m_theme.border
+        && theme.text == m_theme.text && theme.muted == m_theme.muted
+        && theme.accent == m_theme.accent && theme.accentDim == m_theme.accentDim
+        && theme.accentInk == m_theme.accentInk && theme.blue == m_theme.blue
+        && theme.danger == m_theme.danger;
+    if (!force && same) {
+        return;
+    }
+    const bool toneChanged = force || theme.light != m_theme.light || theme.bg != m_theme.bg;
+    m_theme = theme;
+    setStyleSheet(clientThemeStyleSheet(theme));
+    if (m_logoGlow) {
+        m_logoGlow->setColor(
+            QColor(theme.accent.red(), theme.accent.green(), theme.accent.blue(), 130));
+    }
+    // 动态主题逐帧刷新时托盘菜单通常是隐藏的，等展开前再按当前配色重刷一次。
+    if (!theme.animated || (m_trayMenu && m_trayMenu->isVisible())) {
+        updateTrayMenuTheme();
+    }
+    if (toneChanged) {
+        applyTitleBarTheme();
+    }
+}
+
+void MainWindow::applyShellTheme(const QJsonObject &theme)
+{
+    const QString key = theme.value(QStringLiteral("key")).toString().trimmed().toLower();
+    const QJsonObject colors = theme.value(QStringLiteral("colors")).toObject();
+    if (key.isEmpty() && colors.isEmpty()) {
+        return;
+    }
+
+    // 其他设备改了后台外观后，让网页重载一次拿到新样式，原生与页面保持一致。
+    if (!key.isEmpty()) {
+        if (!m_siteThemeKey.isEmpty() && key != m_siteThemeKey) {
+            m_siteThemeKey = key;
+            QTimer::singleShot(0, this, [this]() {
+                if (m_view && !m_showingError) {
+                    m_view->reload();
+                }
+            });
+        } else {
+            m_siteThemeKey = key;
+        }
+    }
+
+    if (theme.value(QStringLiteral("animated")).toBool(false)) {
+        m_themeAnimatedKey = key;
+        if (!m_themeTimer) {
+            m_themeTimer = new QTimer(this);
+            m_themeTimer->setInterval(120);
+            connect(m_themeTimer, &QTimer::timeout, this, &MainWindow::tickThemeAnimation);
+        }
+        m_themeClock.restart();
+        m_themeTimer->start();
+        tickThemeAnimation();
+        return;
+    }
+
+    if (m_themeTimer) {
+        m_themeTimer->stop();
+    }
+    m_themeAnimatedKey.clear();
+
+    ClientTheme next;
+    next.key = key.isEmpty() ? QStringLiteral("classic") : key;
+    next.light = theme.value(QStringLiteral("light")).toBool(false);
+    next.animated = false;
+    auto pick = [&colors](const char *name, const QColor &fallback) {
+        const QString value = colors.value(QString::fromLatin1(name)).toString().trimmed();
+        if (value.startsWith(QLatin1Char('#'))) {
+            const QColor parsed(value);
+            if (parsed.isValid()) {
+                return parsed;
+            }
+        }
+        return fallback;
+    };
+    next.bg = pick("bg", next.bg);
+    next.surface = pick("surface", next.surface);
+    next.surface2 = pick("surface2", next.surface2);
+    next.surface3 = pick("surface3", next.surface3);
+    next.border = pick("border", next.border);
+    next.text = pick("text", next.text);
+    next.muted = pick("muted", next.muted);
+    next.accent = pick("accent", next.accent);
+    next.accentDim = pick("accentDim", next.accentDim);
+    next.accentInk = pick("accentInk", next.accentInk);
+    next.blue = pick("blue", next.blue);
+    next.danger = pick("danger", next.danger);
+    applyClientTheme(next);
+}
+
+void MainWindow::pollSiteTheme()
+{
+    if (!m_network || m_homeUrl.isEmpty()) {
+        return;
+    }
+    QUrl url = m_homeUrl;
+    url.setPath(QStringLiteral("/api/site/theme"));
+    url.setQuery(QString());
+    url.setFragment(QString());
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
+                         QNetworkRequest::AlwaysNetwork);
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            return;
+        }
+        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+        if (!doc.isObject()) {
+            return;
+        }
+        const QJsonObject obj = doc.object();
+        if (!obj.value(QStringLiteral("ok")).toBool(false)) {
+            return;
+        }
+        applyShellTheme(obj);
+    });
 }
 
 void MainWindow::refreshShell()
@@ -1428,6 +1881,12 @@ void MainWindow::applyShell(const QJsonObject &data)
     m_userUrl = data.value(QStringLiteral("user")).toString();
     if (m_logoutButton) {
         m_logoutButton->setVisible(data.value(QStringLiteral("loggedIn")).toBool(false));
+    }
+
+    // 站点外观预设跟随页面：侧栏、底部播放条、状态栏与标题栏一起换肤。
+    const QJsonObject theme = data.value(QStringLiteral("theme")).toObject();
+    if (!theme.isEmpty()) {
+        applyShellTheme(theme);
     }
 
     const QJsonArray nav = data.value(QStringLiteral("nav")).toArray();
@@ -1641,27 +2100,14 @@ void MainWindow::buildTrayMenu()
 {
     auto *menu = new QMenu(this);
     menu->setObjectName(QStringLiteral("trayMenu"));
-    // 与主界面同色系的深色面板，悬停用品牌青蓝渐变。
-    menu->setStyleSheet(QStringLiteral(
-        "QMenu#trayMenu{background:#0e1c30;border:1px solid rgba(148,163,184,.18);"
-        "border-radius:12px;padding:8px}"
-        "QMenu#trayMenu::item{padding:8px 28px 8px 16px;margin:2px 6px;border-radius:8px;"
-        "color:#cbd5e1;font-size:13px}"
-        "QMenu#trayMenu::item:selected{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #0ea5e9);color:#04211f;font-weight:600}"
-        "QMenu#trayMenu::item:disabled{color:#5b6b82;background:transparent}"
-        "QMenu#trayMenu::separator{height:1px;background:rgba(148,163,184,.14);"
-        "margin:6px 12px}"
-        "QMenu#trayMenu::indicator{width:14px;height:14px;border-radius:4px;"
-        "border:1px solid rgba(148,163,184,.45);background:transparent;margin-left:4px}"
-        "QMenu#trayMenu::indicator:checked{background:#2dd4bf;border-color:#2dd4bf}"));
     m_trayMenu = menu;
+    // 与主界面同主题色系，悬停用品牌主色到辅色的渐变；展开前按当前主题重刷一次。
+    updateTrayMenuTheme();
+    connect(menu, &QMenu::aboutToShow, this, [this]() { updateTrayMenuTheme(); });
 
     auto *header = new QWidgetAction(menu);
     auto *brand = new QLabel(QStringLiteral("静水空间 · JSSpace"), menu);
-    brand->setStyleSheet(QStringLiteral(
-        "color:#7dd3fc;font-size:12px;font-weight:700;letter-spacing:1px;"
-        "padding:6px 14px 4px 14px"));
+    brand->setObjectName(QStringLiteral("trayBrand"));
     header->setDefaultWidget(brand);
     menu->addAction(header);
 
