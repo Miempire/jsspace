@@ -144,7 +144,7 @@ class MainActivity : AudioServiceActivity() {
         val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.trim().orEmpty()
         val uris = ArrayList<Uri>()
         if (action == Intent.ACTION_SEND) {
-            val stream = if (Build.VERSION.SDK_INT >= 33) {
+            val stream: Uri? = if (Build.VERSION.SDK_INT >= 33) {
                 intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             } else {
                 @Suppress("DEPRECATION")
@@ -154,7 +154,7 @@ class MainActivity : AudioServiceActivity() {
                 uris.add(stream)
             }
         } else {
-            val list = if (Build.VERSION.SDK_INT >= 33) {
+            val list: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= 33) {
                 intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
             } else {
                 @Suppress("DEPRECATION")

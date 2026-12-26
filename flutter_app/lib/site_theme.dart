@@ -322,7 +322,7 @@ class SiteTheme {
         return;
       }
       final data = Map<String, dynamic>.from(decoded);
-      final key = (data['key'] ?? '').toString().trimmed().toLowerCase();
+      final key = (data['key'] ?? '').toString().trim().toLowerCase();
       final animated = data['animated'] == true;
       final light = data['light'] == true;
       final base = SitePalette.byKey(key);
