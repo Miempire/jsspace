@@ -1,6 +1,7 @@
 #include "video_player.h"
 
 #include "mdk_video_widget.h"
+#include "proxy/proxy_ui.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -105,31 +106,8 @@ VideoPlayerDialog::VideoPlayerDialog(QWidget *parent)
     row->addWidget(closeButton);
     outer->addWidget(bar);
 
-    setStyleSheet(QStringLiteral(
-        "QDialog{background:#0b1220}"
-        "#videoBar{background:#0f1d31;border-top:1px solid rgba(148,163,184,.18)}"
-        "#videoTitle{color:#e2e8f0;font-size:13px;font-weight:600}"
-        "#videoTime{color:#94a3b8;font-size:11px}"
-        "#videoMuted{color:#64748b;font-size:11px}"
-        "#videoPlay{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
-        "stop:0 #2dd4bf,stop:1 #0ea5e9);color:#04211f;border:none;border-radius:17px;"
-        "font-size:13px;font-weight:700}"
-        "#videoGhost{background:#17263c;border:1px solid rgba(148,163,184,.24);"
-        "color:#cbd5e1;font-size:12px;border-radius:8px;padding:6px 12px}"
-        "#videoGhost:hover{background:#1e3350;border-color:#38bdf8}"
-        "#videoSeek::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
-        "border-radius:2px}"
-        "#videoSeek::sub-page:horizontal{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #38bdf8);border-radius:2px}"
-        "#videoSeek::add-page:horizontal{background:transparent}"
-        "#videoSeek::handle:horizontal{width:12px;height:12px;margin:-4px 0;"
-        "border-radius:6px;background:#2dd4bf}"
-        "#videoVolume::groove:horizontal{height:4px;background:rgba(148,163,184,.24);"
-        "border-radius:2px}"
-        "#videoVolume::sub-page:horizontal{background:#2dd4bf;border-radius:2px}"
-        "#videoVolume::add-page:horizontal{background:transparent}"
-        "#videoVolume::handle:horizontal{width:10px;height:10px;margin:-3px 0;"
-        "border-radius:5px;background:#94a3b8}"));
+    // 原生视频播放器跟随站点当前外观。
+    applyProxyTheme(this);
 
     connect(m_playButton, &QPushButton::clicked, this, &VideoPlayerDialog::togglePlayback);
     connect(fullButton, &QPushButton::clicked, this, [this]() {

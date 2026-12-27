@@ -16,6 +16,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "proxy/proxy_ui.h"
 #include "stem/stem_dialog.h"
 
 namespace {
@@ -77,18 +78,12 @@ void LocalMusicDialog::setupUi()
         QStringLiteral("本机曲目只在你自己的设备上播放；分轨在本机完成，音频不会上传。"),
         this);
     m_hint->setWordWrap(true);
-    m_hint->setStyleSheet(QStringLiteral("color:#64748b;font-size:12px;"));
+    m_hint->setObjectName(QStringLiteral("hint"));
     root->addWidget(m_hint);
 
     m_list = new QListWidget(this);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setAlternatingRowColors(true);
-    // 交替行必须显式给深色，否则会落回系统浅色调色板（偶数行发白）。
-    m_list->setStyleSheet(QStringLiteral(
-        "QListWidget{background:#0a1421;alternate-background-color:#0c1828;"
-        "border:1px solid rgba(148,163,184,.18);border-radius:10px;color:#dbe6f2;"
-        "selection-background-color:#14395c;outline:none;}"
-        "QListWidget::item{padding:8px 10px;}"));
     connect(m_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
         playPath(selectedPath());
     });
@@ -165,21 +160,8 @@ void LocalMusicDialog::setupUi()
     connect(m_tick, &QTimer::timeout, this, [this]() { updateTransport(); });
     m_tick->start();
 
-    setStyleSheet(QStringLiteral(
-        "QDialog{background:#0f172a}"
-        "QLabel{color:#cbd5e1}"
-        "QListWidget{background:#111c2f;color:#e2e8f0;border:1px solid rgba(148,163,184,.18);"
-        "border-radius:10px;padding:4px}"
-        "QListWidget::item{padding:8px 6px;border-radius:8px}"
-        "QListWidget::item:selected{background:#1e3350;color:#f8fafc}"
-        "QPushButton{background:rgba(148,163,184,.14);color:#e2e8f0;border:none;"
-        "border-radius:9px;padding:8px 14px}"
-        "QPushButton:hover{background:rgba(148,163,184,.24)}"
-        "QPushButton:disabled{color:#64748b;background:rgba(148,163,184,.08)}"
-        "QSlider::groove:horizontal{height:4px;background:#1e293b;border-radius:2px}"
-        "QSlider::handle:horizontal{width:12px;margin:-4px 0;border-radius:6px;"
-        "background:#2dd4bf}"
-        "QSlider::sub-page:horizontal{background:#0ea5e9;border-radius:2px}"));
+    // 跟随站点外观：统一主题样式表覆盖对话框、列表、按钮与滑块。
+    applyProxyTheme(this);
 }
 
 void LocalMusicDialog::loadLibrary()

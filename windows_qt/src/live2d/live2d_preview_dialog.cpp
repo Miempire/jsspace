@@ -3,6 +3,8 @@
 #include "lpk_import.h"
 #include "live2d_window.h"
 
+#include "../proxy/proxy_ui.h"
+
 #include <QApplication>
 #include <QCursor>
 #include <QCheckBox>
@@ -22,6 +24,7 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -91,27 +94,8 @@ Live2DPreviewDialog::~Live2DPreviewDialog() = default;
 
 void Live2DPreviewDialog::buildUi()
 {
-    setStyleSheet(QStringLiteral(
-        "QDialog{background:#0b1220}"
-        "QLabel{color:#cbd5e1;font-size:12px}"
-        "#stage{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #10203a,stop:1 #0a1526);"
-        "border:1px solid rgba(148,163,184,.18);border-radius:14px}"
-        "#info{color:#94a3b8;font-size:11px}"
-        "#status{color:#7dd3fc;font-size:11px}"
-        "#statusError{color:#fca5a5;font-size:11px}"
-        "QComboBox,QSpinBox{background:#152238;color:#e2e8f0;border:1px solid "
-        "rgba(148,163,184,.24);border-radius:8px;padding:4px 8px;min-height:22px}"
-        "QPushButton{background:rgba(148,163,184,.12);color:#e2e8f0;border:1px solid "
-        "rgba(148,163,184,.22);border-radius:9px;padding:6px 12px}"
-        "QPushButton:hover{background:rgba(148,163,184,.2)}"
-        "QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #14b8a6,"
-        "stop:1 #0ea5e9);color:#04211f;font-weight:700;border:none}"
-        "QCheckBox{color:#cbd5e1;font-size:12px}"
-        "QSlider::groove:horizontal{height:4px;background:rgba(148,163,184,.24);border-radius:2px}"
-        "QSlider::sub-page:horizontal{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-        "stop:0 #14b8a6,stop:1 #38bdf8);border-radius:2px}"
-        "QSlider::handle:horizontal{width:12px;height:12px;margin:-5px 0;border-radius:6px;"
-        "background:#38bdf8}"));
+    // 桌宠预览窗口与站点当前外观保持一致。
+    applyProxyTheme(this);
 
     auto *root = new QHBoxLayout(this);
     root->setContentsMargins(14, 14, 14, 14);
@@ -379,9 +363,11 @@ void Live2DPreviewDialog::importLpk()
 
 void Live2DPreviewDialog::setStatus(const QString &text, bool error)
 {
-    m_statusLabel->setObjectName(error ? QStringLiteral("statusError")
-                                       : QStringLiteral("status"));
-    m_statusLabel->setStyleSheet(error ? QStringLiteral("color:#fca5a5;font-size:11px")
-                                       : QStringLiteral("color:#7dd3fc;font-size:11px"));
+    const QString name = error ? QStringLiteral("statusError") : QStringLiteral("status");
+    if (m_statusLabel->objectName() != name) {
+        m_statusLabel->setObjectName(name);
+        m_statusLabel->style()->unpolish(m_statusLabel);
+        m_statusLabel->style()->polish(m_statusLabel);
+    }
     m_statusLabel->setText(text);
 }

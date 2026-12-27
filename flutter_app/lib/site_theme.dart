@@ -179,11 +179,32 @@ class SitePalette {
   }
 
   static Color? _parseColor(Object? raw) {
-    final text = (raw ?? '').toString().trim();
-    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(text)) {
+    final text = (raw ?? '').toString().trim().toLowerCase();
+    if (text.isEmpty) {
       return null;
     }
-    return Color(int.parse(text.substring(1), radix: 16) | 0xFF000000);
+    if (text.startsWith('#')) {
+      var hex = text.substring(1);
+      if (hex.length == 3) {
+        hex = hex.split('').map((c) => '$c$c').join();
+      }
+      if (hex.length == 8) {
+        hex = hex.substring(0, 6);
+      }
+      if (hex.length == 6 && RegExp(r'^[0-9a-f]{6}$').hasMatch(hex)) {
+        return Color(int.parse(hex, radix: 16) | 0xFF000000);
+      }
+      return null;
+    }
+    // 兼容浏览器计算样式里的 rgb(r, g, b) / rgba(r, g, b, a) 写法。
+    final match =
+        RegExp(r'^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})').firstMatch(text);
+    if (match != null) {
+      int channel(String? value) => (int.tryParse(value ?? '') ?? 0).clamp(0, 255);
+      return Color.fromARGB(255, channel(match.group(1)), channel(match.group(2)),
+          channel(match.group(3)));
+    }
+    return null;
   }
 
   /// 用网页探测到的色值覆盖（站长自定义配色时生效）。
@@ -300,15 +321,25 @@ class SiteTheme {
   }
 
   /// 启动时直接向站点拉一次当前外观，网页还没加载完原生界面就能用上正确配色。
+  static bool _refreshing = false;
+
   static Future<void> refreshFromServer() async {
+    if (_refreshing) {
+      return;
+    }
+    _refreshing = true;
     try {
-      final res = await http
-          .get(Uri.parse('$kServerUrl/api/site/theme'))
-          .timeout(const Duration(seconds: 5));
+      final res = await http.get(
+        Uri.parse('$kServerUrl/api/site/theme'),
+        headers: const {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200 && res.body.isNotEmpty) {
         await applyProbe(res.body);
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _refreshing = false;
+    }
   }
 
   /// 网页探测脚本回传的当前外观。
@@ -325,10 +356,13 @@ class SiteTheme {
       final key = (data['key'] ?? '').toString().trim().toLowerCase();
       final animated = data['animated'] == true;
       final light = data['light'] == true;
+      final rawColors = data['colors'];
+      final colors = rawColors is Map ? rawColors : null;
+      if (key.isEmpty && (colors == null || colors.isEmpty)) {
+        return;
+      }
       final base = SitePalette.byKey(key);
-      final next = (animated || light)
-          ? base
-          : base.overrideColors(data['colors'] is Map ? data['colors'] as Map : null);
+      final next = (animated || light) ? base : base.overrideColors(colors);
       if (next.sameAs(sitePalette.value)) {
         return;
       }

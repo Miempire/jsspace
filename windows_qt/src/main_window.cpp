@@ -14,6 +14,7 @@
 #include "notifier.h"
 #include "proxy/proxy_service.h"
 #include "proxy/proxy_settings_dialog.h"
+#include "proxy/proxy_ui.h"
 #include "proxy/xray_core.h"
 #include "settings_dialog.h"
 #include "startup_trace.h"
@@ -38,6 +39,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QEvent>
 #include <cmath>
 #include <QDesktopServices>
 #include <QFile>
@@ -92,7 +94,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.17";
+constexpr char kAppVersion[] = "1.7.18";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -840,7 +842,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     // 站点外观在后台切换后，定时探测一次，让原生侧栏与网页跟着换肤。
     auto *themePoll = new QTimer(this);
-    themePoll->setInterval(45000);
+    themePoll->setInterval(15000);
     connect(themePoll, &QTimer::timeout, this, [this]() {
         if (m_pageReady && m_view && !m_showingError) {
             refreshShell();
@@ -855,9 +857,30 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    // 小程序中心是独立顶层窗口，主窗口销毁时一并关闭。
+    if (m_miniAppCenter) {
+        m_miniAppCenter->close();
+        m_miniAppCenter = nullptr;
+    }
     // 网页创建的桌面窗口/桌宠没有父窗口，需要主动关闭。
     closeCustomWindows();
     closePetWindows();
+}
+
+bool MainWindow::event(QEvent *event)
+{
+    // 窗口重新激活时立刻探测一次站点外观：在浏览器里改完风格切回客户端即可同步。
+    if (event && event->type() == QEvent::WindowActivate) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (now - m_lastThemePollMs > 3000) {
+            m_lastThemePollMs = now;
+            pollSiteTheme();
+            if (m_pageReady && m_view && !m_showingError) {
+                refreshShell();
+            }
+        }
+    }
+    return QMainWindow::event(event);
 }
 
 void MainWindow::buildWebView()
@@ -1262,15 +1285,22 @@ void MainWindow::buildShell()
     miniAppsButton->setToolTip(QStringLiteral("发现即点即用的小程序和在线小游戏"));
     connect(miniAppsButton, &QPushButton::clicked, this, [this]() {
         // 单一中心窗口，重复点击只激活现有窗口，不重复运行游戏音频。
-        if (auto *existing = findChild<MiniAppDialog *>(QStringLiteral("miniAppCenter"))) {
-            existing->showNormal();
-            existing->raise();
-            existing->activateWindow();
+        if (m_miniAppCenter) {
+            if (m_miniAppCenter->isMinimized()) {
+                m_miniAppCenter->showNormal();
+            }
+            m_miniAppCenter->show();
+            m_miniAppCenter->raise();
+            m_miniAppCenter->activateWindow();
             return;
         }
-        auto *dialog = new MiniAppDialog(m_homeUrl, this);
-        dialog->setObjectName(QStringLiteral("miniAppCenter"));
+        // 不传父窗口：独立顶层窗口，主窗口最小化/隐藏到托盘时不会被系统一起收起。
+        auto *dialog = new MiniAppDialog(m_homeUrl);
+        dialog->setWindowIcon(makeAppIcon());
+        m_miniAppCenter = dialog;
         dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
     });
     side->addWidget(miniAppsButton);
 
@@ -1713,6 +1743,15 @@ void MainWindow::updateTrayMenuTheme()
     qss.replace(QStringLiteral("@MUTED50@"), themeRgba(t.muted, 0.45));
     qss.replace(QStringLiteral("@MUTED@"), themeHex(t.muted));
     m_trayMenu->setStyleSheet(qss);
+    // 代理子菜单与托盘菜单保持一致（选择器改成通用 QMenu）。
+    const QString subMenuQss =
+        qss.replace(QStringLiteral("QMenu#trayMenu"), QStringLiteral("QMenu"));
+    if (m_proxyMenu) {
+        m_proxyMenu->setStyleSheet(subMenuQss);
+    }
+    if (m_proxyNodesMenu) {
+        m_proxyNodesMenu->setStyleSheet(subMenuQss);
+    }
 }
 
 void MainWindow::applyClientTheme(const ClientTheme &theme, bool force)
@@ -1742,6 +1781,38 @@ void MainWindow::applyClientTheme(const ClientTheme &theme, bool force)
     if (toneChanged) {
         applyTitleBarTheme();
     }
+    // 原生对话框（设置、代理、小应用中心、本地音乐、视频播放器等）一起跟随当前主题。
+    UiThemeColors ui;
+    ui.light = theme.light;
+    ui.animated = theme.animated;
+    ui.bg = theme.bg;
+    ui.surface = theme.surface;
+    ui.surface2 = theme.surface2;
+    ui.surface3 = theme.surface3;
+    ui.border = theme.border;
+    ui.text = theme.text;
+    ui.muted = theme.muted;
+    ui.accent = theme.accent;
+    ui.accentDim = theme.accentDim;
+    ui.accentInk = theme.accentInk;
+    ui.blue = theme.blue;
+    ui.danger = theme.danger;
+    setUiTheme(ui);
+}
+
+void MainWindow::reloadForThemeChange()
+{
+    if (m_themeReloadPending) {
+        return;
+    }
+    m_themeReloadPending = true;
+    // 合并短时间内的多次变化，避免一次保存触发连续重载。
+    QTimer::singleShot(700, this, [this]() {
+        m_themeReloadPending = false;
+        if (m_view && !m_showingError) {
+            m_view->reload();
+        }
+    });
 }
 
 void MainWindow::applyShellTheme(const QJsonObject &theme)
@@ -1752,28 +1823,35 @@ void MainWindow::applyShellTheme(const QJsonObject &theme)
         return;
     }
 
-    // 其他设备改了后台外观后，让网页重载一次拿到新样式，原生与页面保持一致。
-    if (!key.isEmpty()) {
-        if (!m_siteThemeKey.isEmpty() && key != m_siteThemeKey) {
-            m_siteThemeKey = key;
-            QTimer::singleShot(0, this, [this]() {
-                if (m_view && !m_showingError) {
-                    m_view->reload();
-                }
-            });
-        } else {
-            m_siteThemeKey = key;
+    // 预设 / 浅色 / 动态 / 实际色值任一变化：刷新原生界面，并让网页重载一次拿到新样式。
+    QJsonObject signatureObj;
+    signatureObj.insert(QStringLiteral("key"), key);
+    signatureObj.insert(QStringLiteral("light"), theme.value(QStringLiteral("light")).toBool(false));
+    signatureObj.insert(QStringLiteral("animated"), theme.value(QStringLiteral("animated")).toBool(false));
+    signatureObj.insert(QStringLiteral("colors"), colors);
+    const QString signature =
+        QString::fromUtf8(QJsonDocument(signatureObj).toJson(QJsonDocument::Compact));
+    if (!signature.isEmpty() && signature != m_siteThemeSignature) {
+        const bool first = m_siteThemeSignature.isEmpty();
+        m_siteThemeSignature = signature;
+        if (!first) {
+            reloadForThemeChange();
         }
     }
 
     if (theme.value(QStringLiteral("animated")).toBool(false)) {
+        const bool keyChanged =
+            m_themeAnimatedKey != key || !m_themeTimer || !m_themeTimer->isActive();
         m_themeAnimatedKey = key;
         if (!m_themeTimer) {
             m_themeTimer = new QTimer(this);
             m_themeTimer->setInterval(120);
             connect(m_themeTimer, &QTimer::timeout, this, &MainWindow::tickThemeAnimation);
         }
-        m_themeClock.restart();
+        // 只在切换到新的动态主题时重置动画时钟，避免定时探测打断正在播放的渐变。
+        if (keyChanged || !m_themeClock.isValid()) {
+            m_themeClock.restart();
+        }
         m_themeTimer->start();
         tickThemeAnimation();
         return;
@@ -1818,6 +1896,7 @@ void MainWindow::pollSiteTheme()
     if (!m_network || m_homeUrl.isEmpty()) {
         return;
     }
+    m_lastThemePollMs = QDateTime::currentMSecsSinceEpoch();
     QUrl url = m_homeUrl;
     url.setPath(QStringLiteral("/api/site/theme"));
     url.setQuery(QString());
@@ -1839,6 +1918,16 @@ void MainWindow::pollSiteTheme()
         if (!obj.value(QStringLiteral("ok")).toBool(false)) {
             return;
         }
+        // 布局 / 列表 / 播放器 / 视频展示方式变化也要重载网页，页面才会应用新的 body 类。
+        const QString layoutSignature =
+            obj.value(QStringLiteral("layout")).toString() + QLatin1Char('|')
+            + obj.value(QStringLiteral("postDisplay")).toString() + QLatin1Char('|')
+            + obj.value(QStringLiteral("musicPlayer")).toString() + QLatin1Char('|')
+            + obj.value(QStringLiteral("videoDisplay")).toString();
+        if (!m_siteLayoutSignature.isEmpty() && layoutSignature != m_siteLayoutSignature) {
+            reloadForThemeChange();
+        }
+        m_siteLayoutSignature = layoutSignature;
         applyShellTheme(obj);
     });
 }

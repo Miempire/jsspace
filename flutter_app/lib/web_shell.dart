@@ -314,6 +314,8 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   String _userProfileUrl = '';
   String? _pendingLaunchUrl;
   Timer? _pushTimer;
+  /// 站点外观轮询：在别的设备切换风格后，底部导航与原生界面自动跟上。
+  Timer? _themeTimer;
   /// 原生音乐播放进度回传网页的定时器。
   Timer? _musicTimer;
   bool _pushChecking = false;
@@ -373,6 +375,11 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
     // 接收系统分享面板发来的文本、图片、视频与文件。
     ShareReceiver.init(onShare: _handleShare);
     _startPushPolling();
+    // 每 30 秒拉一次站点外观；切页、回到前台时也会立即刷新。
+    _themeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => SiteTheme.refreshFromServer(),
+    );
     // 原生播放器接管音乐后，网页只能靠这条通道拿到进度与控制状态。
     _musicTimer = Timer.periodic(
       const Duration(milliseconds: 500),
@@ -497,12 +504,26 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkPushNow();
+      SiteTheme.refreshFromServer();
+      _probeTheme();
     }
+  }
+
+  /// 立即读取当前网页的 body 主题类与计算色值，回传原生侧刷新配色。
+  Future<void> _probeTheme() async {
+    final controller = _controller;
+    if (controller == null) {
+      return;
+    }
+    try {
+      await controller.evaluateJavascript(source: _themeProbeScript);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _pushTimer?.cancel();
+    _themeTimer?.cancel();
     _musicTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -511,6 +532,11 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   String _urlFor(int index) => _base.resolve(_tabs[index].path).toString();
 
   Future<void> _selectTab(int index) async {
+    // 切页时顺手同步一次站点外观，刚在网页后台改过风格也能立刻生效。
+    unawaited(SiteTheme.refreshFromServer());
+    if (!_tabs[index].local) {
+      unawaited(_probeTheme());
+    }
     if (_tabs[index].local) {
       setState(() {
         _tabIndex = index;
@@ -1035,20 +1061,53 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 label: const Text('AI 分轨'),
               )
             : null,
+        // 底部导航直接由站点配色驱动：站点切换风格后立即换成对应深色系，不依赖主题默认值。
         bottomNavigationBar: Platform.isMacOS
             ? null
-            : NavigationBar(
-                height: 76,
-                elevation: 0,
-                backgroundColor: colors.surfaceContainerLow,
-                indicatorColor: colors.primaryContainer,
-                selectedIndex: _tabIndex,
-                onDestinationSelected: _selectTab,
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                destinations: [
-                  for (final tab in _tabs)
-                    NavigationDestination(icon: Icon(tab.icon), label: tab.label),
-                ],
+            : ValueListenableBuilder<SitePalette>(
+                valueListenable: sitePalette,
+                builder: (context, palette, _) {
+                  final baseTheme = Theme.of(context);
+                  return Theme(
+                    data: baseTheme.copyWith(
+                      navigationBarTheme: NavigationBarThemeData(
+                        height: 76,
+                        elevation: 0,
+                        backgroundColor: palette.surface,
+                        indicatorColor: palette.accentDim,
+                        surfaceTintColor: Colors.transparent,
+                        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                          final selected = states.contains(WidgetState.selected);
+                          return TextStyle(
+                            fontSize: 12,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? palette.accent : palette.muted,
+                          );
+                        }),
+                        iconTheme: WidgetStateProperty.resolveWith((states) {
+                          final selected = states.contains(WidgetState.selected);
+                          return IconThemeData(
+                            size: 24,
+                            color: selected ? palette.accentInk : palette.muted,
+                          );
+                        }),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      height: 76,
+                      elevation: 0,
+                      backgroundColor: palette.surface,
+                      indicatorColor: palette.accentDim,
+                      selectedIndex: _tabIndex,
+                      onDestinationSelected: _selectTab,
+                      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                      destinations: [
+                        for (final tab in _tabs)
+                          NavigationDestination(icon: Icon(tab.icon), label: tab.label),
+                      ],
+                    ),
+                  );
+                },
               ),
       ),
     );
@@ -1273,7 +1332,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.7.17',
+            '静水空间客户端 v1.7.18',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1343,7 +1402,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.7.17\n\n'
+          '静水空间客户端 v1.7.18\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

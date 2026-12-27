@@ -9,6 +9,7 @@
 #include <QList>
 #include <QMainWindow>
 #include <QPoint>
+#include <QPointer>
 #include <QRect>
 #include <QSet>
 #include <QString>
@@ -52,6 +53,7 @@ struct ClientTheme
     QColor danger{0xf8, 0x71, 0x71};
 };
 class JsspaceCefView;
+class MiniAppDialog;
 class CustomWindow;
 class PetWindow;
 class Live2DWindow;
@@ -76,6 +78,7 @@ public:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    bool event(QEvent *event) override;
 
 private:
     void buildBottomBar();
@@ -105,6 +108,8 @@ private:
 
     /// 解析页面探测到的主题信息并应用到原生界面。
     void applyShellTheme(const QJsonObject &theme);
+    /// 站点外观变化后合并触发一次网页重载。
+    void reloadForThemeChange();
     /// 拉取站点公开的外观接口，发现后台换了主题时同步原生界面并刷新网页。
     void pollSiteTheme();
     /// 应用一套原生界面配色（与当前一致时跳过重刷）。
@@ -254,6 +259,8 @@ private:
     QAction *m_forwardAction = nullptr;
     QAction *m_reloadAction = nullptr;
     QWidget *m_sidebar = nullptr;
+    /// 独立的小程序中心窗口：不设父窗口，主窗口隐藏到托盘时仍可独立显示。
+    QPointer<MiniAppDialog> m_miniAppCenter;
     QLabel *m_logoLabel = nullptr;
     QLabel *m_brandLabel = nullptr;
     QPushButton *m_avatarButton = nullptr;
@@ -271,7 +278,11 @@ private:
     QString m_shellSignature;
     /// 当前站点主题与原生界面配色。
     ClientTheme m_theme;
-    QString m_siteThemeKey;
+    /// 上一次见到的站点外观签名（预设 / 浅色 / 动态 / 色值）与布局签名。
+    QString m_siteThemeSignature;
+    QString m_siteLayoutSignature;
+    bool m_themeReloadPending = false;
+    qint64 m_lastThemePollMs = 0;
     QString m_themeAnimatedKey;
     QTimer *m_themeTimer = nullptr;
     QElapsedTimer m_themeClock;
