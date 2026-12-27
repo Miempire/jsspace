@@ -40,7 +40,6 @@ private:
     void buildTitleBar();
     void publishActive(bool active);
     void setStatusVisible(bool visible);
-    void applyNativeFrame();
     void applyDwmFrame();
     void applyThemeIcons();
     void setPinned(bool on);
@@ -69,6 +68,5 @@ private:
     QUrl m_storeUrl;
     bool m_pinned = false;
     bool m_statusWanted = true;
-    bool m_nativeFrameApplied = false;
     bool m_wasMaximized = false;
 };

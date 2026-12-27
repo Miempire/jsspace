@@ -1,6 +1,7 @@
 #include "miniapp_dialog.h"
 #include "cef_view.h"
 #include "proxy/proxy_ui.h"
+#include "titlebar_icons.h"
 
 #include <QAbstractButton>
 #include <QCloseEvent>
@@ -11,9 +12,6 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
@@ -39,83 +37,6 @@ constexpr int kDefaultWidth = 1120;
 constexpr int kDefaultHeight = 800;
 constexpr int kMinWidth = 560;
 constexpr int kMinHeight = 480;
-
-enum TitleIconKind
-{
-    IconPin,
-    IconPinOn,
-    IconMinimize,
-    IconMaximize,
-    IconRestore,
-    IconClose
-};
-
-/// 自绘标题栏按钮图标：矢量绘制，按 2 倍像素密度生成，深浅主题下按传入颜色重新着色。
-QIcon makeTitleIcon(TitleIconKind kind, const QColor &color)
-{
-    QIcon icon;
-    const int sizes[] = {16, 20, 24, 32};
-    for (int size : sizes) {
-        QPixmap pm(size * 2, size * 2);
-        pm.setDevicePixelRatio(2.0);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        const qreal s = static_cast<qreal>(size);
-        QPen pen(color, qMax(1.4, s * 0.085));
-        pen.setCapStyle(Qt::RoundCap);
-        pen.setJoinStyle(Qt::RoundJoin);
-        p.setPen(pen);
-        p.setBrush(Qt::NoBrush);
-        switch (kind) {
-        case IconMinimize:
-            p.drawLine(QPointF(s * 0.24, s * 0.5), QPointF(s * 0.76, s * 0.5));
-            break;
-        case IconMaximize:
-            p.drawRoundedRect(QRectF(s * 0.25, s * 0.25, s * 0.5, s * 0.5), s * 0.07, s * 0.07);
-            break;
-        case IconRestore: {
-            p.drawRoundedRect(QRectF(s * 0.22, s * 0.34, s * 0.44, s * 0.44), s * 0.06, s * 0.06);
-            p.drawLine(QPointF(s * 0.36, s * 0.34), QPointF(s * 0.36, s * 0.22));
-            p.drawLine(QPointF(s * 0.36, s * 0.22), QPointF(s * 0.78, s * 0.22));
-            p.drawLine(QPointF(s * 0.78, s * 0.22), QPointF(s * 0.78, s * 0.64));
-            p.drawLine(QPointF(s * 0.78, s * 0.64), QPointF(s * 0.66, s * 0.64));
-            break;
-        }
-        case IconClose:
-            p.drawLine(QPointF(s * 0.27, s * 0.27), QPointF(s * 0.73, s * 0.73));
-            p.drawLine(QPointF(s * 0.73, s * 0.27), QPointF(s * 0.27, s * 0.73));
-            break;
-        case IconPin:
-        case IconPinOn: {
-            // 图钉：帽檐 + 收腰 + 底座 + 针尖；开启置顶时填充强调色。
-            QPainterPath path;
-            path.moveTo(s * 0.36, s * 0.16);
-            path.lineTo(s * 0.64, s * 0.16);
-            path.lineTo(s * 0.64, s * 0.26);
-            path.lineTo(s * 0.55, s * 0.34);
-            path.lineTo(s * 0.55, s * 0.50);
-            path.lineTo(s * 0.70, s * 0.62);
-            path.lineTo(s * 0.70, s * 0.68);
-            path.lineTo(s * 0.30, s * 0.68);
-            path.lineTo(s * 0.30, s * 0.62);
-            path.lineTo(s * 0.45, s * 0.50);
-            path.lineTo(s * 0.45, s * 0.34);
-            path.lineTo(s * 0.36, s * 0.26);
-            path.closeSubpath();
-            if (kind == IconPinOn) {
-                p.setBrush(color);
-            }
-            p.drawPath(path);
-            p.drawLine(QPointF(s * 0.5, s * 0.68), QPointF(s * 0.5, s * 0.88));
-            break;
-        }
-        }
-        p.end();
-        icon.addPixmap(pm);
-    }
-    return icon;
-}
 
 #ifdef Q_OS_WIN
 // 旧版 SDK 头文件里可能缺少这些 Windows 11 的 DWM 属性常量，这里显式定义。
@@ -158,7 +79,10 @@ MiniAppDialog::MiniAppDialog(const QUrl &serverOrigin, QWidget *parent)
 {
     setAttribute(Qt::WA_DeleteOnClose);
     // 独立顶层窗口：不随主窗口最小化/隐藏到托盘一起收起。
-    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
+    // 不使用 Qt::FramelessWindowHint：保留系统框样式，让 Qt 走原生 ShowWindow(SW_MAXIMIZE)
+    // 最大化/还原与贴靠动画；系统标题栏由 WM_NCCALCSIZE 隐藏，标题栏区域自绘。
+    setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint
+                   | Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
     setObjectName(QStringLiteral("miniAppCenter"));
     setWindowTitle(QStringLiteral("小程序与小游戏 · 静水空间"));
     setSizeGripEnabled(false);
@@ -449,29 +373,15 @@ void MiniAppDialog::applyThemeIcons()
     }
     const UiThemeColors theme = currentUiTheme();
     const QColor ink = theme.text;
-    m_pinButton->setIcon(makeTitleIcon(m_pinned ? IconPinOn : IconPin, m_pinned ? theme.accent : ink));
-    m_minButton->setIcon(makeTitleIcon(IconMinimize, ink));
+    m_pinButton->setIcon(
+        makeTitleBarIcon(m_pinned ? TitleIconKind::PinOn : TitleIconKind::Pin,
+                         m_pinned ? theme.accent : ink));
+    m_minButton->setIcon(makeTitleBarIcon(TitleIconKind::Minimize, ink));
     m_maxButton->setIcon(
-        makeTitleIcon(isMaximized() || isFullScreen() ? IconRestore : IconMaximize, ink));
-    m_closeButton->setIcon(makeTitleIcon(IconClose, ink));
-}
-
-void MiniAppDialog::applyNativeFrame()
-{
-#ifdef Q_OS_WIN
-    const HWND hwnd = reinterpret_cast<HWND>(winId());
-    if (!hwnd) {
-        return;
-    }
-    // 保留系统框样式以拿到原生阴影、Win11 圆角、贴靠与最小化/最大化动画，
-    // 再通过 WM_NCCALCSIZE 让客户区铺满整个窗口，系统标题栏不会绘制出来。
-    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
-    style &= ~static_cast<LONG_PTR>(WS_POPUP);
-    style |= WS_THICKFRAME | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
-    SetWindowLongPtr(hwnd, GWL_STYLE, style);
-    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-#endif
+        makeTitleBarIcon(isMaximized() || isFullScreen() ? TitleIconKind::Restore
+                                                         : TitleIconKind::Maximize,
+                         ink));
+    m_closeButton->setIcon(makeTitleBarIcon(TitleIconKind::Close, ink));
 }
 
 void MiniAppDialog::applyDwmFrame()
@@ -525,11 +435,6 @@ void MiniAppDialog::hideEvent(QHideEvent *event)
 
 void MiniAppDialog::showEvent(QShowEvent *event)
 {
-    // 首次显示前先补回系统框样式，Qt 随后的显示流程会按新样式重算窗口区域。
-    if (!m_nativeFrameApplied) {
-        applyNativeFrame();
-        m_nativeFrameApplied = true;
-    }
     QDialog::showEvent(event);
     // 隐藏期间切换过主题时补一次样式，保证重新显示时与当前站点外观一致。
     applyProxyTheme(this);
@@ -624,9 +529,18 @@ bool MiniAppDialog::nativeEvent(const QByteArray &eventType, void *message, qint
                     if (bottom) { *result = HTBOTTOM; return true; }
                 }
                 // 标题栏空白/标题区域交给系统处理拖动、双击最大化与贴靠；按钮区域仍走客户区。
+                // 必须用 lParam 的屏幕坐标换算：CEF 子窗口会吞掉鼠标移动事件，
+                // QCursor::pos() 的缓存位置可能滞后，导致标题栏无法拖动。
                 if (m_titleBar && m_titleBar->isVisible()) {
-                    const QPoint local = m_titleBar->mapFromGlobal(QCursor::pos());
-                    if (m_titleBar->rect().contains(local)) {
+                    const qreal dpr = devicePixelRatioF() > 0 ? devicePixelRatioF() : 1.0;
+                    const QPoint offset = m_titleBar->mapTo(this, QPoint(0, 0));
+                    const QRect barRect(wr.left + qRound(offset.x() * dpr),
+                                        wr.top + qRound(offset.y() * dpr),
+                                        qRound(m_titleBar->width() * dpr),
+                                        qRound(m_titleBar->height() * dpr));
+                    if (barRect.contains(QPoint(pt.x, pt.y))) {
+                        const QPoint local(qRound((pt.x - barRect.left()) / dpr),
+                                           qRound((pt.y - barRect.top()) / dpr));
                         bool onButton = false;
                         for (QWidget *child = m_titleBar->childAt(local); child && child != m_titleBar;
                              child = child->parentWidget()) {

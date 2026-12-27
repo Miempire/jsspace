@@ -21,6 +21,7 @@
 #include "stem/stem_dialog.h"
 #include "local_music_dialog.h"
 #include "resumable_download.h"
+#include "titlebar_icons.h"
 #include "tools.h"
 #include "updater.h"
 #include "video_player.h"
@@ -39,6 +40,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QEvent>
 #include <cmath>
 #include <QDesktopServices>
 #include <QFile>
@@ -87,6 +89,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <windowsx.h>
 #include <dwmapi.h>
 #endif
 
@@ -94,6 +97,38 @@ namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
 constexpr char kAppVersion[] = "1.7.19";
+
+#ifdef Q_OS_WIN
+// Windows 11 的 DWM 属性常量（旧版 SDK 头文件里可能没有）。
+constexpr DWORD kDwmwaWindowCornerPreference = 33;
+constexpr DWORD kDwmwaBorderColor = 34;
+constexpr DWORD kDwmwaCaptionColor = 35;
+constexpr DWORD kDwmCornerRound = 2; // DWMWCP_ROUND
+
+/// 窗口 DPI：GetDpiForWindow 需要 Windows 10 1607+，动态取地址并回退到屏幕 DPI。
+UINT windowDpiFor(HWND hwnd)
+{
+    using GetDpiForWindowFn = UINT(WINAPI *)(HWND);
+    static const GetDpiForWindowFn fn = []() -> GetDpiForWindowFn {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        return user32 ? reinterpret_cast<GetDpiForWindowFn>(
+                            GetProcAddress(user32, "GetDpiForWindow"))
+                      : nullptr;
+    }();
+    if (fn) {
+        const UINT dpi = fn(hwnd);
+        if (dpi > 0) {
+            return dpi;
+        }
+    }
+    HDC dc = GetDC(nullptr);
+    const int dpi = dc ? GetDeviceCaps(dc, LOGPIXELSX) : 96;
+    if (dc) {
+        ReleaseDC(nullptr, dc);
+    }
+    return dpi > 0 ? static_cast<UINT>(dpi) : 96U;
+}
+#endif
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -866,6 +901,241 @@ MainWindow::~MainWindow()
     closePetWindows();
 }
 
+void MainWindow::buildTitleBar()
+{
+    m_titleBar = new QWidget(this);
+    m_titleBar->setObjectName(QStringLiteral("mainTitleBar"));
+    m_titleBar->setFixedHeight(40);
+    auto *row = new QHBoxLayout(m_titleBar);
+    row->setContentsMargins(10, 0, 6, 0);
+    row->setSpacing(8);
+
+    auto *mark = new QLabel(QStringLiteral("静"), m_titleBar);
+    mark->setObjectName(QStringLiteral("mainTitleMark"));
+    mark->setFixedSize(22, 22);
+    mark->setAlignment(Qt::AlignCenter);
+    mark->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    row->addWidget(mark);
+
+    m_windowTitleLabel = new QLabel(windowTitle(), m_titleBar);
+    m_windowTitleLabel->setObjectName(QStringLiteral("mainTitleText"));
+    m_windowTitleLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_windowTitleLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    row->addWidget(m_windowTitleLabel, 1);
+
+    auto makeButton = [this](const QString &name) {
+        auto *button = new QPushButton(m_titleBar);
+        button->setObjectName(name);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setFixedSize(34, 28);
+        button->setIconSize(QSize(16, 16));
+        return button;
+    };
+    m_winPinButton = makeButton(QStringLiteral("winPin"));
+    m_winPinButton->setCheckable(true);
+    m_winPinButton->setToolTip(QStringLiteral("置顶窗口"));
+    m_winMinButton = makeButton(QStringLiteral("winMin"));
+    m_winMinButton->setToolTip(QStringLiteral("最小化"));
+    m_winMaxButton = makeButton(QStringLiteral("winMax"));
+    m_winMaxButton->setToolTip(QStringLiteral("最大化"));
+    m_winCloseButton = makeButton(QStringLiteral("winClose"));
+    m_winCloseButton->setToolTip(QStringLiteral("关闭到托盘"));
+    row->addWidget(m_winPinButton);
+    row->addWidget(m_winMinButton);
+    row->addWidget(m_winMaxButton);
+    row->addWidget(m_winCloseButton);
+
+    connect(m_winPinButton, &QPushButton::toggled, this, &MainWindow::setWindowPinned);
+    connect(m_winMinButton, &QPushButton::clicked, this, &QWidget::showMinimized);
+    connect(m_winMaxButton, &QPushButton::clicked, this, &MainWindow::toggleMaximizedWindow);
+    connect(m_winCloseButton, &QPushButton::clicked, this, &QWidget::close);
+
+    if (QSettings().value(QStringLiteral("window/alwaysOnTop"), false).toBool()) {
+        m_winPinButton->setChecked(true);
+    }
+}
+
+void MainWindow::updateWindowTitleLabel()
+{
+    if (m_windowTitleLabel) {
+        m_windowTitleLabel->setText(windowTitle());
+    }
+}
+
+void MainWindow::applyTitleBarIcons()
+{
+    if (!m_winPinButton || !m_winMinButton || !m_winMaxButton || !m_winCloseButton) {
+        return;
+    }
+    const QColor ink = m_theme.text;
+    m_winPinButton->setIcon(
+        makeTitleBarIcon(m_windowPinned ? TitleIconKind::PinOn : TitleIconKind::Pin,
+                         m_windowPinned ? m_theme.accent : ink));
+    m_winMinButton->setIcon(makeTitleBarIcon(TitleIconKind::Minimize, ink));
+    m_winMaxButton->setIcon(
+        makeTitleBarIcon(isMaximized() || isFullScreen() ? TitleIconKind::Restore
+                                                         : TitleIconKind::Maximize,
+                         ink));
+    m_winCloseButton->setIcon(makeTitleBarIcon(TitleIconKind::Close, ink));
+}
+
+void MainWindow::updateTitleBarButtons()
+{
+    if (m_titleBar) {
+        m_titleBar->setVisible(!isFullScreen());
+    }
+    if (m_winMaxButton) {
+        m_winMaxButton->setToolTip(isMaximized() || isFullScreen() ? QStringLiteral("还原")
+                                                                   : QStringLiteral("最大化"));
+    }
+    applyTitleBarIcons();
+}
+
+void MainWindow::toggleMaximizedWindow()
+{
+    if (isMaximized()) {
+        showNormal();
+    } else {
+        showMaximized();
+    }
+    updateTitleBarButtons();
+}
+
+void MainWindow::setWindowPinned(bool on)
+{
+    m_windowPinned = on;
+    QSettings().setValue(QStringLiteral("window/alwaysOnTop"), on);
+#ifdef Q_OS_WIN
+    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    if (hwnd) {
+        // 直接用 SetWindowPos 切换 topmost，避免 Qt 修改窗口标志时重建/隐藏窗口。
+        SetWindowPos(hwnd, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+#endif
+    if (m_winPinButton) {
+        m_winPinButton->setToolTip(on ? QStringLiteral("取消置顶") : QStringLiteral("置顶窗口"));
+    }
+    applyTitleBarIcons();
+}
+
+bool MainWindow::event(QEvent *event)
+{
+    if (event && event->type() == QEvent::WindowStateChange) {
+        updateTitleBarButtons();
+    }
+    return QMainWindow::event(event);
+}
+
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
+{
+#ifdef Q_OS_WIN
+    if (eventType == "windows_generic_MSG" || eventType == "windows_dispatcher_MSG") {
+        MSG *msg = static_cast<MSG *>(message);
+        if (msg && msg->hwnd && result) {
+            switch (msg->message) {
+            case WM_NCCALCSIZE:
+                if (msg->wParam == TRUE) {
+                    // 去掉系统标题栏与边框：客户区铺满整个窗口，自绘标题栏接管。
+                    *result = 0;
+                    return true;
+                }
+                break;
+            case WM_GETMINMAXINFO: {
+                auto *info = reinterpret_cast<MINMAXINFO *>(msg->lParam);
+                if (info) {
+                    const UINT dpi = windowDpiFor(msg->hwnd);
+                    const QSize minSize = minimumSize();
+                    info->ptMinTrackSize.x = MulDiv(minSize.width(), static_cast<int>(dpi), 96);
+                    info->ptMinTrackSize.y = MulDiv(minSize.height(), static_cast<int>(dpi), 96);
+                    // 自定义边框窗口最大化时默认铺满整块屏幕，这里改回贴合工作区（不盖住任务栏）。
+                    HMONITOR monitor = MonitorFromWindow(msg->hwnd, MONITOR_DEFAULTTONEAREST);
+                    MONITORINFO mi{};
+                    mi.cbSize = sizeof(mi);
+                    if (monitor && GetMonitorInfo(monitor, &mi)) {
+                        info->ptMaxPosition.x = mi.rcWork.left - mi.rcMonitor.left;
+                        info->ptMaxPosition.y = mi.rcWork.top - mi.rcMonitor.top;
+                        info->ptMaxSize.x = mi.rcWork.right - mi.rcWork.left;
+                        info->ptMaxSize.y = mi.rcWork.bottom - mi.rcWork.top;
+                    }
+                }
+                *result = 0;
+                return true;
+            }
+            case WM_NCHITTEST: {
+                if (isFullScreen()) {
+                    break;
+                }
+                const POINT pt{GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam)};
+                RECT wr{};
+                if (!GetWindowRect(msg->hwnd, &wr)) {
+                    break;
+                }
+                const int x = pt.x - wr.left;
+                const int y = pt.y - wr.top;
+                const int w = wr.right - wr.left;
+                const int h = wr.bottom - wr.top;
+                if (!IsZoomed(msg->hwnd) && !IsIconic(msg->hwnd)) {
+                    const UINT dpi = windowDpiFor(msg->hwnd);
+                    const int border = MulDiv(6, static_cast<int>(dpi), 96);
+                    const bool left = x >= 0 && x < border;
+                    const bool right = x <= w && x > w - border;
+                    const bool top = y >= 0 && y < border;
+                    const bool bottom = y <= h && y > h - border;
+                    if (top && left) { *result = HTTOPLEFT; return true; }
+                    if (top && right) { *result = HTTOPRIGHT; return true; }
+                    if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
+                    if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
+                    if (left) { *result = HTLEFT; return true; }
+                    if (right) { *result = HTRIGHT; return true; }
+                    if (top) { *result = HTTOP; return true; }
+                    if (bottom) { *result = HTBOTTOM; return true; }
+                }
+                // 标题栏空白/标题区域交给系统处理拖动、双击最大化与贴靠；按钮区域仍走客户区。
+                if (m_titleBar && m_titleBar->isVisible()) {
+                    const qreal dpr = devicePixelRatioF() > 0 ? devicePixelRatioF() : 1.0;
+                    const QPoint offset = m_titleBar->mapTo(this, QPoint(0, 0));
+                    const QRect barRect(wr.left + qRound(offset.x() * dpr),
+                                        wr.top + qRound(offset.y() * dpr),
+                                        qRound(m_titleBar->width() * dpr),
+                                        qRound(m_titleBar->height() * dpr));
+                    if (barRect.contains(QPoint(pt.x, pt.y))) {
+                        const QPoint local(qRound((pt.x - barRect.left()) / dpr),
+                                           qRound((pt.y - barRect.top()) / dpr));
+                        bool onButton = false;
+                        for (QWidget *child = m_titleBar->childAt(local); child && child != m_titleBar;
+                             child = child->parentWidget()) {
+                            if (qobject_cast<QAbstractButton *>(child)) {
+                                onButton = true;
+                                break;
+                            }
+                        }
+                        if (!onButton) {
+                            *result = HTCAPTION;
+                            return true;
+                        }
+                    }
+                }
+                *result = HTCLIENT;
+                return true;
+            }
+            case WM_NCACTIVATE:
+                // 失焦时不让系统重画默认标题栏，保持自绘外观。
+                if (msg->wParam == FALSE) {
+                    *result = TRUE;
+                    return true;
+                }
+                break;
+            default:
+                break;
+            }
+        }
+    }
+#endif
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+
 void MainWindow::buildWebView()
 {
     m_view = new JsspaceCefView(this);
@@ -989,6 +1259,7 @@ void MainWindow::buildWebView()
     connect(m_view, &JsspaceCefView::titleChanged, this, [this](const QString &title) {
         setWindowTitle(title.isEmpty() ? QStringLiteral("静水空间")
                                       : QStringLiteral("%1 - 静水空间").arg(title));
+        updateWindowTitleLabel();
     });
 
     connect(m_view, &JsspaceCefView::historyChanged, this,
@@ -1179,6 +1450,10 @@ void MainWindow::buildShell()
     auto *outer = new QVBoxLayout(central);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
+
+    // 自绘标题栏：系统标题栏由 WM_NCCALCSIZE 隐藏，窗口按钮与拖动区域由它承担。
+    buildTitleBar();
+    outer->addWidget(m_titleBar);
 
     // 顶部细进度条，不挤占布局
     m_progress = new QProgressBar(central);
@@ -1390,9 +1665,13 @@ void MainWindow::applyTitleBarTheme()
     if (FAILED(DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)))) {
         DwmSetWindowAttribute(hwnd, 19, &dark, sizeof(dark));
     }
-    // Windows 11 支持自定义标题栏底色，失败时忽略。
+    // Windows 11：标题栏底色、圆角与边框颜色跟随站点主题，失败时忽略。
     const COLORREF caption = RGB(m_theme.bg.red(), m_theme.bg.green(), m_theme.bg.blue());
-    DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
+    DwmSetWindowAttribute(hwnd, kDwmwaCaptionColor, &caption, sizeof(caption));
+    const DWORD corner = kDwmCornerRound;
+    DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &corner, sizeof(corner));
+    const COLORREF border = RGB(m_theme.border.red(), m_theme.border.green(), m_theme.border.blue());
+    DwmSetWindowAttribute(hwnd, kDwmwaBorderColor, &border, sizeof(border));
 #endif
 }
 
@@ -1668,7 +1947,19 @@ QString MainWindow::clientThemeStyleSheet(const ClientTheme &t) const
         "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
         "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}"
         "QStatusBar{background:@SURFACE@;color:@MUTED@;"
-        "border-top:1px solid @BORDER@}");
+        "border-top:1px solid @BORDER@}"
+        "#mainTitleBar{background:@SURFACE@;border-bottom:1px solid @BORDER@}"
+        "#mainTitleMark{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+        "stop:0 @ACCENT@,stop:1 @BLUE@);color:@INK@;border-radius:6px;"
+        "font-size:11px;font-weight:800}"
+        "#mainTitleText{color:@TEXT@;font-size:12px;font-weight:600}"
+        "#winPin,#winMin,#winMax,#winClose{background:transparent;border:none;"
+        "border-radius:7px;padding:0}"
+        "#winPin:hover,#winMin:hover,#winMax:hover{background:@TEXTHOVER@}"
+        "#winPin:pressed,#winMin:pressed,#winMax:pressed{background:@TEXT10@}"
+        "#winPin:checked{background:@ACCENT20@}"
+        "#winClose:hover{background:@DANGER20@}"
+        "#winClose:pressed{background:@DANGER35@}");
 
     qss.replace(QStringLiteral("@SURFACE2@"), themeHex(t.surface2));
     qss.replace(QStringLiteral("@SURFACE3@"), themeHex(t.surface3));
@@ -1678,6 +1969,7 @@ QString MainWindow::clientThemeStyleSheet(const ClientTheme &t) const
     qss.replace(QStringLiteral("@BLUE_HOVER@"), themeHex(blueHover));
     qss.replace(QStringLiteral("@ACCENT_DIM@"), themeHex(t.accentDim));
     qss.replace(QStringLiteral("@ACCENT35@"), themeRgba(t.accent, 0.35));
+    qss.replace(QStringLiteral("@ACCENT20@"), themeRgba(t.accent, 0.20));
     qss.replace(QStringLiteral("@ACCENT@"), themeHex(t.accent));
     qss.replace(QStringLiteral("@BLUE@"), themeHex(t.blue));
     qss.replace(QStringLiteral("@INK@"), themeHex(t.accentInk));
@@ -1691,6 +1983,8 @@ QString MainWindow::clientThemeStyleSheet(const ClientTheme &t) const
     qss.replace(QStringLiteral("@MUTED24@"), themeRgba(t.muted, 0.24));
     qss.replace(QStringLiteral("@MUTED@"), themeHex(t.muted));
     qss.replace(QStringLiteral("@DANGER40@"), themeRgba(t.danger, 0.40));
+    qss.replace(QStringLiteral("@DANGER35@"), themeRgba(t.danger, 0.35));
+    qss.replace(QStringLiteral("@DANGER20@"), themeRgba(t.danger, 0.20));
     qss.replace(QStringLiteral("@DANGER12@"), themeRgba(t.danger, 0.12));
     qss.replace(QStringLiteral("@DANGER@"), themeHex(t.danger));
     qss.replace(QStringLiteral("@BG@"), themeHex(t.bg));
@@ -1753,6 +2047,12 @@ void MainWindow::applyClientTheme(const ClientTheme &theme, bool force)
     const bool toneChanged = force || theme.light != m_theme.light || theme.bg != m_theme.bg;
     m_theme = theme;
     setStyleSheet(clientThemeStyleSheet(theme));
+    // 动态主题逐帧刷新时限制标题栏图标的重新着色频率。
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!theme.animated || now - m_titleIconStamp > 500) {
+        m_titleIconStamp = now;
+        updateTitleBarButtons();
+    }
     if (m_logoGlow) {
         m_logoGlow->setColor(
             QColor(theme.accent.red(), theme.accent.green(), theme.accent.blue(), 130));
@@ -3255,11 +3555,17 @@ void MainWindow::setFullScreenMode(bool on)
         if (m_sidebar) {
             m_sidebar->hide();
         }
+        if (m_titleBar) {
+            m_titleBar->hide();
+        }
         statusBar()->hide();
         showFullScreen();
     } else {
         if (m_sidebar) {
             m_sidebar->show();
+        }
+        if (m_titleBar) {
+            m_titleBar->show();
         }
         statusBar()->show();
         showNormal();
@@ -3267,6 +3573,7 @@ void MainWindow::setFullScreenMode(bool on)
             setGeometry(m_windowedGeometry);
         }
     }
+    updateTitleBarButtons();
 }
 
 void MainWindow::handleBridgeMessage(JsspaceCefView *source, const QString &kind,

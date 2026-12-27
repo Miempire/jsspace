@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QColor>
 #include <QElapsedTimer>
 #include <QIcon>
@@ -19,6 +20,7 @@
 #include <functional>
 
 class QAction;
+class QEvent;
 class QGraphicsDropShadowEffect;
 class QKeyEvent;
 class QLabel;
@@ -78,10 +80,19 @@ public:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    bool event(QEvent *event) override;
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 
 private:
     void buildBottomBar();
     void buildShell();
+    /// 自绘主窗口标题栏（标题、置顶、最小化、最大化、关闭）。
+    void buildTitleBar();
+    void applyTitleBarIcons();
+    void updateTitleBarButtons();
+    void toggleMaximizedWindow();
+    void setWindowPinned(bool on);
+    void updateWindowTitleLabel();
     void buildMusicBar(QWidget *parent, QVBoxLayout *outer);
     void buildWebView();
     void buildNotifications();
@@ -258,6 +269,15 @@ private:
     QWidget *m_sidebar = nullptr;
     /// 独立的小程序中心窗口：不设父窗口，主窗口隐藏到托盘时仍可独立显示。
     QPointer<MiniAppDialog> m_miniAppCenter;
+    /// 自绘主窗口标题栏。
+    QWidget *m_titleBar = nullptr;
+    QLabel *m_windowTitleLabel = nullptr;
+    QPushButton *m_winPinButton = nullptr;
+    QPushButton *m_winMinButton = nullptr;
+    QPushButton *m_winMaxButton = nullptr;
+    QPushButton *m_winCloseButton = nullptr;
+    bool m_windowPinned = false;
+    qint64 m_titleIconStamp = 0;
     QLabel *m_logoLabel = nullptr;
     QLabel *m_brandLabel = nullptr;
     QPushButton *m_avatarButton = nullptr;
