@@ -96,7 +96,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.21";
+constexpr char kAppVersion[] = "1.7.22";
 
 #ifdef Q_OS_WIN
 // Windows 11 的 DWM 属性常量（旧版 SDK 头文件里可能没有）。
@@ -1452,8 +1452,11 @@ void MainWindow::buildShell()
     outer->setSpacing(0);
 
     // 自绘标题栏：系统标题栏由 WM_NCCALCSIZE 隐藏，窗口按钮与拖动区域由它承担。
+    // 必须作为主窗口的直接子控件（menuWidget）而不是放进 central：central 里嵌了
+    // 原生 CEF 子窗口，整个 central 会被迫变成原生子窗口，标题栏区域上的
+    // WM_NCHITTEST 会发给 central 的窗口过程，主窗口收不到，标题栏就无法拖动。
     buildTitleBar();
-    outer->addWidget(m_titleBar);
+    setMenuWidget(m_titleBar);
 
     // 顶部细进度条，不挤占布局
     m_progress = new QProgressBar(central);
