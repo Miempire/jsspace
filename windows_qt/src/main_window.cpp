@@ -39,7 +39,6 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
-#include <QEvent>
 #include <cmath>
 #include <QDesktopServices>
 #include <QFile>
@@ -94,7 +93,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.18";
+constexpr char kAppVersion[] = "1.7.19";
 
 /// 隐藏站点自带的顶部导航与页脚，保持原生客户端观感。
 const char *kHideChromeScript = R"JS(
@@ -842,7 +841,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     // 站点外观在后台切换后，定时探测一次，让原生侧栏与网页跟着换肤。
     auto *themePoll = new QTimer(this);
-    themePoll->setInterval(15000);
+    themePoll->setInterval(45000);
     connect(themePoll, &QTimer::timeout, this, [this]() {
         if (m_pageReady && m_view && !m_showingError) {
             refreshShell();
@@ -865,22 +864,6 @@ MainWindow::~MainWindow()
     // 网页创建的桌面窗口/桌宠没有父窗口，需要主动关闭。
     closeCustomWindows();
     closePetWindows();
-}
-
-bool MainWindow::event(QEvent *event)
-{
-    // 窗口重新激活时立刻探测一次站点外观：在浏览器里改完风格切回客户端即可同步。
-    if (event && event->type() == QEvent::WindowActivate) {
-        const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        if (now - m_lastThemePollMs > 3000) {
-            m_lastThemePollMs = now;
-            pollSiteTheme();
-            if (m_pageReady && m_view && !m_showingError) {
-                refreshShell();
-            }
-        }
-    }
-    return QMainWindow::event(event);
 }
 
 void MainWindow::buildWebView()
@@ -1800,21 +1783,6 @@ void MainWindow::applyClientTheme(const ClientTheme &theme, bool force)
     setUiTheme(ui);
 }
 
-void MainWindow::reloadForThemeChange()
-{
-    if (m_themeReloadPending) {
-        return;
-    }
-    m_themeReloadPending = true;
-    // 合并短时间内的多次变化，避免一次保存触发连续重载。
-    QTimer::singleShot(700, this, [this]() {
-        m_themeReloadPending = false;
-        if (m_view && !m_showingError) {
-            m_view->reload();
-        }
-    });
-}
-
 void MainWindow::applyShellTheme(const QJsonObject &theme)
 {
     const QString key = theme.value(QStringLiteral("key")).toString().trimmed().toLower();
@@ -1823,19 +1791,18 @@ void MainWindow::applyShellTheme(const QJsonObject &theme)
         return;
     }
 
-    // 预设 / 浅色 / 动态 / 实际色值任一变化：刷新原生界面，并让网页重载一次拿到新样式。
-    QJsonObject signatureObj;
-    signatureObj.insert(QStringLiteral("key"), key);
-    signatureObj.insert(QStringLiteral("light"), theme.value(QStringLiteral("light")).toBool(false));
-    signatureObj.insert(QStringLiteral("animated"), theme.value(QStringLiteral("animated")).toBool(false));
-    signatureObj.insert(QStringLiteral("colors"), colors);
-    const QString signature =
-        QString::fromUtf8(QJsonDocument(signatureObj).toJson(QJsonDocument::Compact));
-    if (!signature.isEmpty() && signature != m_siteThemeSignature) {
-        const bool first = m_siteThemeSignature.isEmpty();
-        m_siteThemeSignature = signature;
-        if (!first) {
-            reloadForThemeChange();
+    // 只在预设 key 真正变化时重载网页：动态主题的 CSS 变量每帧都在变化，
+    // 按色值比较会反复触发重载，导致客户端不停刷新。
+    if (!key.isEmpty()) {
+        if (!m_siteThemeKey.isEmpty() && key != m_siteThemeKey) {
+            m_siteThemeKey = key;
+            QTimer::singleShot(0, this, [this]() {
+                if (m_view && !m_showingError) {
+                    m_view->reload();
+                }
+            });
+        } else {
+            m_siteThemeKey = key;
         }
     }
 
@@ -1896,7 +1863,6 @@ void MainWindow::pollSiteTheme()
     if (!m_network || m_homeUrl.isEmpty()) {
         return;
     }
-    m_lastThemePollMs = QDateTime::currentMSecsSinceEpoch();
     QUrl url = m_homeUrl;
     url.setPath(QStringLiteral("/api/site/theme"));
     url.setQuery(QString());
@@ -1918,16 +1884,6 @@ void MainWindow::pollSiteTheme()
         if (!obj.value(QStringLiteral("ok")).toBool(false)) {
             return;
         }
-        // 布局 / 列表 / 播放器 / 视频展示方式变化也要重载网页，页面才会应用新的 body 类。
-        const QString layoutSignature =
-            obj.value(QStringLiteral("layout")).toString() + QLatin1Char('|')
-            + obj.value(QStringLiteral("postDisplay")).toString() + QLatin1Char('|')
-            + obj.value(QStringLiteral("musicPlayer")).toString() + QLatin1Char('|')
-            + obj.value(QStringLiteral("videoDisplay")).toString();
-        if (!m_siteLayoutSignature.isEmpty() && layoutSignature != m_siteLayoutSignature) {
-            reloadForThemeChange();
-        }
-        m_siteLayoutSignature = layoutSignature;
         applyShellTheme(obj);
     });
 }
