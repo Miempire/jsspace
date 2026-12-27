@@ -80,8 +80,26 @@ function Install-Certificate([string]$store) {
         return
     }
     try {
-        Import-Certificate -FilePath $cer -CertStoreLocation $store -ErrorAction Stop | Out-Null
+        $imported = Import-Certificate -FilePath $cer -CertStoreLocation $store -ErrorAction Stop
         Write-Log "证书已导入 $store"
+        # 每次构建都会生成新的自签名证书，导入后清理历史版本残留的 CN=JSSpace 旧证书，
+        # 只保留本次安装的证书，避免每次更新在证书存储里堆积。
+        $keepThumb = $null
+        if ($imported -and $imported.Thumbprint) {
+            $keepThumb = $imported.Thumbprint
+        } else {
+            $keepThumb = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cer)).Thumbprint
+        }
+        $storeName = $store -replace '^Cert:\\CurrentUser\\', ''
+        $oldCerts = @(Get-ChildItem $store -ErrorAction SilentlyContinue |
+            Where-Object { $_.Subject -eq 'CN=JSSpace' -and $_.Thumbprint -ne $keepThumb })
+        foreach ($item in $oldCerts) {
+            # 用户根存储不能用 Remove-Item 删除（系统限制），统一用 certutil。
+            & certutil.exe -user -delstore $storeName $item.Thumbprint *> $null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Log "已清理旧证书 $($item.Thumbprint)"
+            }
+        }
     } catch {
         Write-Log "证书导入失败 $store：$($_.Exception.Message)"
     }
