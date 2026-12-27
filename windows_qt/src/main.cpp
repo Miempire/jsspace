@@ -36,7 +36,7 @@ namespace {
 
 constexpr char kUserAgent[] =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.7.20";
+    "Chrome/158.0.0.0 Safari/537.36 JSSpaceClient/1.7.21";
 
 /// 单实例的本地套接字名，按用户区分，避免同一台机器上的不同用户互相阻挡。
 QString instanceName()
@@ -78,7 +78,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("JSSpace"));
     QCoreApplication::setApplicationName(QStringLiteral("JSSpace"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.7.20"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.7.21"));
     // Qt 的 qWarning/qFatal 也进启动日志，便于定位页面加载阶段的崩溃。
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
         startupTrace(QStringLiteral("qt: ") + message);
@@ -92,6 +92,12 @@ int main(int argc, char *argv[])
     surfaceFormat.setProfile(QSurfaceFormat::NoProfile);
     surfaceFormat.setVersion(2, 1);
     QSurfaceFormat::setDefaultFormat(surfaceFormat);
+
+    // CEF 视图是原生子窗口（WA_NativeWindow）。默认情况下 Qt 会把它的所有兄弟控件
+    // （自绘标题栏、侧栏、状态条等）也强制变成原生子窗口，这些子窗口各自处理
+    // WM_NCHITTEST，主窗口的命中测试就收不到标题栏区域的请求，导致标题栏无法拖动、
+    // 边缘无法缩放。关掉该行为，让除 CEF 视图外的控件继续作为普通 Qt 控件绘制。
+    QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 
     QApplication app(argc, argv);
     // 崩溃现场（异常码 / 出错模块 / 调用栈）写进 %LOCALAPPDATA%\JSSpace\crash.txt。
