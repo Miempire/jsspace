@@ -60,6 +60,60 @@ const String _hideChromeScript = r'''
 })();
 ''';
 
+/// 生成离线页面快照：把已加载的样式表内容内联进 HTML 并去掉脚本，
+/// 断网回放时不依赖网络请求，页面配色和样式保持原样。
+const String _snapshotScript = r'''
+(function () {
+  try {
+    var clone = document.documentElement.cloneNode(true);
+    var liveLinks = [].slice.call(document.querySelectorAll('link[rel~="stylesheet"]'));
+    var cloneLinks = [].slice.call(clone.querySelectorAll('link[rel~="stylesheet"]'));
+    var inlineCss = [];
+    cloneLinks.forEach(function (link, index) {
+      var live = liveLinks[index];
+      var sheet = live ? live.sheet : null;
+      var css = '';
+      if (sheet) {
+        try {
+          var rules = sheet.cssRules;
+          for (var i = 0; i < rules.length; i++) {
+            css += rules[i].cssText + '\n';
+          }
+        } catch (e) {
+          css = '';
+        }
+      }
+      if (css) {
+        inlineCss.push(css);
+        if (link.parentNode) link.parentNode.removeChild(link);
+      }
+    });
+    if (inlineCss.length) {
+      var style = document.createElement('style');
+      style.setAttribute('data-jsspace-snapshot', '1');
+      style.textContent = inlineCss.join('\n');
+      var head = clone.querySelector('head');
+      if (head) {
+        head.appendChild(style);
+      } else {
+        clone.insertBefore(style, clone.firstChild);
+      }
+    }
+    // 离线回放时脚本请求会失败，直接移除，避免脚本错误打断页面渲染。
+    [].slice.call(clone.querySelectorAll('script')).forEach(function (script) {
+      if (script.parentNode) script.parentNode.removeChild(script);
+    });
+    // 去掉预加载类链接，减少离线时的无效请求。
+    [].slice.call(clone.querySelectorAll('link[rel="preload"],link[rel="modulepreload"],link[rel="prefetch"]')).forEach(function (link) {
+      if (link.parentNode) link.parentNode.removeChild(link);
+    });
+    return '<!DOCTYPE html>\n' + clone.outerHTML;
+  } catch (e) {
+    return '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  }
+})()
+''';
+
 /// 读取站点当前登录用户，供「我的」本地页面展示。
 /// 移动端站点会把顶栏操作区整体移入抽屉，因此不能只查 .topbar。
 const String _userProbeScript = r'''
@@ -895,12 +949,12 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   await controller.evaluateJavascript(source: _userProbeScript);
                   await controller.evaluateJavascript(source: _themeProbeScript);
                   if (!fromCache) {
-                    // 保存页面快照，断网时可用它还原界面。
+                    // 保存页面快照（内联样式表），断网时可用它还原带样式的界面。
                     try {
                       final html = await controller.evaluateJavascript(
-                        source: 'document.documentElement.outerHTML',
+                        source: _snapshotScript,
                       );
-                      if (html is String) {
+                      if (html is String && html.isNotEmpty) {
                         await OfflineCache.save(url?.toString() ?? '', html);
                       }
                     } catch (_) {}
@@ -1332,7 +1386,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.7.22',
+            '静水空间客户端 v1.7.23',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1402,7 +1456,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.7.22\n\n'
+          '静水空间客户端 v1.7.23\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),

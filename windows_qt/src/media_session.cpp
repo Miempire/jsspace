@@ -15,12 +15,85 @@
 
 #include <roapi.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
 #include <wrl/wrappers/corewrappers.h>
 
+#include <eventtoken.h>
+#include <windows.foundation.h>
 #include <windows.media.h>
 #include <systemmediatransportcontrolsinterop.h>
 
+#include <QPointer>
+
 using Microsoft::WRL::ComPtr;
+#endif
+
+#ifdef JSSPACE_SMTC_READY
+namespace {
+
+/// 系统音量浮层 / 媒体键上的上一首、下一首、播放暂停按钮回调。
+/// SMTC 事件在系统线程池线程上触发，这里通过队列调用转发回界面线程再发信号。
+class ButtonPressedHandler
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          ABI::Windows::Foundation::ITypedEventHandler<
+              ABI::Windows::Media::SystemMediaTransportControls *,
+              ABI::Windows::Media::SystemMediaTransportControlsButtonPressedEventArgs *>>
+{
+public:
+    explicit ButtonPressedHandler(MediaSession *session)
+        : m_session(session)
+    {
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(
+        ABI::Windows::Media::SystemMediaTransportControls *sender,
+        ABI::Windows::Media::SystemMediaTransportControlsButtonPressedEventArgs *args) override
+    {
+        Q_UNUSED(sender);
+        if (!args) {
+            return S_OK;
+        }
+        ABI::Windows::Media::SystemMediaTransportControlsButton button =
+            ABI::Windows::Media::SystemMediaTransportControlsButton_Play;
+        if (FAILED(args->get_Button(&button))) {
+            return S_OK;
+        }
+        MediaSession *session = m_session;
+        if (!session) {
+            return S_OK;
+        }
+        // 以会话对象为上下文投递到界面线程；对象销毁后该调用自动丢弃。
+        QMetaObject::invokeMethod(
+            session,
+            [session, button]() {
+                switch (button) {
+                case ABI::Windows::Media::SystemMediaTransportControlsButton_Play:
+                case ABI::Windows::Media::SystemMediaTransportControlsButton_Pause:
+                    emit session->toggleRequested();
+                    break;
+                case ABI::Windows::Media::SystemMediaTransportControlsButton_Next:
+                    emit session->nextRequested();
+                    break;
+                case ABI::Windows::Media::SystemMediaTransportControlsButton_Previous:
+                    emit session->previousRequested();
+                    break;
+                case ABI::Windows::Media::SystemMediaTransportControlsButton_Stop:
+                    emit session->toggleRequested();
+                    break;
+                default:
+                    break;
+                }
+            },
+            Qt::QueuedConnection);
+        return S_OK;
+    }
+
+private:
+    QPointer<MediaSession> m_session;
+};
+
+} // namespace
 #endif
 
 struct MediaSession::Impl
@@ -33,6 +106,8 @@ struct MediaSession::Impl
     QString storedArtist;
 #ifdef JSSPACE_SMTC_READY
     ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> controls;
+    ComPtr<ButtonPressedHandler> buttonHandler;
+    EventRegistrationToken buttonToken{};
 #endif
 };
 
@@ -47,6 +122,10 @@ MediaSession::~MediaSession()
 #ifdef JSSPACE_SMTC_READY
     if (m_impl && m_impl->controls) {
         try {
+            if (m_impl->buttonHandler) {
+                m_impl->controls->remove_ButtonPressed(m_impl->buttonToken);
+                m_impl->buttonHandler.Reset();
+            }
             m_impl->controls->put_PlaybackStatus(
                 ABI::Windows::Media::MediaPlaybackStatus_Closed);
             ComPtr<ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater>
@@ -95,6 +174,15 @@ void MediaSession::initialize(void *nativeHandle)
         controls->put_IsNextEnabled(TRUE);
         controls->put_IsPreviousEnabled(TRUE);
         controls->put_PlaybackStatus(ABI::Windows::Media::MediaPlaybackStatus_Closed);
+        // 注册按钮回调，音量浮层/媒体键上的上一首、下一首、播放暂停才会真正转发进页面。
+        ComPtr<ButtonPressedHandler> handler = Microsoft::WRL::Make<ButtonPressedHandler>(this);
+        if (handler) {
+            EventRegistrationToken token{};
+            if (SUCCEEDED(controls->add_ButtonPressed(handler.Get(), &token))) {
+                m_impl->buttonHandler = handler;
+                m_impl->buttonToken = token;
+            }
+        }
         m_impl->controls = controls;
         m_impl->ready = true;
     } catch (...) {
