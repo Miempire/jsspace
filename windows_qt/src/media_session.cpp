@@ -46,9 +46,11 @@ public:
     {
     }
 
+    // SDK 的 ITypedEventHandler 特化把运行时类参数折叠成默认接口
+    // （AggregateType<RuntimeClass*, IDefaultInterface*>），因此覆盖的签名必须用接口类型。
     HRESULT STDMETHODCALLTYPE Invoke(
-        ABI::Windows::Media::SystemMediaTransportControls *sender,
-        ABI::Windows::Media::SystemMediaTransportControlsButtonPressedEventArgs *args) override
+        ABI::Windows::Media::ISystemMediaTransportControls *sender,
+        ABI::Windows::Media::ISystemMediaTransportControlsButtonPressedEventArgs *args) override
     {
         Q_UNUSED(sender);
         if (!args) {
