@@ -1,5 +1,6 @@
 #include "cef_view.h"
 #include "miniapp_policy.h"
+#include "miniapp_sport_bridge.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -214,6 +215,16 @@ public:
         }
 
         if (state_->miniAppMode) {
+            if (!persistent && kind == QLatin1String("mini.sport")
+                && sport_.handle(state_->q, state_->miniAppOrigin, QUrl(fromCef(frame->GetURL())),
+                                 payload.value(QStringLiteral("method")).toString(),
+                                 payload.value(QStringLiteral("params")).toObject(),
+                                 [callback](const QJsonObject &result) {
+                                     callback->Success(CefString(QJsonDocument(result)
+                                         .toJson(QJsonDocument::Compact).toStdString()));
+                                 })) {
+                return true;
+            }
             callback->Failure(403, "Mini app native bridge disabled");
             return true;
         }
@@ -244,6 +255,7 @@ public:
     }
 
 private:
+    MiniAppSportBridge sport_;
     CefRefPtr<ViewState> state_;
 };
 

@@ -51,14 +51,17 @@ jobs:
           cp -r "$scaffold/android" ./android
           cp platform/android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp platform/android/strings.xml android/app/src/main/res/values/strings.xml
+          python3 platform/android/prepare_live2d.py android/app/src/main/assets/live2d
 
           # 覆盖原生入口与后台推送服务（MainActivity 需继承 AudioServiceActivity）
           mkdir -p android/app/src/main/kotlin/xyz/jsspace/jsspace_client
           cp platform/android/MainActivity.kt \
+             platform/android/Pet*.kt \
              platform/android/PushForegroundService.kt \
              platform/android/PushBootReceiver.kt \
              platform/android/StemSeparator.kt \
              platform/android/StemBridge.kt \
+             platform/android/MiniAppSportBridge.kt \
              android/app/src/main/kotlin/xyz/jsspace/jsspace_client/
 
           # flutter_local_notifications 需要启用 core library desugaring
@@ -668,7 +671,7 @@ jobs:
           Copy-Item "build-win/JSSpaceShell.dll" "$pkg/JSSpaceShell.dll" -Force
 
           # 包版本跟随应用版本，升级时才能覆盖旧包。
-          $shellVer = "1.7.24"
+          $shellVer = "1.8.0"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $shellVer = $Matches[1] }
           $shellParts = $shellVer.Split(".") + @("0","0","0")
           $shellPkgVer = ($shellParts[0..3] -join ".")
@@ -709,8 +712,6 @@ jobs:
             Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { throw "signtool 签名失败" }
           Copy-Item "JSSpaceShell.msix" "dist/JSSpaceShell.msix" -Force
-          # 松散包一并分发：安装脚本优先用 Add-AppxPackage -Register 注册（免签名），
-          # 签名 MSIX 只作为兜底，避免自签名证书未受信任导致新版菜单注册失败。
           New-Item -ItemType Directory -Force "dist/shell-package" | Out-Null
           Copy-Item "$pkg/*" "dist/shell-package" -Recurse -Force
           Remove-Item "shell.pfx" -Force -ErrorAction SilentlyContinue
@@ -726,7 +727,10 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "未找到 Inno Setup: $iscc" }
           $args = @("windows_qt\installer\JSSpace.iss")
-          $ver = "1.7.24"
+          $shellCert = Get-PfxCertificate -FilePath 'dist/JSSpaceShell.cer'
+          if ($shellCert.Thumbprint -notmatch '^[A-F0-9]{40}$') { throw 'Invalid shell certificate' }
+          $args += "/DShellThumbprint=$($shellCert.Thumbprint)"
+          $ver = "1.8.0"
           if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $ver = $Matches[1] }
           $args += "/DAppVersion=$ver"
           $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\ChineseSimplified.isl"

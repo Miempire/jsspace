@@ -2,10 +2,13 @@
 ; CI 先执行 windeployqt 将运行库放入仓库根目录 dist，再调用本脚本。
 #define MyAppName "静水空间"
 #ifndef AppVersion
-  #define AppVersion "1.7.24"
+  #define AppVersion "1.8.0"
 #endif
 #define MyAppPublisher "JSSpace"
 #define MyAppExeName "JSSpace.exe"
+#ifndef ShellThumbprint
+  #define ShellThumbprint ""
+#endif
 
 [Setup]
 AppId={{8E4B1A2C-7C3D-4F5E-9A6B-1C2D3E4F5A6B}
@@ -41,6 +44,7 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 #endif
 
 [Tasks]
+Name: "shelltrust"; Description: "安装 Windows 11 新版右键菜单（需管理员授权，在本机 TrustedPeople 信任本版静水空间签名证书，影响所有用户）"; MinVersion: 10.0.22000; Flags: unchecked dontinheritcheck
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加图标："; Flags: unchecked
 
 [Files]
@@ -56,9 +60,10 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 ; 注册 Windows 11 新版一级右键菜单（自签名 MSIX，仅当前用户）。
 ; 必须先于旧版注册执行：成功后会写入 Win11Menu 标记，旧版项就不再写入，避免重复。
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-shell-package.ps1"" -AppDir ""{app}"""; Flags: runhidden waituntilterminated; StatusMsg: "正在注册 Windows 11 右键菜单..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-shell-package.ps1"" -AppDir ""{app}"" -TrustedThumbprint ""{#ShellThumbprint}"""; Tasks: shelltrust; Flags: runhidden waituntilterminated runasoriginaluser skipifsilent; StatusMsg: "正在注册 Windows 11 右键菜单..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-shell-package.ps1"" -AppDir ""{app}"""; Check: WizardSilent or (not WizardIsTaskSelected('shelltrust')); Flags: runhidden waituntilterminated runasoriginaluser; StatusMsg: "正在检查 Windows 11 右键菜单..."
 ; 注册旧版右键菜单（Windows 10 / Windows 11「显示更多选项」）。
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-shell-integration"; Flags: runhidden waituntilterminated; StatusMsg: "正在注册右键菜单..."
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-shell-integration"; Flags: runhidden waituntilterminated runasoriginaluser; StatusMsg: "正在注册右键菜单..."
 Filename: "{app}\{#MyAppExeName}"; Description: "运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]

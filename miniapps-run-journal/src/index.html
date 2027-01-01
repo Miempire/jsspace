@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跑步手记</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="leaflet.css">
+<script defer src="../../../../miniapps/sdk.js?v=sport2"></script>
+<script defer src="swcrypto.js"></script>
+<script defer src="swgt4.js"></script>
+<script defer src="swrun.js"></script>
+<script defer src="leaflet.js"></script>
+<script defer src="swapi.js"></script>
+<script defer src="swmap.js"></script>
+<script defer src="sport.js"></script>
+<script defer src="mapui.js"></script>
+<script defer src="app.js"></script>
+</head><body><main>
+<header class="top"><div><strong>跑步手记</strong><small>RUN JOURNAL &nbsp; / &nbsp; 运动世界</small></div>
+<nav class="tabs" aria-label="功能页"><button type="button" data-tab="sport" class="active">运动世界</button><button type="button" data-tab="gpx">轨迹复盘</button><button type="button" data-tab="tools">配速与天气</button></nav></header>
+
+<section id="tab-sport" class="tab-panel">
+  <div class="grid two">
+    <section class="card">
+      <h2>账号登录</h2>
+      <div class="fields">
+        <label>手机号 / 账号<input id="username" autocomplete="username" placeholder="运动世界账号"></label>
+        <label>密码<input id="password" type="password" autocomplete="current-password" placeholder="密码只用于本次登录，不保存"></label>
+      </div>
+      <div class="row wrap">
+        <label class="check"><input id="manual-captcha" type="checkbox"> 使用手动滑块验证</label>
+        <span class="grow"></span>
+        <button id="login" type="button" class="primary">登录</button>
+        <button id="logout" type="button" disabled>退出登录</button>
+      </div>
+      <p id="login-status" class="status" role="status">尚未登录</p>
+      <div id="account-info" class="kv" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2>记录生成与提交</h2>
+      <div class="fields four">
+        <label>起点纬度<input id="start-lat" type="number" step="0.000001" placeholder="30.500000"></label>
+        <label>起点经度<input id="start-lon" type="number" step="0.000001" placeholder="104.000000"></label>
+        <label>距离 km<input id="distance" type="number" min="0.2" max="50" step="0.1" value="2.2"></label>
+        <label>目标配速<input id="pace" type="text" value="5:40" placeholder="5:40 或 340"></label>
+        <label>步频 步/分<input id="cadence" type="number" min="120" max="220" step="1" placeholder="自动"></label>
+        <label>体重 kg<input id="weight" type="number" min="35" max="200" step="0.5" value="62"></label>
+        <label>开始时间（可选）<input id="start-time" type="datetime-local"></label>
+        <label class="span2">记录地点 / 城市<input id="address" type="text" maxlength="60" placeholder="例如：成都"></label>
+      </div>
+      <div class="row wrap">
+        <button id="load-policy" type="button" disabled>读取学校策略</button>
+        <button id="generate" type="button" class="primary" disabled>生成运动记录</button>
+        <button id="submit" type="button" class="danger" disabled>提交记录</button>
+      </div>
+      <p id="policy-status" class="status" role="status">登录后可读取学校最低距离、配速和步频限制。</p>
+      <div id="preview" class="preview" hidden></div>
+    </section>
+  </div>
+  <section class="card map-card">
+    <div class="row wrap"><h2>起点地图 · 高德瓦片</h2><span class="grow"></span>
+      <select id="map-layer" aria-label="底图"><option value="vec">矢量</option><option value="sat">卫星</option></select>
+    </div>
+    <div class="row wrap map-search">
+      <input id="place-query" placeholder="搜索地点，如：四川大学">
+      <button id="place-search" type="button">搜索地点</button>
+      <input id="amap-key" type="password" placeholder="高德 Web 服务 Key（可选，用于搜索地点）">
+      <button id="save-amap-key" type="button">保存 Key</button>
+      <button id="clear-amap-key" type="button">清除</button>
+    </div>
+    <p id="map-status" class="status" role="status">地图使用高德公开瓦片（GCJ-02），点击地图即可选起点并自动换算为 WGS-84。</p>
+    <div id="place-results" class="place-results"></div>
+    <div id="map" class="map"></div>
+  </section>
+  <section class="card log-card"><h2>运行日志</h2><pre id="log" class="log" aria-live="polite"></pre></section>
+</section>
+
+<section id="tab-gpx" class="tab-panel" hidden>
+  <div class="grid two">
+    <section class="card">
+      <div class="row"><h1>轨迹复盘</h1><button id="choose" type="button">＋ 导入 GPX</button><input hidden id="file" type="file" accept=".gpx,application/gpx+xml"></div>
+      <div class="plot"><svg viewBox="0 0 480 250" role="img" aria-label="轨迹预览"><path id="trace" d="M62 199 Q87 117 119 144 T175 133 C203 58 235 44 282 95 S337 157 416 46"/></svg><span id="label">示意路线 · 等待导入</span></div>
+      <div class="stats"><div>距离 / km<b id="km">—</b></div><div>用时<b id="duration">—</b></div><div>配速 / km<b id="pace-out">—</b></div><div>爬升 / m<b id="climb">—</b></div></div>
+      <p id="notice" role="status">轨迹只在本机分析，不上传。支持 4 MB 以内的 GPX。</p>
+    </section>
+    <section class="card"><h2>GPX 说明</h2><p class="hint">可导入运动手表或手机导出的 GPX 轨迹，查看距离、配速、爬升和路线缩略图。GPX 导入只做本地复盘；运动世界记录由「运动世界」页生成并提交。</p></section>
+  </div>
+</section>
+
+<section id="tab-tools" class="tab-panel" hidden>
+  <div class="grid two">
+    <section class="card"><h2>配速计划</h2>
+      <div class="chips"><button type="button">3 km</button><button type="button">5 km</button><button type="button">10 km</button><button type="button">21.1 km</button></div>
+      <div class="fields"><label>距离 km<input id="plan-distance" type="number" min="0.01" step="0.01" value="5"></label>
+      <label>单位<select id="unit"><option value="min/km">分钟 / km</option><option value="m/s">米 / 秒</option></select></label>
+      <label>配速或速度<input id="speed" type="number" min="0.01" step="0.01" value="5.5"></label></div>
+      <div class="result">预计用时<b id="finish"></b><span id="detail"></span></div>
+    </section>
+    <section class="card"><h2>出跑天气</h2><div class="row"><select id="city" aria-label="城市"></select><button id="weather" type="button" disabled>查询实况</button></div><p id="forecast" role="status">只向 Open-Meteo 发送所选城市的中心坐标。</p></section>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="captcha-modal" hidden>
+  <div class="modal-card">
+    <h2>滑块验证</h2>
+    <p id="captcha-info" class="hint">拖动滑块对齐缺口，然后确认。</p>
+    <div class="captcha-stage" id="captcha-stage">
+      <img id="captcha-bg" alt="验证码背景">
+      <img id="captcha-slice" alt="滑块拼图">
+    </div>
+    <label class="captcha-slider">缺口位置 <b id="captcha-distance">0</b> px
+      <input id="captcha-range" type="range" min="0" max="220" value="0" step="1">
+    </label>
+    <div class="row"><button id="captcha-cancel" type="button">取消</button><button id="captcha-confirm" type="button" class="primary">确认验证</button></div>
+  </div>
+</div>
+</body></html>

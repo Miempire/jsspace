@@ -96,7 +96,7 @@
 namespace {
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 860;
-constexpr char kAppVersion[] = "1.7.24";
+constexpr char kAppVersion[] = "1.8.0";
 
 #ifdef Q_OS_WIN
 // Windows 11 的 DWM 属性常量（旧版 SDK 头文件里可能没有）。

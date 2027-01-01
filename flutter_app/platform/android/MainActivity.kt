@@ -31,6 +31,10 @@ class MainActivity : AudioServiceActivity() {
     private var pendingUrl: String? = null
     private var pendingShare: String? = null
     private var stemBridge: StemBridge? = null
+    private var sportBridge: MiniAppSportBridge? = null
+    private val petAssets by lazy { PetAssets(this) }
+    private val petModels by lazy { PetModels(this) }
+    private var petChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 冷启动时先取出通知携带的链接，随后交给 Flutter 处理。
@@ -42,6 +46,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        petChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jsspace/pet").also {
+            PetService.install(this, it, petAssets, petModels)
+        }
         val methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         channel = methodChannel
         val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL)
@@ -60,6 +67,10 @@ class MainActivity : AudioServiceActivity() {
         StemBridge(this).also {
             it.install(flutterEngine.dartExecutor.binaryMessenger)
             stemBridge = it
+        }
+        MiniAppSportBridge(this).also {
+            it.install(flutterEngine.dartExecutor.binaryMessenger)
+            sportBridge = it
         }
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -88,8 +99,21 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    /** 分轨页选择本地音频走原生文件选择器，这里转发结果。 */
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        petChannel?.setMethodCallHandler(null)
+        petChannel = null
+        sportBridge?.dispose()
+        sportBridge = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val sport = sportBridge
+        if (sport != null && sport.onActivityResult(requestCode, resultCode, data)) {
+            return
+        }
+        if (petAssets.onResult(requestCode, resultCode, data)) return
+        if (petModels.onResult(requestCode, resultCode, data)) return
         val bridge = stemBridge
         if (bridge != null && bridge.onActivityResult(requestCode, resultCode, data)) {
             return

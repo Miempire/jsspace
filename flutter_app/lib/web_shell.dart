@@ -19,6 +19,8 @@ import 'music_player.dart';
 import 'notification_settings.dart';
 import 'notifications.dart';
 import 'offline_cache.dart';
+import 'pet_bridge.dart';
+import 'pet_page.dart';
 import 'push_background.dart';
 import 'share_receiver.dart';
 import 'share_sheet.dart';
@@ -359,6 +361,7 @@ class WebShell extends StatefulWidget {
 
 class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
   InAppWebViewController? _controller;
+  final _pets = PetBridge();
   double _progress = 0;
   bool _loading = true;
   String? _error;
@@ -576,6 +579,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (Platform.isAndroid) _pets.dispose();
     _pushTimer?.cancel();
     _themeTimer?.cancel();
     _musicTimer?.cancel();
@@ -811,6 +815,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                 initialUrlRequest: URLRequest(url: WebUri(_urlFor(0))),
                 onWebViewCreated: (controller) {
                   _controller = controller;
+                  if (Platform.isAndroid) {
+                    _pets.attach(context, controller, () => _bridgeAllowed(controller));
+                  }
                   controller.addJavaScriptHandler(
                     handlerName: 'jsSpaceNotify',
                     callback: (args) async {
@@ -918,6 +925,7 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                   }
                 },
                 onLoadStart: (controller, url) {
+                  _pets.reset();
                   if (!mounted) return;
                   if (url != null && _isMiniAppUrl(url)) {
                     unawaited(controller.stopLoading());
@@ -946,6 +954,9 @@ class _WebShellState extends State<WebShell> with WidgetsBindingObserver {
                     });
                   }
                   await controller.evaluateJavascript(source: _hideChromeScript);
+                  if (Platform.isAndroid && !fromCache && mounted && await _bridgeAllowed(controller)) {
+                    await _pets.inject(controller, _base.origin);
+                  }
                   await controller.evaluateJavascript(source: _userProbeScript);
                   await controller.evaluateJavascript(source: _themeProbeScript);
                   if (!fromCache) {
@@ -1361,6 +1372,14 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 18),
         _sectionTitle(context, '通用'),
         _card(children: [
+          if (Platform.isAndroid)
+            _tile(
+              context,
+              icon: Icons.pets_outlined,
+              title: '桌宠',
+              subtitle: '悬浮窗授权、添加与管理桌宠',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PetPage())),
+            ),
           _tile(
             context,
             icon: Icons.cleaning_services_outlined,
@@ -1386,7 +1405,7 @@ class _MineView extends StatelessWidget {
         const SizedBox(height: 22),
         Center(
           child: Text(
-            '静水空间客户端 v1.7.24',
+            '静水空间客户端 v1.8.0',
             style: TextStyle(fontSize: 11, color: colors.outline),
           ),
         ),
@@ -1456,7 +1475,7 @@ class _MineView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('关于'),
         content: const Text(
-          '静水空间客户端 v1.7.24\n\n'
+          '静水空间客户端 v1.8.0\n\n'
           '基于 Flutter 与 InAppWebView 构建，用于访问 jsspace.xyz 站点。\n'
           '支持文章、视频浏览与系统通知。',
         ),
